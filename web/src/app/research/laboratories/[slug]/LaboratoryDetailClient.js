@@ -30,6 +30,7 @@ import VideoShowcase from '@/components/laboratory/VideoShowcase';
 import SponsorPlaque from '@/components/laboratory/SponsorPlaque';
 import LaboratoryEquipment from '@/components/laboratory/LaboratoryEquipment';
 import LaboratorySchedule from '@/components/laboratory/LaboratorySchedule';
+import LaboratoryDeskReservations from '@/components/laboratory/LaboratoryDeskReservations';
 import SmartMediaImage from '@/components/shared/SmartMediaImage';
 import HeroHeader from '@/components/shared/HeroHeader';
 import { heroSizes } from '@/lib/media';
@@ -64,6 +65,7 @@ const DEFAULT_TEXTS = {
   'tabs.results': 'Results',
   'tabs.news': 'News',
   'tabs.schedule': 'Room schedule',
+  'tabs.deskReservations': 'Desk reservations',
   'tabs.equipment': 'Equipment',
   'overview.about': 'About',
   'overview.coordinator': 'Coordinator',
@@ -297,6 +299,11 @@ export default function LaboratoryDetailClient({
       id: 'schedule',
       label: t('tabs.schedule'),
       icon: FaCalendarAlt,
+    },
+    {
+      id: 'desk-reservations',
+      label: t('tabs.deskReservations'),
+      icon: FaChair,
     },
     {
       id: 'equipment',

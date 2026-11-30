@@ -15,7 +15,11 @@ The **Category** decides where the item is listed:
 | Category | Listed on |
 | --- | --- |
 | `award` | `/news&events/awards` (and not on the news page) |
+| `career` | `/news&events/news` and `/news&events/careers` |
 | `announcement`, `construction`, `collaboration`, `press`, `other` | `/news&events/news`, with a filter per category |
+
+Use `career` for openings, scholarships and other career opportunities. The Careers page lists
+published career announcements in the visitor's language, newest first by **Published Date**.
 
 The homepage shows the six most recent published news items in the visitor's language, sorted by
 **Published Date**. Set that date to when the news happened, not when you typed it in. It controls

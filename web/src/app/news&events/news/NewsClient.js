@@ -129,6 +129,7 @@ export default function NewsClient({ newsItems = [], pageData }) {
       month: "short",
       day: "numeric",
       year: "numeric",
+      timeZone: "UTC",
     });
   };
 
@@ -137,6 +138,7 @@ export default function NewsClient({ newsItems = [], pageData }) {
       announcement: pageData?.categoryAnnouncement || "Announcement",
       construction: pageData?.categoryConstruction || "Construction",
       collaboration: pageData?.categoryCollaboration || "Collaboration",
+      career: pageData?.categoryCareer || "Career Opportunities",
       award: pageData?.categoryAward || "Award",
       press: pageData?.categoryPress || "Press",
       other: pageData?.categoryOther || "Other",

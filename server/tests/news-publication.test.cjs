@@ -3,6 +3,7 @@ const { after, before, test } = require('node:test');
 const { randomBytes } = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
+const careerMigration = require('../database/migrations/2026.11.30T00.00.00.classify-adobe-career-news.js');
 
 const root = path.resolve(__dirname, '..');
 const databaseFile = `.tmp/news-test-${process.pid}-${randomBytes(6).toString('hex')}.db`;
@@ -255,6 +256,48 @@ test('validates the Romanian summary independently from the English version', as
   assert.ok(await app.documents(uid).findOne({
     documentId: article.documentId, locale: 'en', status: 'published',
   }));
+});
+
+test('accepts career news and classifies only the existing scholarship announcements', async () => {
+  const articles = app.documents(uid);
+  const career = await articles.create({
+    data: { ...newsData(), category: 'career' }, locale: 'en', status: 'published',
+  });
+  assert.equal(career.category, 'career');
+
+  const scholarship = await articles.create({
+    data: { ...newsData(), title: 'Adobe PhD Research Scholarship', category: 'announcement' },
+    locale: 'en', status: 'published',
+  });
+  const translated = await articles.update({
+    documentId: scholarship.documentId, locale: 'ro', status: 'published',
+    data: { ...newsData(), title: 'Bursa Adobe pentru doctoranzi' },
+  });
+  const unrelated = await articles.create({
+    data: { ...newsData(), title: 'Another scholarship announcement', category: 'announcement' },
+    locale: 'en', status: 'published',
+  });
+  // An editor's different draft category should survive the one-time backfill.
+  await app.db.query(uid).updateMany({
+    where: { documentId: scholarship.documentId, locale: 'ro', publishedAt: null },
+    data: { category: 'press' },
+  });
+
+  await app.db.connection.transaction(careerMigration.up);
+  await app.db.connection.transaction(careerMigration.up);
+
+  for (const [locale, before] of [['en', scholarship], ['ro', translated]]) {
+    const record = await articles.findOne({ documentId: scholarship.documentId, locale, status: 'published' });
+    assert.equal(record.category, 'career');
+    assert.equal(record.slug, scholarship.slug);
+    assert.equal(record.publishedAt, before.publishedAt);
+  }
+  const englishDraft = await articles.findOne({ documentId: scholarship.documentId, locale: 'en' });
+  assert.equal(englishDraft.category, 'career');
+  const romanianDraft = await articles.findOne({ documentId: scholarship.documentId, locale: 'ro' });
+  assert.equal(romanianDraft.category, 'press');
+  const otherArticle = await articles.findOne({ documentId: unrelated.documentId, status: 'published' });
+  assert.equal(otherArticle.category, 'announcement');
 });
 
 test('REST API permits incomplete drafts and returns 400 for blank published text', async () => {

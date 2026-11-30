@@ -1,6 +1,6 @@
-import Link from "next/link";
+import ContentCard from "@/components/ContentCard";
 
-export default function CareerClient({ pageData }) {
+export default function CareerClient({ pageData, careerNews = [], locale = "en" }) {
   const title = pageData?.careersTitle || "Careers & Job Opportunities";
   const subtitle = pageData?.careersSubtitle || "Join our team of researchers, engineers, and staff pushing the boundaries of Artificial Intelligence.";
   const comingSoon = pageData?.careersComingSoon || "Coming soon — check back for open positions!";
@@ -16,6 +16,43 @@ export default function CareerClient({ pageData }) {
           {subtitle}
         </p>
       )}
+
+      <section id="open-positions" aria-labelledby="career-news-title" className="scroll-mt-24">
+        <h2 id="career-news-title" className="heading-2 mb-4">
+          {pageData?.careersNewsTitle || "Career announcements"}
+        </h2>
+        {careerNews.length > 0 ? (
+          <ul className="grid gap-4 md:grid-cols-2">
+            {careerNews.map((article) => (
+              <li key={article.slug} className="min-w-0">
+                <ContentCard
+                  href={`/news&events/news/${encodeURIComponent(article.slug)}`}
+                  title={article.title}
+                  description={article.summary}
+                  image={article.image}
+                  imageAlt={article.imageAlt}
+                  imageSrcSet={article.imageSrcSet}
+                  focalPoint={article.focalPoint}
+                  className="block h-full focus-visible:ring-2 focus-visible:ring-primary-500"
+                >
+                  {article.date && (
+                    <time dateTime={article.date.slice(0, 10)} className="mt-3 block text-sm text-muted">
+                      {new Date(article.date).toLocaleDateString(locale, {
+                        dateStyle: "medium",
+                        timeZone: "UTC",
+                      })}
+                    </time>
+                  )}
+                </ContentCard>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="rounded-lg border border-dashed border-gray-200 p-6 text-muted dark:border-gray-800">
+            {comingSoon}
+          </p>
+        )}
+      </section>
 
       <div className="mt-10 space-y-8 animate-fade-in">
         {/* UNDERGRADUATE */}
@@ -66,13 +103,6 @@ export default function CareerClient({ pageData }) {
           <p className="text-gray-700 dark:text-gray-400 font-medium">
             {comingSoon}
           </p>
-        </section>
-
-        {/* Anchor target for open positions summary/list */}
-        <section id="open-positions" className="animate-slide-up animate-delay-6">
-          <div className="mt-4 border-2 border-dashed border-gray-200 dark:border-gray-800 rounded-lg p-8 text-center text-gray-500 dark:text-gray-400 bg-white/40 dark:bg-gray-900/40 font-medium text-lg">
-            {comingSoon}
-          </div>
         </section>
       </div>
     </main>

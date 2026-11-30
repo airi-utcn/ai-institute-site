@@ -43,6 +43,15 @@
         }
       }
     },
+    "careersNewsTitle": {
+      "type": "string",
+      "default": "Career announcements",
+      "pluginOptions": {
+        "i18n": {
+          "localized": true
+        }
+      }
+    },
     "careersUndergrad": {
       "type": "string",
       "default": "As an Undergraduate Student",

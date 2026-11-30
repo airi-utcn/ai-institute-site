@@ -1,7 +1,7 @@
 import { canonical } from "@/lib/metadata";
 import { cookies } from "next/headers";
 import CareerClient from "./careerClient";
-import { getSingleType } from "@/lib/strapi";
+import { getNewsArticles, getSingleType, transformNewsData } from "@/lib/strapi";
 
 export async function generateMetadata() {
   const cookieStore = await cookies();
@@ -18,7 +18,11 @@ export async function generateMetadata() {
 export default async function CareerPage() {
   const cookieStore = await cookies();
   const locale = cookieStore.get("NEXT_LOCALE")?.value || "en";
-  const pageData = await getSingleType("careers-page", locale);
+  const [pageData, articles] = await Promise.all([
+    getSingleType("careers-page", locale),
+    getNewsArticles({ locale, filters: { category: { $eq: "career" } } }),
+  ]);
+  const careerNews = transformNewsData(articles).filter((article) => article.slug);
 
-  return <CareerClient pageData={pageData} />;
+  return <CareerClient pageData={pageData} careerNews={careerNews} locale={locale} />;
 }

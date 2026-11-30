@@ -1864,7 +1864,7 @@ export async function getNewsArticles(options = {}) {
 
   try {
     const baseOptions = {
-      sort: 'publishedDate:desc',
+      sort: ['publishedDate:desc', 'id:asc'],
       fields: ['title', 'slug', 'summary', 'category', 'publishedDate', 'linkUrl', 'tags'],
       filters: options.filters || null,
       locale,

@@ -898,6 +898,13 @@ export interface ApiCareersPageCareersPage extends Struct.SingleTypeSchema {
         };
       }> &
       Schema.Attribute.DefaultTo<'More information coming soon.'>;
+    careersNewsTitle: Schema.Attribute.String &
+      Schema.Attribute.SetPluginOptions<{
+        i18n: {
+          localized: true;
+        };
+      }> &
+      Schema.Attribute.DefaultTo<'Career announcements'>;
     careersPostdoc: Schema.Attribute.String &
       Schema.Attribute.SetPluginOptions<{
         i18n: {
@@ -3084,6 +3091,7 @@ export interface ApiNewsArticleNewsArticle extends Struct.CollectionTypeSchema {
         'announcement',
         'construction',
         'collaboration',
+        'career',
         'award',
         'press',
         'other',
@@ -3228,6 +3236,13 @@ export interface ApiNewsPageNewsPage extends Struct.SingleTypeSchema {
         };
       }> &
       Schema.Attribute.DefaultTo<'Awards'>;
+    categoryCareer: Schema.Attribute.String &
+      Schema.Attribute.SetPluginOptions<{
+        i18n: {
+          localized: true;
+        };
+      }> &
+      Schema.Attribute.DefaultTo<'Career Opportunities'>;
     categoryCollaboration: Schema.Attribute.String &
       Schema.Attribute.SetPluginOptions<{
         i18n: {

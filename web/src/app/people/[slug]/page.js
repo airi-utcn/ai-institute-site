@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import FallbackDisclaimer from "@/components/FallbackDisclaimer";
+import VisitPeriod from "@/components/shared/VisitPeriod";
 import {
   FaEnvelope,
   FaPhone,
@@ -32,6 +33,7 @@ import {
   isFormerResearcher,
 } from "@/lib/strapi";
 import { normalizePublicationSourceKind } from "@/lib/publication";
+import { getResearcherCategory } from "@/lib/people";
 import { getProjectPhase } from "@/lib/projectPhase";
 import StaffDetailClient from "./StaffDetailClient";
 import { JsonLd, personJsonLd } from "@/lib/jsonld";
@@ -301,17 +303,9 @@ export default async function PersonDetailPage({ params }) {
   const subtypeLabel = formatSubtypeLabel(person.subtype);
   const roleConfig = getRoleConfig(isFormer ? "former" : person.type);
   const RoleIcon = roleConfig.icon;
-  
-  // Show "Type • Subtype" if both exist, otherwise just one
-  const getBadgeLabel = () => {
-    if (isFormer) {
-      return roleConfig.label;
-    }
-    if (subtypeLabel) {
-      return `${roleConfig.label} • ${subtypeLabel}`;
-    }
-    return roleConfig.label;
-  };
+  const badgeLabel = isFormer
+    ? roleConfig.label
+    : getResearcherCategory(person)?.label || [roleConfig.label, subtypeLabel].filter(Boolean).join(" • ");
 
   return (
     <>
@@ -347,7 +341,7 @@ export default async function PersonDetailPage({ params }) {
                 <div className="flex justify-center md:justify-start mb-3">
                   <span className={`inline-flex items-center gap-2 text-sm px-3 py-1 rounded-full font-medium whitespace-nowrap ${roleConfig.color}`}>
                     <RoleIcon className="w-3.5 h-3.5 flex-shrink-0" />
-                    <span className="whitespace-nowrap">{getBadgeLabel()}</span>
+                    <span className="whitespace-nowrap">{badgeLabel}</span>
                   </span>
                 </div>
               )}
@@ -355,6 +349,13 @@ export default async function PersonDetailPage({ params }) {
               {person.title && (
                 <p className="text-xl text-blue-100 mb-3">{person.title}</p>
               )}
+              <VisitPeriod
+                startDate={person.visitStartDate}
+                endDate={person.visitEndDate}
+                locale={locale}
+                className="mb-3 block text-sm text-blue-100"
+                showLabel
+              />
               <div className="flex flex-wrap justify-center md:justify-start gap-4 text-sm">
                 {person.email && (
                   <a

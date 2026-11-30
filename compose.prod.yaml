@@ -39,6 +39,7 @@ services:
       # These public URLs are baked in at build time, but Strapi sometimes needs them here too
       PUBLIC_STRAPI_URL: ${PUBLIC_STRAPI_URL}
       STRAPI_ADMIN_URL: ${STRAPI_ADMIN_URL}
+      PROJECT_DIRECTOR_ASSIGNMENTS: ${PROJECT_DIRECTOR_ASSIGNMENTS:-}
       # Secrets
       ADMIN_JWT_SECRET: ${ADMIN_JWT_SECRET}
       JWT_SECRET: ${JWT_SECRET}

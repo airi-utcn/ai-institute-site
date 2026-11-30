@@ -7,6 +7,7 @@ export default ({ env }) => ({
   proxy: true,
   // The public URL must be absolute and include the subpath
   url: env('PUBLIC_STRAPI_URL', 'https://airi.utcluj.ro/strapi'),
+  projectDirectorAssignments: env('PROJECT_DIRECTOR_ASSIGNMENTS', ''),
   app: {
     keys: env.array('APP_KEYS'),
   },

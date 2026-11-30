@@ -5550,6 +5550,25 @@ export interface ApiResultResult extends Struct.CollectionTypeSchema {
           localized: true;
         };
       }>;
+    category: Schema.Attribute.Enumeration<
+      [
+        'aiModel',
+        'aiDemo',
+        'dataset',
+        'code',
+        'prototype',
+        'report',
+        'video',
+        'pressRelease',
+        'other',
+      ]
+    > &
+      Schema.Attribute.Required &
+      Schema.Attribute.SetPluginOptions<{
+        i18n: {
+          localized: false;
+        };
+      }>;
     createdAt: Schema.Attribute.DateTime;
     createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;

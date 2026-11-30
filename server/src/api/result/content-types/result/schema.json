@@ -40,6 +40,26 @@
         }
       }
     },
+    "category": {
+      "type": "enumeration",
+      "enum": [
+        "aiModel",
+        "aiDemo",
+        "dataset",
+        "code",
+        "prototype",
+        "report",
+        "video",
+        "pressRelease",
+        "other"
+      ],
+      "required": true,
+      "pluginOptions": {
+        "i18n": {
+          "localized": false
+        }
+      }
+    },
     "body": {
       "type": "dynamiczone",
       "components": [

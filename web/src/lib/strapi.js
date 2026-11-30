@@ -1166,9 +1166,10 @@ export async function getPartnerBySlug(slug, locale = null) {
 }
 
 const RESULT_FIELDS = ['title', 'slug', 'description', 'publishedDate'];
+const RESULT_PAGE_FIELDS = [...RESULT_FIELDS, 'category', 'publishedAt'];
 
 const RESULT_DETAIL_POPULATE = {
-  fields: RESULT_FIELDS,
+  fields: RESULT_PAGE_FIELDS,
   populate: {
     attachments: { fields: ['url', 'name', 'mime', 'ext', 'size', 'formats', 'alternativeText', 'caption'] },
     body: {
@@ -1959,17 +1960,25 @@ export async function getNewsArticleBySlug(slug, locale = null) {
 export async function getResults(options = {}) {
   try {
     const { locale } = options;
-    const params = createParams({
-      sort: 'publishedDate:desc',
+    const query = {
+      sort: ['publishedDate:desc', 'id:desc'],
       locale,
-      fields: RESULT_FIELDS,
+      fields: RESULT_PAGE_FIELDS,
       populate: {
-        attachments: { fields: ['url', 'name', 'mime', 'ext', 'size', 'formats'] },
         projects: { fields: ['title', 'slug'] },
       },
-    });
-    const data = await fetchAPI(`/results?${params.toString()}`);
-    return data.data || [];
+    };
+
+    if (!locale || locale === 'en') return await fetchAllEntries('/results', query);
+
+    const [english, localized] = await Promise.all([
+      fetchAllEntries('/results', { ...query, locale: 'en' }),
+      fetchAllEntries('/results', query),
+    ]);
+    const byDocument = new Map(
+      [...english, ...localized].map((result) => [result.documentId ?? result.id, result]),
+    );
+    return [...byDocument.values()];
   } catch (error) {
     console.error('Failed to fetch results:', error);
     return [];
@@ -2674,7 +2683,9 @@ export function transformResultData(strapiResults) {
       slug: attributes.slug || '',
       title: attributes.title || '',
       description: attributes.description || '',
+      category: attributes.category || '',
       publishedDate: normalizeDate(attributes.publishedDate),
+      publishedAt: normalizeDate(attributes.publishedAt),
       projects,
       laboratories,
       attachments,

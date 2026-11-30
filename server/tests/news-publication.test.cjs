@@ -9,6 +9,7 @@ const databaseFile = `.tmp/news-test-${process.pid}-${randomBytes(6).toString('h
 const uid = 'api::news-article.news-article';
 let app;
 let fixtures;
+let laboratory;
 let sequence = 0;
 
 before(async () => {
@@ -62,6 +63,9 @@ before(async () => {
     data: { title: 'Test Project', startDate: '2026-01-01' },
     status: 'published', locale: 'en',
   });
+  laboratory = await app.documents('api::laboratory.laboratory').create({
+    data: { title: 'Test Laboratory' }, status: 'published', locale: 'en',
+  });
   await app.documents('api::department.department').update({
     documentId: department.documentId, locale: 'ro', status: 'published',
     data: { name: 'Departament de test' },
@@ -109,7 +113,7 @@ function blankField(field) {
 }
 
 for (const field of ['title', 'summary', 'publishedDate', 'heroImage',
-  'relatedDepartments', 'relatedProjects', 'featuredPeople', 'author']) {
+  'relatedDepartments', 'featuredPeople', 'author']) {
   test(`allows a draft but rejects publication without ${field}`, async () => {
     const data = newsData();
     delete data[field];
@@ -178,24 +182,63 @@ test('publishes a complete article with its image and relations', async () => {
 
 test('rejects a direct publish request with an empty required relation', async () => {
   await assert.rejects(app.documents(uid).create({
-    data: { ...newsData(), relatedProjects: [] }, locale: 'en', status: 'published',
-  }), missingField('relatedProjects'));
+    data: { ...newsData(), relatedDepartments: [] }, locale: 'en', status: 'published',
+  }), missingField('relatedDepartments'));
 });
 
-test('removing the last related project blocks republication and preserves the public version', async () => {
+test('removing the last related department blocks republication and preserves the public version', async () => {
   const article = await app.documents(uid).create({ data: newsData(), locale: 'en', status: 'published' });
   await app.documents(uid).update({
     documentId: article.documentId, locale: 'en',
-    data: { relatedProjects: { disconnect: fixtures.relatedProjects } },
+    data: { relatedDepartments: { disconnect: fixtures.relatedDepartments } },
   });
   await assert.rejects(
     app.documents(uid).publish({ documentId: article.documentId, locale: 'en' }),
-    missingField('relatedProjects'),
+    missingField('relatedDepartments'),
   );
   const published = await app.documents(uid).findOne({
-    documentId: article.documentId, locale: 'en', status: 'published', populate: ['relatedProjects'],
+    documentId: article.documentId, locale: 'en', status: 'published', populate: ['relatedDepartments'],
   });
-  assert.equal(published.relatedProjects.length, 1);
+  assert.equal(published.relatedDepartments.length, 1);
+});
+
+test('publishes with either optional link, both links, or neither link', async () => {
+  const expectedLaboratoryNews = [];
+  for (const [hasProject, hasLaboratory] of [[false, false], [true, false], [false, true], [true, true]]) {
+    const data = newsData();
+    if (!hasProject) delete data.relatedProjects;
+    if (hasLaboratory) data.relatedLaboratories = [laboratory.documentId];
+
+    const article = await app.documents(uid).create({
+      data, locale: 'en', status: 'published', populate: ['relatedProjects', 'relatedLaboratories'],
+    });
+    assert.ok(article.publishedAt);
+    assert.deepEqual(article.relatedProjects.map((project) => project.documentId),
+      hasProject ? fixtures.relatedProjects : []);
+    assert.deepEqual(article.relatedLaboratories.map((lab) => lab.documentId),
+      hasLaboratory ? [laboratory.documentId] : []);
+    if (hasLaboratory) expectedLaboratoryNews.push(article.documentId);
+  }
+
+  const lab = await app.documents('api::laboratory.laboratory').findOne({
+    documentId: laboratory.documentId, locale: 'en', status: 'published', populate: ['news'],
+  });
+  assert.deepEqual(new Set(lab.news.map((article) => article.documentId)), new Set(expectedLaboratoryNews));
+});
+
+test('republishes after clearing the optional links', async () => {
+  const article = await app.documents(uid).create({
+    data: { ...newsData(), relatedLaboratories: [laboratory.documentId] }, locale: 'en', status: 'published',
+  });
+  const published = await app.documents(uid).update({
+    documentId: article.documentId, locale: 'en', data: {
+      relatedProjects: { set: [] }, relatedLaboratories: { set: [] },
+    },
+    status: 'published', populate: ['relatedProjects', 'relatedLaboratories'],
+  });
+  assert.ok(published.publishedAt);
+  assert.deepEqual(published.relatedProjects, []);
+  assert.deepEqual(published.relatedLaboratories, []);
 });
 
 for (const field of ['title', 'summary']) {

@@ -99,9 +99,14 @@
     },
     "relatedProjects": {
       "type": "relation",
-      "required": true,
       "relation": "manyToMany",
       "target": "api::project.project",
+      "inversedBy": "news"
+    },
+    "relatedLaboratories": {
+      "type": "relation",
+      "relation": "manyToMany",
+      "target": "api::laboratory.laboratory",
       "inversedBy": "news"
     },
     "featuredPeople": {

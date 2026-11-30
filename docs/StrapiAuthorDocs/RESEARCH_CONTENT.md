@@ -90,6 +90,10 @@ Open **Content Manager → Result**. A result (a dataset, prototype, report…) 
 ## Research themes
 
 Open **Content Manager → Research Theme**. Themes are listed on `/research/themes` and used to group
-projects and publications. Each theme has a **Name**, a **Summary**, a **Color** and links to
-**Projects** and **Publications**. Linking a theme from a project or publication is enough. You
-don't need to link it from both sides.
+projects and publications. Set **Category** to Basic Research (`basicResearch`) or Applied
+Research (`appliedResearch`) to place the theme in the corresponding section. The category is
+shared across languages. Published themes with an empty category appear under **Themes awaiting
+categorization** until an editor assigns a category and republishes them.
+
+Each theme has a **Name**, a **Summary**, a **Color** and links to **Projects** and
+**Publications**. Linking a theme from a project or publication is enough.

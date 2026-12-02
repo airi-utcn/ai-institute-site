@@ -33,9 +33,9 @@ export const SORT_IDS = [
 ];
 
 export const DEFAULT_SORT_BY_TAB = {
-  all: "name-asc",
+  all: "most-citations",
   researcher: "most-citations",
-  former: "name-asc",
+  former: "most-citations",
   staff: "name-asc",
   student: "name-asc",
   visiting: "name-asc",

@@ -231,8 +231,10 @@ test("sort options adapt to the active tab", () => {
     "least-citations",
   ]);
   assert.deepEqual(getSortValues("staff"), ["name-asc", "name-desc"]);
-  assert.equal(getDefaultSort("all"), "name-asc");
+  assert.equal(getDefaultSort("all"), "most-citations");
   assert.equal(getDefaultSort("researcher"), "most-citations");
+  assert.equal(getDefaultSort("former"), "most-citations");
+  assert.equal(getDefaultSort("staff"), "name-asc");
   assert.equal(isSortValid("staff", "most-citations"), false);
 });
 

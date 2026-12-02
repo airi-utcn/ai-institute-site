@@ -1056,7 +1056,11 @@ export default function PeopleClient({
                     exit={{ opacity: 0 }}
                   >
                     <div className="text-center py-16">
-                      <p className="text-gray-600 dark:text-gray-400 mb-4">
+                      <p
+                        className="text-gray-600 dark:text-gray-400 mb-4"
+                        role="status"
+                        aria-live="polite"
+                      >
                         {emptyPeopleMessage}
                       </p>
 

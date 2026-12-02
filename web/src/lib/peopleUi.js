@@ -10,7 +10,11 @@ const UI = {
   en: {
     all: "All",
     people: "people",
+    peopleSection: "People",
     peopleTabs: "People categories",
+    teams: "Teams",
+    cardsView: "Cards View",
+    graphView: "Graph View",
     unspecified: "Unspecified",
     researchers: "Researchers",
     formerResearchers: "Former Researchers",
@@ -54,7 +58,11 @@ const UI = {
   ro: {
     all: "Toate",
     people: "persoane",
+    peopleSection: "Persoane",
     peopleTabs: "Categorii de persoane",
+    teams: "Echipe",
+    cardsView: "Vizualizare carduri",
+    graphView: "Vizualizare grafic",
     unspecified: "Nespecificat",
     researchers: "Cercetători",
     formerResearchers: "Cercetători foști",

@@ -428,9 +428,9 @@ export default function PeopleClient({
   const tabVisiting = pageData?.tabVisiting || ui.visiting;
   const tabExternal = pageData?.tabExternal || ui.external;
   const tabAlumni = pageData?.tabAlumni || ui.alumni;
-  const tabTeams = pageData?.tabTeams || pageData?.detailsTeams || "Teams";
-  const cardsViewLabel = pageData?.cardsView || "Cards View";
-  const graphViewLabel = pageData?.graphView || "Graph View";
+  const tabTeams = pageData?.tabTeams || pageData?.detailsTeams || ui.teams;
+  const cardsViewLabel = pageData?.cardsView || ui.cardsView;
+  const graphViewLabel = pageData?.graphView || ui.graphView;
 
   const allPeopleFlat = useMemo(() => {
     const merged = [
@@ -720,7 +720,7 @@ export default function PeopleClient({
                 }`}
               >
                 <FaUserTie className="w-3.5 h-3.5" />
-                <span>{pageData?.detailsPeople || "People"}</span>
+                <span>{pageData?.detailsPeople || ui.peopleSection}</span>
                 <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${
                   section === "people"
                     ? "bg-primary-50 dark:bg-primary-900/30 text-primary-700 dark:text-primary-300"

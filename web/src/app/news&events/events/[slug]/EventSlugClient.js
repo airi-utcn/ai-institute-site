@@ -1,5 +1,6 @@
 "use client";
 
+import EventAgenda from "@/components/event/EventAgenda";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import RichMarkdown from "@/components/shared/RichMarkdown";
@@ -22,7 +23,7 @@ import {
   FaUserTie,
 } from "react-icons/fa";
 
-export default function EventSlugClient({ event, pageData }) {
+export default function EventSlugClient({ event, pageData, locale }) {
   const [currentUrl, setCurrentUrl] = useState("");
 
   useEffect(() => {
@@ -131,6 +132,15 @@ export default function EventSlugClient({ event, pageData }) {
             {/* Dynamic Zone Body Content */}
             {bodyBlocks.length > 0 && (
               <DynamicZone blocks={bodyBlocks} />
+            )}
+
+            {event.agenda?.length > 0 && (
+              <section className="space-y-5 border-t border-gray-100 pt-6 dark:border-gray-800">
+                <h2 className="text-2xl font-bold text-gray-900 dark:text-white">
+                  {locale === "ro" ? "Program" : "Agenda"}
+                </h2>
+                <EventAgenda agenda={event.agenda} />
+              </section>
             )}
 
             {/* Speakers & Participants */}
@@ -339,6 +349,28 @@ export default function EventSlugClient({ event, pageData }) {
                       <div className="text-gray-600 dark:text-gray-400 capitalize">
                         {event.language.replace(/_/g, " ")}
                       </div>
+                    </div>
+                  </div>
+                )}
+
+                {event.projects?.length > 0 && (
+                  <div className="border-t border-gray-200 pt-4 dark:border-gray-800">
+                    <div className="font-semibold text-gray-900 dark:text-white">
+                      {locale === "ro" ? "Proiecte" : "Projects"}
+                    </div>
+                    <div className="mt-2 flex flex-wrap gap-2">
+                      {event.projects.map((project) => (
+                        <span key={project.slug || project.id} className="text-sm">
+                          {project.slug ? (
+                            <Link
+                              href={`/research/projects/${encodeURIComponent(project.slug)}`}
+                              className="text-blue-600 hover:underline dark:text-blue-400"
+                            >
+                              {project.title}
+                            </Link>
+                          ) : project.title}
+                        </span>
+                      ))}
                     </div>
                   </div>
                 )}

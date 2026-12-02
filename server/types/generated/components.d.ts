@@ -30,6 +30,32 @@ export interface AboutTimelineItem extends Struct.ComponentSchema {
   };
 }
 
+export interface EventAgendaItem extends Struct.ComponentSchema {
+  collectionName: 'components_event_agenda_items';
+  info: {
+    description: 'A scheduled item in an event agenda';
+    displayName: 'Agenda Item';
+  };
+  attributes: {
+    description: Schema.Attribute.Text &
+      Schema.Attribute.SetPluginOptions<{
+        i18n: {
+          localized: true;
+        };
+      }>;
+    endTime: Schema.Attribute.Time;
+    speakers: Schema.Attribute.Relation<'manyToMany', 'api::person.person'>;
+    startTime: Schema.Attribute.Time & Schema.Attribute.Required;
+    title: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.SetPluginOptions<{
+        i18n: {
+          localized: true;
+        };
+      }>;
+  };
+}
+
 export interface EventParticipant extends Struct.ComponentSchema {
   collectionName: 'components_event_participants';
   info: {
@@ -857,6 +883,7 @@ declare module '@strapi/strapi' {
   export namespace Public {
     export interface ComponentSchemas {
       'about.timeline-item': AboutTimelineItem;
+      'event.agenda-item': EventAgendaItem;
       'event.participant': EventParticipant;
       'layout.footer': LayoutFooter;
       'layout.navbar': LayoutNavbar;

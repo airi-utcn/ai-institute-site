@@ -1819,6 +1819,12 @@ export interface ApiEventEvent extends Struct.CollectionTypeSchema {
           localized: true;
         };
       }>;
+    agenda: Schema.Attribute.Component<'event.agenda-item', true> &
+      Schema.Attribute.SetPluginOptions<{
+        i18n: {
+          localized: true;
+        };
+      }>;
     audience: Schema.Attribute.Enumeration<
       ['public', 'students', 'researchers', 'industry', 'invitation_only']
     > &
@@ -1847,6 +1853,7 @@ export interface ApiEventEvent extends Struct.CollectionTypeSchema {
       [
         'conference',
         'workshop',
+        'project_meeting',
         'airi_invited_lecture',
         'seminar',
         'roundtable',
@@ -5852,6 +5859,18 @@ export interface ApiSeminarsPageSeminarsPage extends Struct.SingleTypeSchema {
       'api::seminars-page.seminars-page'
     >;
     publishedAt: Schema.Attribute.DateTime;
+    scientificEventsSubtitle: Schema.Attribute.Text &
+      Schema.Attribute.SetPluginOptions<{
+        i18n: {
+          localized: true;
+        };
+      }>;
+    scientificEventsTitle: Schema.Attribute.String &
+      Schema.Attribute.SetPluginOptions<{
+        i18n: {
+          localized: true;
+        };
+      }>;
     seminarsEmptyState: Schema.Attribute.String &
       Schema.Attribute.SetPluginOptions<{
         i18n: {

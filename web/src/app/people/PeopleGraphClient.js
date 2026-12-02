@@ -493,12 +493,18 @@ export default function PeopleGraphClient({
         <h1 className="text-lg font-semibold">{ui?.graphTitle || "AIRI People Graph"}</h1>
         <p className="text-xs text-white/50">
           {nodes.length === allNodes.length
-            ? `${nodes.length} people · ${links.length} collaborations`
+            ? formatUi(
+                ui?.graphCounts ||
+                  "{people} people · {links} collaborations",
+                { people: nodes.length, links: links.length }
+              )
             : formatUi(ui?.graphShowing || "Showing {count} of {total} people", {
                 count: nodes.length,
                 total: allNodes.length,
               })}{" "}
-          · size = connections, glow = citations, ring = publications
+          ·{" "}
+          {ui?.graphLegendHint ||
+            "size = connections, glow = citations, ring = publications"}
         </p>
       </div>
 
@@ -620,7 +626,9 @@ export default function PeopleGraphClient({
           onClick={() => setShowLegend((s) => !s)}
           className="rounded-md border border-white/15 bg-[#0e1320]/90 px-3 py-1.5 text-xs text-white/70 hover:text-white"
         >
-          {showLegend ? "Hide" : "Show"} departments
+          {showLegend
+            ? ui?.hideDepartments || "Hide departments"
+            : ui?.showDepartments || "Show departments"}
         </button>
         {showLegend && (
           <div className="mt-2 max-h-64 w-64 overflow-y-auto rounded-md border border-white/10 bg-[#0e1320]/95 p-3">
@@ -689,7 +697,7 @@ export default function PeopleGraphClient({
 
       {nodes.length === 0 && (
         <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center p-6">
-          <div className="pointer-events-auto max-w-sm rounded-lg border border-white/10 bg-[#0e1320]/90 px-4 py-3 text-center text-sm text-white/70">
+          <div className="pointer-events-auto max-w-sm rounded-lg border border-white/10 bg-[#0e1320]/90 px-4 py-3 text-center text-sm text-white/70" role="status">
             <p>{ui?.noGraphMatches || "No people match the current filters."}</p>
             {onClearFilters && (
               <button

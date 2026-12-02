@@ -51,9 +51,13 @@ const UI = {
     formerResearcher: "Former Researcher",
     visitPeriod: "Visit period",
     graphShowing: "Showing {count} of {total} people",
+    graphCounts: "{people} people · {links} collaborations",
     noGraphMatches: "No people match the current filters.",
     graphTitle: "AIRI People Graph",
     graphSearch: "Jump to person, department or project…",
+    graphLegendHint: "size = connections, glow = citations, ring = publications",
+    showDepartments: "Show departments",
+    hideDepartments: "Hide departments",
   },
   ro: {
     all: "Toate",
@@ -99,9 +103,13 @@ const UI = {
     formerResearcher: "Cercetător fost",
     visitPeriod: "Perioada vizitei",
     graphShowing: "Se afișează {count} din {total} persoane",
+    graphCounts: "{people} persoane · {links} colaborări",
     noGraphMatches: "Nicio persoană nu corespunde filtrelor curente.",
     graphTitle: "Graficul persoanelor AIRI",
     graphSearch: "Sari la persoană, departament sau proiect…",
+    graphLegendHint: "mărime = conexiuni, halou = citări, inel = publicații",
+    showDepartments: "Arată departamentele",
+    hideDepartments: "Ascunde departamentele",
   },
 };
 

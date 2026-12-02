@@ -2,6 +2,7 @@
 
 import {
   useCallback,
+  useDeferredValue,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -25,9 +26,25 @@ import {
 import TeamCard from "@/components/TeamCard";
 import VisitPeriod from "@/components/shared/VisitPeriod";
 import { useLocale } from "@/context/LocaleContext";
-import { getResearcherCategory, RESEARCHER_CATEGORIES } from "@/lib/people";
+import { getPersonSubtypeLabel } from "@/lib/people";
+import { getPeopleUi, formatUi } from "@/lib/peopleUi";
 import PeopleGraphClient from "./PeopleGraphClient";
 import { usePageState } from "@/lib/usePageState";
+import {
+  UNSET_SUBTYPE,
+  countBySubtype,
+  countByTab,
+  filterPeople,
+  getCitationCount,
+  getDefaultSort,
+  getMatchesByTab,
+  getSortValues,
+  getSubtypeOptionsForTab,
+  isSortValid,
+  normalizeSearchText,
+  sortPeople,
+} from "./peopleFilters";
+import { usePeopleUrlState } from "./usePeopleUrlState";
 
 // This page can render 180+ cards. A fixed 0.04s stagger would take over 7
 // seconds to finish, so cap the whole cascade at roughly a quarter second.
@@ -87,24 +104,6 @@ function getVisibleScrollAnchor() {
   return best;
 }
 
-const normalizeSearchText = (value) =>
-  (value || "")
-    .toString()
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "");
-
-const parseSearchTerms = (query) =>
-  normalizeSearchText(query)
-    .split(/\s+/)
-    .filter(Boolean);
-
-const normalizeSortName = (name) =>
-  (name || "")
-    .toString()
-    .replace(/\s+/g, " ")
-    .trim();
-
 const getPersonKey = (person) => {
   if (!person) return "";
   if (person.id !== undefined && person.id !== null) return `id:${person.id}`;
@@ -114,61 +113,76 @@ const getPersonKey = (person) => {
   return "";
 };
 
-function getCitationCount(person) {
-  const value = person?.scholarCitationCount;
-  if (typeof value === "number" && !Number.isNaN(value)) return value;
-  if (typeof value === "string" && value.trim() !== "" && !Number.isNaN(Number(value))) {
-    return Number(value);
-  }
-  return 0;
-}
-
 const getRoleConfig = (type) => {
   const configs = {
+    all: {
+      label: "All",
+      singularLabel: "People",
+      singularLabelRo: "Oameni",
+      icon: null,
+      color: "bg-primary-100 text-primary-800 dark:bg-primary-900/40 dark:text-primary-300 border-primary-200 dark:border-primary-800",
+      chipColor: "bg-primary-600 hover:bg-primary-700",
+    },
     researcher: {
       label: "Researchers",
+      singularLabel: "Researcher",
+      singularLabelRo: "Cercetător",
       icon: FaFlask,
       color: "bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300 border-blue-200 dark:border-blue-800",
       chipColor: "bg-blue-600 hover:bg-blue-700",
     },
     staff: {
       label: "Staff",
+      singularLabel: "Staff",
+      singularLabelRo: "Personal",
       icon: FaUserTie,
       color: "bg-purple-100 text-purple-800 dark:bg-purple-900/40 dark:text-purple-300 border-purple-200 dark:border-purple-800",
       chipColor: "bg-purple-600 hover:bg-purple-700",
     },
     student: {
       label: "Students",
+      singularLabel: "Student",
+      singularLabelRo: "Student",
       icon: FaGraduationCap,
       color: "bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300 border-amber-200 dark:border-amber-800",
       chipColor: "bg-amber-600 hover:bg-amber-700",
     },
     visiting: {
-      label: "Visiting",
+      label: "Visitors",
+      singularLabel: "Visitor",
+      singularLabelRo: "Vizitator",
       icon: FaGlobe,
       color: "bg-teal-100 text-teal-800 dark:bg-teal-900/40 dark:text-teal-300 border-teal-200 dark:border-teal-800",
       chipColor: "bg-teal-600 hover:bg-teal-700",
     },
     external: {
       label: "External",
+      singularLabel: "External collaborator",
+      singularLabelRo: "Colaborator extern",
       icon: FaHandshake,
       color: "bg-rose-100 text-rose-800 dark:bg-rose-900/40 dark:text-rose-300 border-rose-200 dark:border-rose-800",
       chipColor: "bg-rose-600 hover:bg-rose-700",
     },
     alumni: {
       label: "Alumni",
+      singularLabel: "Alumnus",
+      singularLabelRo: "Absolvent",
       icon: FaTrophy,
       color: "bg-indigo-100 text-indigo-800 dark:bg-indigo-900/40 dark:text-indigo-300 border-indigo-200 dark:border-indigo-800",
       chipColor: "bg-indigo-600 hover:bg-indigo-700",
     },
     former: {
       label: "Former Researchers",
+      singularLabel: "Former Researcher",
+      singularLabelRo: "Cercetător fost",
       icon: FaUserClock,
       color: "bg-slate-100 text-slate-700 dark:bg-slate-800/60 dark:text-slate-300 border-slate-200 dark:border-slate-700",
       chipColor: "bg-slate-600 hover:bg-slate-700",
     },
     team: {
       label: "Teams",
+      singularLabel: "Team",
+      singularLabelRo: "Echipă",
       icon: FaUsers,
       color: "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800",
       chipColor: "bg-emerald-600 hover:bg-emerald-700",
@@ -177,28 +191,20 @@ const getRoleConfig = (type) => {
   return configs[type] || configs.staff;
 };
 
-const RESEARCHER_SORT_OPTIONS = [
-  { value: "most-citations", label: "Citations: High to Low" },
-  { value: "least-citations", label: "Citations: Low to High" },
-  { value: "name-asc", label: "Name: A to Z" },
-  { value: "name-desc", label: "Name: Z to A" },
-];
-
-function PersonCard({ person, basePath = "/people", showRoleBadge = true, activeFilter = "all", locale }) {
+function PersonCard({ person, basePath = "/people", showRoleBadge = true, locale, ui }) {
   const roleConfig = getRoleConfig(person.isFormerResearcher ? "former" : person.type);
   const scrollKey = getPersonKey(person);
 
-  const formatSubtype = (typeStr) => {
-    if (!typeStr) return null;
-    return typeStr
-      .split('_')
-      .map(w => (w === 'UTCN' || w === 'AIRI') ? w : w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())
-      .join(' ');
-  };
+  const roleFallback =
+    locale === "ro"
+      ? roleConfig.singularLabelRo || roleConfig.singularLabel
+      : roleConfig.singularLabel;
 
   const displayRole = person.isFormerResearcher
-    ? "Former Researcher"
-    : getResearcherCategory(person)?.label || formatSubtype(person.subtype) || roleConfig.label;
+    ? ui.formerResearcher
+    : getPersonSubtypeLabel(person, locale) ||
+      roleFallback ||
+      roleConfig.label;
 
   const initials = (person.name || "?")
     .split(" ")
@@ -210,7 +216,10 @@ function PersonCard({ person, basePath = "/people", showRoleBadge = true, active
     .slice(0, 2);
 
   const citationCount = getCitationCount(person);
-  const showCitationBadge = person.type === "researcher" && activeFilter !== "staff" && activeFilter !== "student";
+  const showCitationBadge = person.type === "researcher";
+  const departmentName =
+    person.departmentInfo?.name ||
+    (typeof person.department === "string" ? person.department : person.department?.name);
 
   return (
     <motion.div
@@ -221,7 +230,7 @@ function PersonCard({ person, basePath = "/people", showRoleBadge = true, active
       {(showRoleBadge || showCitationBadge) && (
         <div className="mb-2 flex w-full flex-wrap items-start gap-1">
           {showRoleBadge && (
-            <span className={`max-w-full rounded-full border px-2 py-0.5 text-left text-[10px] font-semibold ${roleConfig.color}`}>
+            <span className={`max-w-full truncate rounded-full border px-2 py-0.5 text-left text-[10px] font-semibold ${roleConfig.color}`} title={displayRole}>
               {displayRole}
             </span>
           )}
@@ -263,9 +272,9 @@ function PersonCard({ person, basePath = "/people", showRoleBadge = true, active
           </p>
         )}
 
-        {person.department && (
+        {departmentName && (
           <p className="text-[11px] text-gray-500 dark:text-gray-400 line-clamp-1 mt-0.5">
-            {person.department.name}
+            {departmentName}
           </p>
         )}
       </Link>
@@ -273,13 +282,12 @@ function PersonCard({ person, basePath = "/people", showRoleBadge = true, active
         startDate={person.visitStartDate}
         endDate={person.visitEndDate}
         locale={locale}
+        label={ui.visitPeriod}
         className="mt-2 text-xs text-muted"
       />
     </motion.div>
   );
 }
-
-const SORT_OPTIONS = RESEARCHER_SORT_OPTIONS;
 
 export default function PeopleClient({
   staff = [],
@@ -290,22 +298,17 @@ export default function PeopleClient({
   external = [],
   alumni = [],
   teams = [],
-  archivedTeams = [],
   pageData,
   graphNodes = [],
   graphLinks = [],
-  departmentColors = {},
+  initialFilters = {},
 }) {
   const locale = useLocale();
+  const ui = useMemo(() => getPeopleUi(locale), [locale]);
   // Persisted per history entry so browser Back/Forward restores the view.
-  const [activeSection, setActiveSection] = usePageState("section", "people"); // "people" | "teams"
-  const [activeFilter, setActiveFilter] = usePageState("filter", "all");
-  const [researcherCategory, setResearcherCategory] = usePageState("researcherCategory", "");
-  const [researcherView, setResearcherView] = usePageState("researcherView", "active");
-  const [searchQuery, setSearchQuery] = usePageState("query", "");
-  const [viewMode, setViewMode] = usePageState("viewMode", "cards");
-  const [allSort, setAllSort] = usePageState("allSort", "most-citations");
-  const [researcherSort, setResearcherSort] = usePageState("researcherSort", "most-citations");
+  const [filters, setFilters] = usePeopleUrlState(initialFilters);
+  const { section, tab, subtype, query, view, sort } = filters;
+  const deferredQuery = useDeferredValue(query);
 
   // The raw scroll offset is unreliable when the list, filters, or images
   // change size. Remember the card that was at the top of the viewport instead
@@ -313,6 +316,7 @@ export default function PeopleClient({
   const [scrollAnchor, , writeScrollAnchor] = usePageState("scrollAnchor", null);
   const initialScrollAnchor = useRef(scrollAnchor);
   const visibleAnchorRef = useRef(null);
+  const activeTabRef = useRef(null);
 
   const captureVisibleAnchor = useCallback(() => {
     const anchor = getVisibleScrollAnchor();
@@ -347,6 +351,29 @@ export default function PeopleClient({
       }
     };
   }, [captureVisibleAnchor, writeScrollAnchor]);
+
+  // Keep the selected tab visible without scrolling the page vertically.
+  useEffect(() => {
+    const tabElement = activeTabRef.current;
+    const container = tabElement?.parentElement;
+    if (!tabElement || !container) return;
+
+    const containerRect = container.getBoundingClientRect();
+    const tabRect = tabElement.getBoundingClientRect();
+    const padding = 8;
+
+    if (tabRect.left < containerRect.left) {
+      container.scrollBy({
+        left: tabRect.left - containerRect.left - padding,
+        behavior: "smooth",
+      });
+    } else if (tabRect.right > containerRect.right) {
+      container.scrollBy({
+        left: tabRect.right - containerRect.right + padding,
+        behavior: "smooth",
+      });
+    }
+  }, [tab, section]);
 
   useIsomorphicLayoutEffect(() => {
     const anchor = initialScrollAnchor.current;
@@ -408,16 +435,16 @@ export default function PeopleClient({
 
   const title = pageData?.title || "People";
   const subtitle = pageData?.subtitle || "Meet the researchers, faculty, and collaborative teams shaping AI innovation at AIRi.";
-  const tabResearchers = pageData?.tabResearchers || "Researchers";
-  const tabFormerResearchers = pageData?.tabFormerResearchers || "Former Researchers";
-  const tabStaff = pageData?.tabStaff || "Staff";
-  const tabStudents = pageData?.tabStudents || "Students";
-  const tabVisiting = pageData?.tabVisiting || "Visiting Scholars";
-  const tabExternal = pageData?.tabExternal || "External Collaborators";
-  const tabAlumni = pageData?.tabAlumni || "Alumni";
-  const tabTeams = pageData?.tabTeams || pageData?.detailsTeams || "Teams";
-  const cardsViewLabel = pageData?.cardsView || "Cards View";
-  const graphViewLabel = pageData?.graphView || "Graph View";
+  const tabResearchers = pageData?.tabResearchers || ui.researchers;
+  const tabFormerResearchers = pageData?.tabFormerResearchers || ui.formerResearchers;
+  const tabStaff = pageData?.tabStaff || ui.staff;
+  const tabStudents = pageData?.tabStudents || ui.students;
+  const tabVisiting = pageData?.tabVisiting || ui.visiting;
+  const tabExternal = pageData?.tabExternal || ui.external;
+  const tabAlumni = pageData?.tabAlumni || ui.alumni;
+  const tabTeams = pageData?.tabTeams || pageData?.detailsTeams || ui.teams;
+  const cardsViewLabel = pageData?.cardsView || ui.cardsView;
+  const graphViewLabel = pageData?.graphView || ui.graphView;
 
   const allPeopleFlat = useMemo(() => {
     const merged = [
@@ -447,83 +474,125 @@ export default function PeopleClient({
     return map;
   }, [allPeopleFlat]);
 
-  const researcherCounts = useMemo(() => {
-    let active = 0;
-    let former = 0;
-    allPeopleFlat.forEach((person) => {
-      if (person.type !== "researcher") return;
-      if (person.isFormerResearcher) former += 1;
-      else active += 1;
-    });
-    return { active, former };
-  }, [allPeopleFlat]);
+  const formerResearchIds = useMemo(
+    () => new Set(formerResearchers.map((person) => person.id).filter((id) => id != null)),
+    [formerResearchers]
+  );
 
-  const filterOptions = useMemo(() => {
-    const counts = {};
-    allPeopleFlat.forEach((p) => {
-      const countKey = p.isFormerResearcher ? "former" : p.type;
-      counts[countKey] = (counts[countKey] || 0) + 1;
-    });
+  const tabCounts = useMemo(() => countByTab(allPeopleFlat), [allPeopleFlat]);
 
-    return [
-      { id: "all", label: "All", icon: null, count: allPeopleFlat.length },
-      { id: "researcher", label: tabResearchers, ...getRoleConfig("researcher"), count: researcherCounts.active + researcherCounts.former },
-      { id: "staff", label: tabStaff, ...getRoleConfig("staff"), count: counts.staff || 0 },
-      { id: "student", label: tabStudents, ...getRoleConfig("student"), count: counts.student || 0 },
-      { id: "visiting", label: tabVisiting, ...getRoleConfig("visiting"), count: counts.visiting || 0 },
-      { id: "external", label: tabExternal, ...getRoleConfig("external"), count: counts.external || 0 },
-      { id: "alumni", label: tabAlumni, ...getRoleConfig("alumni"), count: counts.alumni || 0 },
-    ].filter((option) => option.count > 0 || option.id === "all");
-  }, [allPeopleFlat, researcherCounts, tabResearchers, tabStaff, tabStudents, tabVisiting, tabExternal, tabAlumni]);
+  const tabOptions = useMemo(() => {
+    const items = [
+      { id: "all", label: pageData?.tabAll || ui.all, config: getRoleConfig("all") },
+      { id: "researcher", label: tabResearchers, config: getRoleConfig("researcher") },
+      { id: "former", label: tabFormerResearchers, config: getRoleConfig("former") },
+      { id: "staff", label: tabStaff, config: getRoleConfig("staff") },
+      { id: "student", label: tabStudents, config: getRoleConfig("student") },
+      { id: "visiting", label: tabVisiting, config: getRoleConfig("visiting") },
+      { id: "external", label: tabExternal, config: getRoleConfig("external") },
+      { id: "alumni", label: tabAlumni, config: getRoleConfig("alumni") },
+    ];
 
-  const displayedPeople = useMemo(() => {
-    const terms = parseSearchTerms(searchQuery);
-    const currentSort = activeFilter === "researcher" ? researcherSort : allSort;
+    return items
+      .map((item) => ({ ...item, count: tabCounts[item.id] || 0 }))
+      .filter((item) => item.count > 0 || item.id === "all" || item.id === tab);
+  }, [
+    pageData?.tabAll,
+    tabResearchers,
+    tabFormerResearchers,
+    tabStaff,
+    tabStudents,
+    tabVisiting,
+    tabExternal,
+    tabAlumni,
+    tabCounts,
+    tab,
+    ui.all,
+  ]);
 
-    let searchResults = allPeopleFlat;
-    if (terms.length > 0) {
-      searchResults = allPeopleFlat.filter((p) => {
-        const searchable = normalizeSearchText(
-          [p.name, p.title, p.email, p.department?.name, p.type, getResearcherCategory(p)?.label]
-            .filter(Boolean).join(" ")
-        );
-        return terms.every((term) => searchable.includes(term));
-      });
+  const activeTabOption = tabOptions.find((option) => option.id === tab) || tabOptions[0];
+  const activeTabLabel = activeTabOption?.label || ui.all;
+
+  const peopleInActiveTab = useMemo(
+    () => filterPeople(allPeopleFlat, { tab, query: deferredQuery }),
+    [allPeopleFlat, tab, deferredQuery]
+  );
+
+  const subtypeCounts = useMemo(
+    () => countBySubtype(peopleInActiveTab, tab),
+    [peopleInActiveTab, tab]
+  );
+
+  const subtypeOptions = useMemo(() => {
+    const options = getSubtypeOptionsForTab(tab, subtypeCounts, locale);
+    if (subtype && !options.some((option) => option.value === subtype)) {
+      return [
+        ...options,
+        {
+          value: subtype,
+          label: subtype === UNSET_SUBTYPE ? ui.unspecified : subtype,
+          count: 0,
+        },
+      ];
     }
+    return options;
+  }, [tab, subtypeCounts, locale, subtype, ui.unspecified]);
 
-    const filtered = searchResults.filter((p) => {
-      if (researcherCategory && getResearcherCategory(p)?.subtype !== researcherCategory) return false;
-      if (activeFilter === "researcher") {
-        const isResearcher = p.type === "researcher";
-        return isResearcher && (researcherView === "former" ? p.isFormerResearcher === true : !p.isFormerResearcher);
-      }
-      return activeFilter === "all" || p.type === activeFilter;
-    });
+  const showSubtypeRow = subtypeOptions.length > 1 || Boolean(subtype);
+  const subtypeTotal = peopleInActiveTab.length;
+  const subtypeChips = [
+    { value: "", label: ui.allCategories, count: subtypeTotal },
+    ...subtypeOptions,
+  ];
+  const selectedSubtypeLabel =
+    subtypeOptions.find((option) => option.value === subtype)?.label || "";
 
-    return filtered.sort((a, b) => {
-      if (currentSort === "most-citations") {
-        const countA = getCitationCount(a);
-        const countB = getCitationCount(b);
-        if (countB !== countA) return countB - countA;
-      }
-      if (currentSort === "least-citations") {
-        const countA = getCitationCount(a);
-        const countB = getCitationCount(b);
-        if (countA !== countB) return countA - countB;
-      }
-      if (currentSort === "name-asc") {
-        return normalizeSortName(a.name).localeCompare(normalizeSortName(b.name));
-      }
-      if (currentSort === "name-desc") {
-        return normalizeSortName(b.name).localeCompare(normalizeSortName(a.name));
-      }
-      return 0;
-    });
-  }, [allPeopleFlat, activeFilter, researcherCategory, researcherView, searchQuery, allSort, researcherSort]);
+  const sortValues = getSortValues(tab);
+  const effectiveSort = isSortValid(tab, sort) ? sort : getDefaultSort(tab);
+  const sortLabels = {
+    "name-asc": ui.nameAsc,
+    "name-desc": ui.nameDesc,
+    "most-citations": ui.citationsDesc,
+    "least-citations": ui.citationsAsc,
+  };
+
+  const displayedPeople = useMemo(
+    () =>
+      sortPeople(
+        filterPeople(allPeopleFlat, {
+          tab,
+          subtype,
+          query: deferredQuery,
+        }),
+        effectiveSort
+      ),
+    [allPeopleFlat, tab, subtype, deferredQuery, effectiveSort]
+  );
+
+  const matchesByTab = useMemo(
+    () => getMatchesByTab(allPeopleFlat, deferredQuery),
+    [allPeopleFlat, deferredQuery]
+  );
+
+  const otherTabMatches = useMemo(
+    () =>
+      tabOptions.filter(
+        (option) =>
+          option.id !== tab &&
+          option.id !== "all" &&
+          (matchesByTab[option.id] || 0) > 0
+      ),
+    [tabOptions, tab, matchesByTab]
+  );
 
   const displayedTeams = useMemo(() => {
-    if (activeSection !== "teams") return [];
-    const terms = parseSearchTerms(searchQuery);
+    if (section !== "teams") return [];
+    const terms = deferredQuery
+      .toLowerCase()
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .split(/\s+/)
+      .filter(Boolean);
     if (!terms.length) return teams;
 
     return teams.filter((t) => {
@@ -533,31 +602,109 @@ export default function PeopleClient({
       const haystack = normalizeSearchText([t.name, t.description, deptName, memberNames, projectTitles].join(" "));
       return terms.every((term) => haystack.includes(term));
     });
-  }, [teams, activeSection, searchQuery]);
+  }, [teams, section, deferredQuery]);
 
-  const handleFilterChange = (filterId) => {
-    if (filterId === "researcher" && activeFilter !== "researcher") {
-      setResearcherView("active");
-    }
-    if (researcherCategory && filterId !== "all") {
-      const selectedCategory = RESEARCHER_CATEGORIES.find(({ subtype }) => subtype === researcherCategory);
-      if (selectedCategory?.type !== filterId) setResearcherCategory("");
-    }
-    setActiveFilter(filterId);
+  const isSearching = deferredQuery.trim().length > 0;
+  const activeTabPlural = tab === "all" ? ui.people : activeTabLabel.toLowerCase();
+
+  const resultSummary = isSearching
+    ? formatUi(displayedPeople.length === 1 ? ui.resultsForOne : ui.resultsFor, {
+        count: displayedPeople.length,
+        query: deferredQuery,
+        tab: activeTabLabel,
+      })
+    : subtype
+      ? formatUi(ui.showingCategory, {
+          count: displayedPeople.length,
+          category: selectedSubtypeLabel,
+          label: activeTabPlural,
+        })
+      : formatUi(ui.showing, {
+          count: displayedPeople.length,
+          label: activeTabPlural,
+        });
+
+  const emptyPeopleMessage = isSearching
+    ? formatUi(ui.noResultsInTab, { tab: activeTabLabel })
+    : subtype
+      ? formatUi(ui.noPeopleInCategory, {
+          category: selectedSubtypeLabel,
+          tab: activeTabLabel,
+        })
+      : formatUi(ui.noPeopleInTab, { label: activeTabPlural });
+
+  const hasPeopleFilters =
+    tab !== "all" || Boolean(subtype) || query.trim().length > 0;
+
+  const searchPlaceholder =
+    section === "teams"
+      ? ui.searchTeams
+      : tab === "all"
+        ? pageData?.searchPlaceholder || ui.searchAll
+        : formatUi(ui.searchIn, { tab: activeTabLabel.toLowerCase() });
+
+  const searchAriaLabel =
+    section === "teams"
+      ? ui.searchTeams
+      : tab === "all"
+        ? ui.searchAll
+        : formatUi(ui.searchIn, { tab: activeTabLabel });
+
+  const handleSectionChange = (nextSection) => {
+    if (nextSection === section) return;
+    setFilters({ section: nextSection, query: "" }, { push: true });
   };
 
-  const categoryOptions = RESEARCHER_CATEGORIES.filter(({ type }) => activeFilter === "all" || activeFilter === type);
-  const hasPeopleFilters = searchQuery || activeFilter !== "all" || researcherCategory;
-  const activeRoleLabel = filterOptions.find((filter) => filter.id === activeFilter)?.label.toLowerCase() || "people";
-  const displayedRoleLabel = activeFilter === "researcher" && researcherView === "former" ? "former researchers" : activeRoleLabel;
-  const resultSummary = researcherCategory
-    ? `Showing ${displayedPeople.length} matching ${displayedPeople.length === 1 ? "person" : "people"}`
-    : `Showing ${displayedPeople.length} ${displayedRoleLabel}`;
-  const emptyPeopleMessage = researcherCategory
-    ? "No people match this researcher category."
-    : `No ${activeRoleLabel} available.`;
-  const currentSort = activeFilter === "researcher" ? researcherSort : allSort;
-  const setCurrentSort = activeFilter === "researcher" ? setResearcherSort : setAllSort;
+  const handleViewMode = (nextView) => {
+    if (nextView === view) return;
+    setFilters({ view: nextView }, { push: true });
+  };
+
+  const handleTabChange = (nextTab) => {
+    if (nextTab === tab) return;
+    setFilters(
+      { tab: nextTab, subtype: "", sort: getDefaultSort(nextTab) },
+      { push: true }
+    );
+  };
+
+  const handleSubtypeChange = (nextSubtype) => {
+    if (nextSubtype === subtype) return;
+    setFilters({ subtype: nextSubtype }, { push: true });
+  };
+
+  const handleQueryChange = (event) => {
+    setFilters({ query: event.target.value }, { push: false, debounce: 250 });
+  };
+
+  const handleSortChange = (event) => {
+    setFilters({ sort: event.target.value }, { push: false });
+  };
+
+  const clearFilters = () => {
+    setFilters(
+      { tab: "all", subtype: "", query: "", sort: getDefaultSort("all") },
+      { push: true }
+    );
+  };
+
+  const handleTabKeyDown = (event, index) => {
+    const keys = ["ArrowRight", "ArrowLeft", "Home", "End"];
+    if (!keys.includes(event.key)) return;
+
+    const tabs = event.currentTarget.parentElement?.querySelectorAll('[role="tab"]');
+    if (!tabs?.length) return;
+
+    let nextIndex = index;
+    if (event.key === "ArrowRight") nextIndex = (index + 1) % tabs.length;
+    if (event.key === "ArrowLeft") nextIndex = (index - 1 + tabs.length) % tabs.length;
+    if (event.key === "Home") nextIndex = 0;
+    if (event.key === "End") nextIndex = tabs.length - 1;
+
+    event.preventDefault();
+    tabs[nextIndex]?.focus();
+    tabs[nextIndex]?.click();
+  };
 
   return (
     <div className="page-container py-12">
@@ -572,22 +719,24 @@ export default function PeopleClient({
           <p className="page-header-subtitle">{subtitle}</p>
           <div className="mt-8 flex flex-col sm:flex-row items-center justify-center gap-3">
             {/* Sub-option switcher: People vs Teams */}
-            <div className="inline-flex rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-100/80 dark:bg-gray-900/60 p-1 shadow-inner">
+            <div
+              className="inline-flex rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-100/80 dark:bg-gray-900/60 p-1 shadow-inner"
+              role="group"
+              aria-label={ui.sectionSwitcher}
+            >
               <button
-                onClick={() => {
-                  setActiveSection("people");
-                  setSearchQuery("");
-                }}
+                onClick={() => handleSectionChange("people")}
+                aria-pressed={section === "people"}
                 className={`flex items-center gap-2 px-5 py-2 text-sm font-semibold rounded-lg transition-all duration-200 ${
-                  activeSection === "people"
+                  section === "people"
                     ? "bg-white dark:bg-gray-800 text-primary-600 dark:text-primary-400 shadow-sm"
                     : "text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white"
                 }`}
               >
                 <FaUserTie className="w-3.5 h-3.5" />
-                <span>{pageData?.detailsPeople || "People"}</span>
+                <span>{pageData?.detailsPeople || ui.peopleSection}</span>
                 <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${
-                  activeSection === "people"
+                  section === "people"
                     ? "bg-primary-50 dark:bg-primary-900/30 text-primary-700 dark:text-primary-300"
                     : "bg-gray-200/70 dark:bg-gray-800 text-gray-500 dark:text-gray-400"
                 }`}>
@@ -595,12 +744,10 @@ export default function PeopleClient({
                 </span>
               </button>
               <button
-                onClick={() => {
-                  setActiveSection("teams");
-                  setSearchQuery("");
-                }}
+                onClick={() => handleSectionChange("teams")}
+                aria-pressed={section === "teams"}
                 className={`flex items-center gap-2 px-5 py-2 text-sm font-semibold rounded-lg transition-all duration-200 ${
-                  activeSection === "teams"
+                  section === "teams"
                     ? "bg-white dark:bg-gray-800 text-primary-600 dark:text-primary-400 shadow-sm"
                     : "text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white"
                 }`}
@@ -608,7 +755,7 @@ export default function PeopleClient({
                 <FaUsers className="w-3.5 h-3.5" />
                 <span>{tabTeams}</span>
                 <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${
-                  activeSection === "teams"
+                  section === "teams"
                     ? "bg-primary-50 dark:bg-primary-900/30 text-primary-700 dark:text-primary-300"
                     : "bg-gray-200/70 dark:bg-gray-800 text-gray-500 dark:text-gray-400"
                 }`}>
@@ -618,12 +765,17 @@ export default function PeopleClient({
             </div>
 
             {/* View Mode switcher: Cards vs Graph (applicable to People section) */}
-            {activeSection === "people" && (
-              <div className="inline-flex rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-900/50 p-1">
+            {section === "people" && (
+              <div
+                className="inline-flex rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-900/50 p-1"
+                role="group"
+                aria-label={ui.viewSwitcher}
+              >
                 <button
-                  onClick={() => setViewMode("cards")}
+                  onClick={() => handleViewMode("cards")}
+                  aria-pressed={view === "cards"}
                   className={`px-4 py-2 text-sm font-medium rounded-lg transition-colors ${
-                    viewMode === "cards"
+                    view === "cards"
                       ? "bg-white dark:bg-gray-800 text-gray-900 dark:text-white shadow-sm"
                       : "text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200"
                   }`}
@@ -631,9 +783,10 @@ export default function PeopleClient({
                   {cardsViewLabel}
                 </button>
                 <button
-                  onClick={() => setViewMode("graph")}
+                  onClick={() => handleViewMode("graph")}
+                  aria-pressed={view === "graph"}
                   className={`px-4 py-2 text-sm font-medium rounded-lg transition-colors ${
-                    viewMode === "graph"
+                    view === "graph"
                       ? "bg-white dark:bg-gray-800 text-gray-900 dark:text-white shadow-sm"
                       : "text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200"
                   }`}
@@ -645,55 +798,106 @@ export default function PeopleClient({
           </div>
         </motion.div>
 
-
-        {/* Search bar */}
-        {(activeSection === "teams" || viewMode === "cards") && (
+        {/* Primary role tabs: one filter axis, counts always match the list. */}
+        {section === "people" && (
           <motion.div
-            className="max-w-2xl mx-auto mb-6"
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
+            className="mb-5"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
             transition={{ delay: 0.2 }}
           >
-            <div className="relative">
-              <FaSearch className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
-              <input
-                type="text"
-                placeholder={
-                  activeSection === "teams"
-                    ? "Search teams by name, department, member, or project..."
-                    : (pageData?.searchPlaceholder || "Search all people by name, title, or department...")
-                }
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="input pl-11 pr-10 text-center md:text-left"
-                aria-label={activeSection === "teams" ? "Search teams" : "Search people"}
-              />
-              {searchQuery && (
-                <button
-                  onClick={() => setSearchQuery("")}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 transition-colors"
-                  aria-label="Clear search"
-                >
-                  <FaTimes className="w-4 h-4" />
-                </button>
-              )}
+            <div
+              className="flex w-full items-center gap-1 overflow-x-auto rounded-xl border border-gray-200 bg-gray-100/80 p-1 shadow-inner dark:border-gray-800 dark:bg-gray-900/60"
+              role="tablist"
+              aria-label={ui.peopleTabs}
+            >
+              {tabOptions.map((option, index) => {
+                const isActive = tab === option.id;
+                const Icon = option.config.icon;
+                const badgeCount = isSearching
+                  ? option.id === tab
+                    ? displayedPeople.length
+                    : matchesByTab[option.id] || 0
+                  : option.count;
+
+                return (
+                  <button
+                    key={option.id}
+                    type="button"
+                    role="tab"
+                    ref={isActive ? activeTabRef : undefined}
+                    aria-selected={isActive}
+                    tabIndex={isActive ? 0 : -1}
+                    onClick={() => handleTabChange(option.id)}
+                    onKeyDown={(event) => handleTabKeyDown(event, index)}
+                    className={`flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-gray-900 ${
+                      isActive
+                        ? "bg-white text-gray-900 shadow-sm dark:bg-gray-800 dark:text-white"
+                        : "text-gray-600 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white"
+                    }`}
+                  >
+                    {Icon && (
+                      <Icon
+                        className={`h-3.5 w-3.5 ${
+                          isActive ? "text-primary-600 dark:text-primary-400" : ""
+                        }`}
+                      />
+                    )}
+                    <span>{option.label}</span>
+                    <span
+                      className={`rounded-full px-1.5 py-0.5 text-xs font-semibold ${
+                        isActive
+                          ? "bg-primary-50 text-primary-700 dark:bg-primary-900/30 dark:text-primary-300"
+                          : "bg-gray-200/70 text-gray-500 dark:bg-gray-800 dark:text-gray-400"
+                      }`}
+                    >
+                      {badgeCount}
+                    </span>
+                  </button>
+                );
+              })}
             </div>
-            {searchQuery && (
-              <p className="text-center text-xs text-muted mt-2">
-                {activeSection === "teams"
-                  ? `Searching across all ${teams.length} teams...`
-                  : `Searching across all ${allPeopleFlat.length} people...`}
-              </p>
-            )}
           </motion.div>
         )}
 
+        {/* Search bar */}
+        <motion.div
+          className="max-w-2xl mx-auto mb-6"
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.2 }}
+        >
+          <div className="relative">
+            <FaSearch className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
+            <input
+              type="search"
+              placeholder={searchPlaceholder}
+              value={query}
+              onChange={handleQueryChange}
+              onBlur={(event) =>
+                setFilters({ query: event.target.value }, { push: false })
+              }
+              className="input pl-11 pr-10 text-center md:text-left [&::-webkit-search-cancel-button]:hidden"
+              aria-label={searchAriaLabel}
+            />
+            {query && (
+              <button
+                onClick={() => setFilters({ query: "" }, { push: false })}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 transition-colors"
+                aria-label={ui.clearSearch}
+              >
+                <FaTimes className="w-4 h-4" />
+              </button>
+            )}
+          </div>
+        </motion.div>
+
         {/* ─── TEAMS SECTION ─── */}
-        {activeSection === "teams" && (
+        {section === "teams" && (
           <>
-            {searchQuery && (
+            {deferredQuery && (
               <motion.p className="text-center text-muted text-sm mb-6" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
-                Found {displayedTeams.length} team{displayedTeams.length !== 1 ? "s" : ""} for &quot;{searchQuery}&quot;
+                Found {displayedTeams.length} team{displayedTeams.length !== 1 ? "s" : ""} for &quot;{deferredQuery}&quot;
               </motion.p>
             )}
 
@@ -707,16 +911,16 @@ export default function PeopleClient({
                 >
                   <div className="text-center py-16">
                     <p className="text-gray-600 dark:text-gray-400 mb-4">
-                      {searchQuery
-                        ? `No teams found matching "${searchQuery}"`
+                      {deferredQuery
+                        ? `No teams found matching "${deferredQuery}"`
                         : "No teams available."}
                     </p>
-                    {searchQuery && (
+                    {deferredQuery && (
                       <button
-                        onClick={() => setSearchQuery("")}
+                        onClick={() => setFilters({ query: "" }, { push: false })}
                         className="text-sm font-medium text-primary-600 hover:text-primary-700 dark:text-primary-400 underline"
                       >
-                        Clear search
+                        {ui.clearSearch}
                       </button>
                     )}
                   </div>
@@ -752,217 +956,191 @@ export default function PeopleClient({
         )}
 
         {/* ─── PEOPLE SECTION ─── */}
-        {activeSection === "people" && viewMode === "cards" && (
+        {section === "people" && (
           <>
-            <motion.div
-              className="mb-8"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              transition={{ delay: 0.3 }}
-            >
-              <div className="text-center mb-3">
-                <span className="text-sm text-muted font-medium">Filter by role:</span>
-              </div>
-              <div className="flex flex-wrap justify-center gap-2">
-                {filterOptions.map((filter) => {
-                  const isActive = activeFilter === filter.id;
-                  const Icon = filter.icon;
-
-                  return (
-                    <button
-                      key={filter.id}
-                      onClick={() => handleFilterChange(filter.id)}
-                      className={`
-                        px-4 py-2 rounded-full font-medium text-sm transition-all duration-200
-                        flex items-center gap-2
-                        ${
-                          isActive
-                            ? `${filter.chipColor || "bg-primary-600"} text-white shadow-lg`
-                            : "bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 border border-gray-200 dark:border-gray-700"
-                        }
-                      `}
-                    >
-                      {Icon && <Icon className="w-4 h-4" />}
-                      <span>{filter.label}</span>
-                      <span
-                        className={`
-                        text-xs px-1.5 py-0.5 rounded-full font-semibold
-                        ${isActive ? "bg-white/25 text-white" : "bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-400"}
-                      `}
-                      >
-                        {filter.count}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            </motion.div>
-
-            {activeFilter === "researcher" && (
+            {showSubtypeRow && (
               <motion.div
-                className="flex justify-center mb-6 -mt-2"
+                className="mb-6 flex flex-nowrap items-center gap-2 overflow-x-auto pb-1 sm:flex-wrap sm:justify-center"
+                role="group"
+                aria-label={ui.category}
                 initial={{ opacity: 0, y: -6 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.2 }}
               >
-                <div className="inline-flex rounded-full border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 p-1 shadow-sm">
-                  <button
-                    onClick={() => setResearcherView("active")}
-                    className={`flex items-center gap-2 px-4 py-1.5 rounded-full text-sm font-medium transition-all ${
-                      researcherView === "active"
-                        ? "bg-blue-600 text-white shadow"
-                        : "text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800"
-                    }`}
-                  >
-                    <FaFlask className="w-3.5 h-3.5" />
-                    <span>Active</span>
-                    <span className={`text-xs px-1.5 py-0.5 rounded-full font-semibold ${
-                      researcherView === "active" ? "bg-white/25 text-white" : "bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-400"
-                    }`}>
-                      {researcherCounts.active}
-                    </span>
-                  </button>
-                  <button
-                    onClick={() => setResearcherView("former")}
-                    className={`flex items-center gap-2 px-4 py-1.5 rounded-full text-sm font-medium transition-all ${
-                      researcherView === "former"
-                        ? "bg-slate-600 text-white shadow"
-                        : "text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800"
-                    }`}
-                  >
-                    <FaUserClock className="w-3.5 h-3.5" />
-                    <span>{tabFormerResearchers}</span>
-                    <span className={`text-xs px-1.5 py-0.5 rounded-full font-semibold ${
-                      researcherView === "former" ? "bg-white/25 text-white" : "bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-400"
-                    }`}>
-                      {researcherCounts.former}
-                    </span>
-                  </button>
+                {subtypeChips.map((chip) => {
+                  const isActive = subtype === chip.value;
+                  return (
+                    <button
+                      key={chip.value || "all-categories"}
+                      type="button"
+                      aria-pressed={isActive}
+                      title={chip.fullLabel || chip.label}
+                      onClick={() => handleSubtypeChange(chip.value)}
+                      className={`flex shrink-0 items-center gap-2 rounded-full px-3.5 py-1.5 text-sm font-medium transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-gray-900 ${
+                        isActive
+                          ? "bg-primary-600 text-white shadow"
+                          : "border border-gray-200 bg-white text-gray-700 hover:bg-gray-100 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700"
+                      }`}
+                    >
+                      <span>{chip.label}</span>
+                      <span
+                        className={`rounded-full px-1.5 py-0.5 text-xs font-semibold ${
+                          isActive
+                            ? "bg-white/25 text-white"
+                            : "bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-400"
+                        }`}
+                      >
+                        {chip.count}
+                      </span>
+                    </button>
+                  );
+                })}
+              </motion.div>
+            )}
+
+            {view === "cards" && displayedPeople.length > 0 && (
+              <motion.div
+                className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                transition={{ delay: 0.3 }}
+              >
+                <p className="text-sm text-muted" aria-live="polite">
+                  {resultSummary}
+                </p>
+
+                <div className="flex flex-wrap items-center gap-3">
+                  {hasPeopleFilters && (
+                    <button
+                      type="button"
+                      onClick={clearFilters}
+                      className="text-xs font-medium text-primary-600 underline hover:text-primary-700 dark:text-primary-400 dark:hover:text-primary-300"
+                    >
+                      {ui.clearAllFilters}
+                    </button>
+                  )}
+
+                  {sortValues.length > 1 && (
+                    <div className="flex items-center gap-2">
+                      <label htmlFor="people-sort" className="text-sm font-medium text-muted">
+                        {ui.sortBy}
+                      </label>
+                      <div className="relative">
+                        <FaSortAmountDown className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-primary-600 dark:text-accent-400" />
+                        <select
+                          id="people-sort"
+                          value={effectiveSort}
+                          onChange={handleSortChange}
+                          className="input w-auto cursor-pointer bg-white py-2 pl-9 pr-8 text-sm dark:bg-gray-800"
+                        >
+                          {sortValues.map((value) => (
+                            <option key={value} value={value}>
+                              {sortLabels[value]}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    </div>
+                  )}
                 </div>
               </motion.div>
             )}
 
-            {categoryOptions.length > 0 && (
-              <div className="mb-6 flex flex-wrap items-center justify-center gap-2 text-sm font-medium text-muted">
-                <label htmlFor="researcher-category">Researcher category</label>
-                <select
-                  id="researcher-category"
-                  value={researcherCategory}
-                  onChange={(event) => setResearcherCategory(event.target.value)}
-                  className="max-w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-gray-800 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100"
-                >
-                  <option value="">All categories</option>
-                  {categoryOptions.map(({ subtype, label }) => (
-                    <option key={subtype} value={subtype}>{label}</option>
-                  ))}
-                </select>
-              </div>
-            )}
-
-            <AnimatePresence>
-              {(activeFilter === "all" || activeFilter === "researcher") && (
-                <motion.div
-                  key="sort-dropdown"
-                  className="flex justify-center mb-6"
-                  initial={{ opacity: 0, y: -8 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -8 }}
-                  transition={{ duration: 0.2 }}
-                >
-                  <div className="relative w-full max-w-sm">
-                    <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                      <FaSortAmountDown className="w-4 h-4 text-primary-600 dark:text-accent-400" />
-                    </div>
-                    <select
-                      value={currentSort}
-                      onChange={(e) => setCurrentSort(e.target.value)}
-                      className="input pl-10 pr-10 appearance-none cursor-pointer bg-white dark:bg-gray-800 w-full"
-                      aria-label={activeFilter === "researcher" ? "Sort researchers by citations" : "Sort list"}
-                    >
-                      {SORT_OPTIONS.map((opt) => (
-                        <option key={opt.value} value={opt.value}>
-                          {opt.label}
-                        </option>
-                      ))}
-                    </select>
-                    <div className="pointer-events-none absolute inset-y-0 right-3 flex items-center">
-                      <svg className="w-4 h-4 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-                      </svg>
-                    </div>
-                  </div>
-                </motion.div>
-              )}
-            </AnimatePresence>
-
-            {hasPeopleFilters && (
-              <motion.p className="text-center text-muted text-sm mb-6" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
-                {searchQuery
-                  ? `Found ${displayedPeople.length} result${displayedPeople.length !== 1 ? "s" : ""} for "${searchQuery}"`
-                  : resultSummary}
-              </motion.p>
-            )}
-
-            <AnimatePresence mode="wait">
-              {displayedPeople.length === 0 ? (
-            <motion.div
-              key="empty"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-            >
-              <div className="text-center py-16">
-                <p className="text-gray-600 dark:text-gray-400 mb-4">
-                  {searchQuery
-                    ? `No people found matching "${searchQuery}"`
-                    : emptyPeopleMessage}
-                </p>
-                {hasPeopleFilters && (
-                  <button
-                    onClick={() => { setSearchQuery(""); setActiveFilter("all"); setResearcherCategory(""); }}
-                    className="text-sm font-medium text-primary-600 hover:text-primary-700 dark:text-primary-400 underline"
+            {view === "cards" && (
+              <AnimatePresence mode="wait">
+                {displayedPeople.length === 0 ? (
+                  <motion.div
+                    key="empty"
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    exit={{ opacity: 0 }}
                   >
-                    Clear filters
-                  </button>
-                )}
-              </div>
-            </motion.div>
-          ) : (
-            <motion.div
-              key={`${activeFilter}-${researcherView}-${researcherSort}`}
-              className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4"
-              variants={containerVariants}
-              custom={displayedPeople.length}
-              initial="hidden"
-              animate="show"
-              exit={{ opacity: 0 }}
-            >
-              {displayedPeople.map((person) => (
-                <PersonCard
-                  key={getPersonKey(person)}
-                  person={person}
-                  basePath="/people"
-                  showRoleBadge={true}
-                  activeFilter={activeFilter}
-                  locale={locale}
-                />
-              ))}
-            </motion.div>
-          )}
-        </AnimatePresence>
+                    <div className="text-center py-16">
+                      <p
+                        className="text-gray-600 dark:text-gray-400 mb-4"
+                        role="status"
+                        aria-live="polite"
+                      >
+                        {emptyPeopleMessage}
+                      </p>
 
+                      {isSearching && otherTabMatches.length > 0 && (
+                        <div className="mb-4">
+                          <p className="mb-2 text-sm text-muted">{ui.matchesInOtherTabs}</p>
+                          <div className="flex flex-wrap justify-center gap-2">
+                            {otherTabMatches.map((option) => (
+                              <button
+                                key={option.id}
+                                type="button"
+                                onClick={() => handleTabChange(option.id)}
+                                className="rounded-full border border-gray-200 bg-white px-3 py-1.5 text-sm font-medium text-primary-700 hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-primary-300 dark:hover:bg-gray-700"
+                              >
+                                {formatUi(ui.matchesIn, {
+                                  count: matchesByTab[option.id],
+                                  tab: option.label,
+                                })}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+
+                      {hasPeopleFilters && (
+                        <button
+                          onClick={clearFilters}
+                          className="text-sm font-medium text-primary-600 hover:text-primary-700 dark:text-primary-400 underline"
+                        >
+                          {ui.clearAllFilters}
+                        </button>
+                      )}
+                    </div>
+                  </motion.div>
+                ) : (
+                  <motion.div
+                    key={`${tab}-${subtype}-${effectiveSort}`}
+                    className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4"
+                    variants={containerVariants}
+                    custom={displayedPeople.length}
+                    initial="hidden"
+                    animate="show"
+                    exit={{ opacity: 0 }}
+                  >
+                    {displayedPeople.map((person) => (
+                      <PersonCard
+                        key={getPersonKey(person)}
+                        person={person}
+                        basePath="/people"
+                        showRoleBadge={true}
+                        locale={locale}
+                        ui={ui}
+                      />
+                    ))}
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            )}
           </>
         )}
 
-        {activeSection === "people" && viewMode === "graph" && (
-           <motion.div
-             initial={{ opacity: 0, y: 10 }}
-             animate={{ opacity: 1, y: 0 }}
-             exit={{ opacity: 0 }}
-             className="w-full h-[75vh] min-h-[600px] rounded-2xl overflow-hidden shadow-xl border border-gray-200 dark:border-gray-800 relative bg-[#0b0f17]"
-           >
-             <PeopleGraphClient nodes={graphNodes} links={graphLinks} departmentColors={departmentColors} />
-           </motion.div>
+        {section === "people" && view === "graph" && (
+          <motion.div
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0 }}
+            className="w-full h-[75vh] min-h-[600px] rounded-2xl overflow-hidden shadow-xl border border-gray-200 dark:border-gray-800 relative bg-[#0b0f17]"
+          >
+            <PeopleGraphClient
+              nodes={graphNodes}
+              links={graphLinks}
+              activeTab={tab}
+              activeSubtype={subtype}
+              filterQuery={deferredQuery}
+              formerIds={formerResearchIds}
+              ui={ui}
+              locale={locale}
+              onClearFilters={clearFilters}
+            />
+          </motion.div>
         )}
       </div>
     </div>

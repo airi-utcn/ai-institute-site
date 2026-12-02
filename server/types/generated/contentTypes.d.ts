@@ -4044,6 +4044,13 @@ export interface ApiPeoplePagePeoplePage extends Struct.SingleTypeSchema {
         };
       }> &
       Schema.Attribute.DefaultTo<'Meet the team behind AIRi @ UTCN'>;
+    tabAll: Schema.Attribute.String &
+      Schema.Attribute.SetPluginOptions<{
+        i18n: {
+          localized: true;
+        };
+      }> &
+      Schema.Attribute.DefaultTo<'All'>;
     tabAlumni: Schema.Attribute.String &
       Schema.Attribute.SetPluginOptions<{
         i18n: {
@@ -4058,6 +4065,13 @@ export interface ApiPeoplePagePeoplePage extends Struct.SingleTypeSchema {
         };
       }> &
       Schema.Attribute.DefaultTo<'External Collaborators'>;
+    tabFormerResearchers: Schema.Attribute.String &
+      Schema.Attribute.SetPluginOptions<{
+        i18n: {
+          localized: true;
+        };
+      }> &
+      Schema.Attribute.DefaultTo<'Former Researchers'>;
     tabResearchers: Schema.Attribute.String &
       Schema.Attribute.SetPluginOptions<{
         i18n: {
@@ -4085,7 +4099,7 @@ export interface ApiPeoplePagePeoplePage extends Struct.SingleTypeSchema {
           localized: true;
         };
       }> &
-      Schema.Attribute.DefaultTo<'Visiting Researchers'>;
+      Schema.Attribute.DefaultTo<'Visitors'>;
     title: Schema.Attribute.String &
       Schema.Attribute.SetPluginOptions<{
         i18n: {

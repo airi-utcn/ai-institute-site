@@ -22,7 +22,7 @@ import {
   transformLaboratoryData,
 } from "@/lib/strapi";
 import { toPublicationSlug } from "@/lib/slug";
-import { getResearcherCategory } from "@/lib/people";
+import { getPersonSubtypeLabel } from "@/lib/people";
 
 const STATIC_ENTRIES = [
   { title: "Home", route: "/", tags: ["home", "landing"], snippet: "Artificial Intelligence Research Institute homepage." },
@@ -39,6 +39,9 @@ const STATIC_ENTRIES = [
   { title: "Media", route: "/media", tags: ["media", "gallery", "press"], snippet: "Media coverage and gallery content." },
   { title: "Timeline", route: "/timeline", tags: ["timeline", "history", "milestones"], snippet: "Key milestones in AIRI's history." },
   { title: "People", route: "/people", tags: ["people", "researchers", "staff"], snippet: "Researchers, staff, alumni, and visitors." },
+  { title: "People Directory", route: "/people?tab=all", tags: ["people", "directory", "staff", "students", "visitors", "visiting", "external", "alumni", "faculty", "former researchers"], snippet: "Browse everyone at AIRi by role and category." },
+  { title: "Researchers", route: "/people?tab=researcher", tags: ["people", "researchers", "faculty"], snippet: "Active researchers in the AIRi directory." },
+  { title: "Former Researchers", route: "/people?tab=former", tags: ["people", "former researchers", "past", "alumni"], snippet: "Researchers who previously worked with AIRi." },
   { title: "Resources", route: "/resources", tags: ["resources", "tools", "apis"], snippet: "Research tools, APIs, and learning resources." },
   { title: "Research Themes", route: "/research/themes", tags: ["research", "themes", "areas"], snippet: "Research themes and linked projects and publications." },
   { title: "Research Departments", route: "/research/departments", tags: ["research", "departments"], snippet: "Research departments and their members." },
@@ -142,7 +145,8 @@ function buildPersonEntries(people) {
       tags: [
         "person",
         person.type,
-        getResearcherCategory(person)?.label,
+        getPersonSubtypeLabel(person, "en"),
+        getPersonSubtypeLabel(person, "ro"),
         person.firstName,
         person.lastName,
         person.title,

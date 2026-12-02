@@ -24,6 +24,7 @@ import {
 } from "@/lib/strapi";
 import { attachScholarCitationCounts } from "@/lib/googleScholar";
 import { buildGraph } from "./graphModel";
+import { parsePeopleState } from "./peopleUrlState";
 import PeopleClient from "./PeopleClient";
 
 function normalizeTeams(rawTeams) {
@@ -71,9 +72,11 @@ export async function generateMetadata() {
   };
 }
 
-export default async function PeoplePage() {
+export default async function PeoplePage({ searchParams }) {
   const cookieStore = await cookies();
   const locale = cookieStore.get("NEXT_LOCALE")?.value || "en";
+  const params = await searchParams;
+  const initialFilters = parsePeopleState(params);
 
   try {
     const [
@@ -114,7 +117,6 @@ export default async function PeoplePage() {
 
     const allTeams = transformTeamData(allTeamsRaw);
     const activeTeams = allTeams.filter((t) => !t.isArchived);
-    const archivedTeams = allTeams.filter((t) => t.isArchived);
     const projects = normalizeProjects(rawProjects);
 
     // A researcher is "former" when they are linked to at least one project and
@@ -151,7 +153,7 @@ export default async function PeoplePage() {
     const formerResearchers = enrichedResearchers.filter(isFormerResearcher);
     const activeResearchers = enrichedResearchers.filter((person) => !isFormerResearcher(person));
 
-    const { nodes, links, departmentColors } = buildGraph(
+    const { nodes, links } = buildGraph(
       enrichedGraphPeople,
       normalizeTeams(rawTeams),
       projects
@@ -169,11 +171,10 @@ export default async function PeoplePage() {
         external={external}
         alumni={alumni}
         teams={activeTeams}
-        archivedTeams={archivedTeams}
         pageData={pageData}
         graphNodes={nodes}
         graphLinks={links}
-        departmentColors={departmentColors}
+        initialFilters={initialFilters}
       />
     </>
     );

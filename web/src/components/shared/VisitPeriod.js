@@ -1,4 +1,4 @@
-export default function VisitPeriod({ startDate, endDate, locale, className, showLabel = false }) {
+export default function VisitPeriod({ startDate, endDate, locale, className, showLabel = false, label = "Visit period" }) {
   if (!startDate || !endDate) return null;
 
   const start = new Date(startDate);
@@ -12,7 +12,7 @@ export default function VisitPeriod({ startDate, endDate, locale, className, sho
 
   return (
     <span className={className}>
-      <span className={showLabel ? "font-medium" : "sr-only"}>Visit period </span>
+      <span className={showLabel ? "font-medium" : "sr-only"}>{label} </span>
       <time dateTime={startDate} className="whitespace-nowrap">{formatter.format(start)}</time>
       {start.getTime() !== end.getTime() && (
         <>

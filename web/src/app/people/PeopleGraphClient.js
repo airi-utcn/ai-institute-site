@@ -5,6 +5,8 @@ import dynamic from "next/dynamic";
 import { forceCollide } from "d3-force";
 import PersonDetailPanel from "./PersonDetailPanel";
 import { usePageState } from "@/lib/usePageState";
+import { formatUi } from "@/lib/peopleUi";
+import { filterGraphData } from "./peopleFilters";
 
 // Canvas renderer touches `window`, so it must not be server-rendered.
 const ForceGraph2D = dynamic(() => import("react-force-graph-2d"), {
@@ -77,7 +79,17 @@ const escapeHtml = (s) =>
     (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c],
   );
 
-export default function PeopleGraphClient({ nodes, links, departmentColors }) {
+export default function PeopleGraphClient({
+  nodes: allNodes = [],
+  links: allLinks = [],
+  activeTab = "all",
+  activeSubtype = "",
+  filterQuery = "",
+  formerIds,
+  ui,
+  locale = "en",
+  onClearFilters,
+}) {
   const fgRef = useRef(null);
   const containerRef = useRef(null);
   const didFitRef = useRef(false);
@@ -92,6 +104,27 @@ export default function PeopleGraphClient({ nodes, links, departmentColors }) {
   const [searchFocused, setSearchFocused] = useState(false);
   const [showLegend, setShowLegend] = usePageState("graphLegend", false);
 
+  const formerIdSet = useMemo(() => {
+    if (formerIds instanceof Set) return formerIds;
+    return new Set(formerIds || []);
+  }, [formerIds]);
+
+  const { nodes, links } = useMemo(
+    () =>
+      filterGraphData(allNodes, allLinks, {
+        tab: activeTab,
+        subtype: activeSubtype,
+        query: filterQuery,
+        formerIds: formerIdSet,
+      }),
+    [allNodes, allLinks, activeTab, activeSubtype, filterQuery, formerIdSet]
+  );
+
+  // Re-fit the view when the filtered subset changes.
+  useEffect(() => {
+    didFitRef.current = false;
+  }, [nodes, links]);
+
   const graphData = useMemo(() => ({ nodes, links }), [nodes, links]);
 
   const nodeById = useMemo(() => {
@@ -99,6 +132,13 @@ export default function PeopleGraphClient({ nodes, links, departmentColors }) {
     nodes.forEach((n) => m.set(n.id, n));
     return m;
   }, [nodes]);
+
+  // Drop a selected person who is no longer visible after filtering.
+  useEffect(() => {
+    if (selectedId != null && !nodeById.has(selectedId)) {
+      setSelectedId(null);
+    }
+  }, [nodeById, selectedId, setSelectedId]);
 
   const neighborIds = useMemo(() => {
     const m = new Map();
@@ -173,8 +213,10 @@ export default function PeopleGraphClient({ nodes, links, departmentColors }) {
 
   const departmentList = useMemo(
     () =>
-      Object.entries(departmentColors).sort((a, b) => a[0].localeCompare(b[0])),
-    [departmentColors],
+      Array.from(departmentsIndex.values())
+        .map((department) => [department.name, department.color])
+        .sort((a, b) => a[0].localeCompare(b[0])),
+    [departmentsIndex],
   );
 
   const borderAlpha = (node) => {
@@ -449,10 +491,21 @@ export default function PeopleGraphClient({ nodes, links, departmentColors }) {
     >
       {/* Title + hint */}
       <div className="pointer-events-none absolute left-5 top-4 z-10 hidden max-w-[calc(100vw-23rem)] text-white sm:block">
-        <h1 className="text-lg font-semibold">AIRI People Graph</h1>
+        <h1 className="text-lg font-semibold">{ui?.graphTitle || "AIRI People Graph"}</h1>
         <p className="text-xs text-white/50">
-          {nodes.length} people · {links.length} collaborations · size =
-          connections, glow = citations, ring = publications
+          {nodes.length === allNodes.length
+            ? formatUi(
+                ui?.graphCounts ||
+                  "{people} people · {links} collaborations",
+                { people: nodes.length, links: links.length }
+              )
+            : formatUi(ui?.graphShowing || "Showing {count} of {total} people", {
+                count: nodes.length,
+                total: allNodes.length,
+              })}{" "}
+          ·{" "}
+          {ui?.graphLegendHint ||
+            "size = connections, glow = citations, ring = publications"}
         </p>
       </div>
 
@@ -463,7 +516,8 @@ export default function PeopleGraphClient({ nodes, links, departmentColors }) {
           onChange={(e) => setQuery(e.target.value)}
           onFocus={() => setSearchFocused(true)}
           onBlur={() => setTimeout(() => setSearchFocused(false), 150)}
-          placeholder="Search person, department or project…"
+          placeholder={ui?.graphSearch || "Jump to person, department or project…"}
+          aria-label={ui?.graphSearch || "Jump to person, department or project"}
           className="w-full rounded-md border border-white/15 bg-[#0e1320]/90 px-3 py-2 text-sm text-white placeholder-white/40 outline-none focus:border-white/40"
         />
         {searchFocused && hasMatches > 0 && (
@@ -573,7 +627,9 @@ export default function PeopleGraphClient({ nodes, links, departmentColors }) {
           onClick={() => setShowLegend((s) => !s)}
           className="rounded-md border border-white/15 bg-[#0e1320]/90 px-3 py-1.5 text-xs text-white/70 hover:text-white"
         >
-          {showLegend ? "Hide" : "Show"} departments
+          {showLegend
+            ? ui?.hideDepartments || "Hide departments"
+            : ui?.showDepartments || "Show departments"}
         </button>
         {showLegend && (
           <div className="mt-2 max-h-64 w-64 overflow-y-auto rounded-md border border-white/10 bg-[#0e1320]/95 p-3">
@@ -640,12 +696,31 @@ export default function PeopleGraphClient({ nodes, links, departmentColors }) {
         )}
       </div>
 
+      {nodes.length === 0 && (
+        <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center p-6">
+          <div className="pointer-events-auto max-w-sm rounded-lg border border-white/10 bg-[#0e1320]/90 px-4 py-3 text-center text-sm text-white/70" role="status">
+            <p>{ui?.noGraphMatches || "No people match the current filters."}</p>
+            {onClearFilters && (
+              <button
+                type="button"
+                onClick={onClearFilters}
+                className="mt-3 rounded-md border border-white/15 px-3 py-1.5 text-xs font-medium text-white/80 hover:bg-white/10 hover:text-white"
+              >
+                {ui?.clearAllFilters || "Clear all filters"}
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
       {selectedNode && (
         <PersonDetailPanel
           node={selectedNode}
           neighbors={selectedNeighbors}
           onClose={() => setSelectedId(null)}
           onSelectNeighbor={(n) => focusNode(n)}
+          ui={ui}
+          locale={locale}
         />
       )}
     </main>

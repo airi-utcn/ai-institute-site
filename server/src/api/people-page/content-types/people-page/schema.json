@@ -117,7 +117,7 @@
     },
     "tabVisiting": {
       "type": "string",
-      "default": "Visiting",
+      "default": "Visitors",
       "pluginOptions": {
         "i18n": {
           "localized": true

@@ -4099,7 +4099,7 @@ export interface ApiPeoplePagePeoplePage extends Struct.SingleTypeSchema {
           localized: true;
         };
       }> &
-      Schema.Attribute.DefaultTo<'Visiting'>;
+      Schema.Attribute.DefaultTo<'Visitors'>;
     title: Schema.Attribute.String &
       Schema.Attribute.SetPluginOptions<{
         i18n: {

@@ -40,7 +40,7 @@ the slug of a published person, because links to their page will break.
 | `researcher` (default) | Researchers | **Type Researcher**: `resident_researcher` or `affiliated_researcher` |
 | `staff` | Staff | — |
 | `student` | Students | **Type Student**: `highschool` or `university` |
-| `visiting` | Visiting | **Type Visiting**: visiting researcher, scholar, student, industry partner, guest speaker… |
+| `visiting` | Visitors | **Type Visiting**: visiting researcher, scholar, student, industry partner, guest speaker… |
 | `external` | External Collaborators | **Type External**: `mentor` or `industrial_research_fellow` |
 | `alumni` | Alumni | **Type Alumni**: `alumni_AIRI` or `alumni_UTCN` |
 
@@ -61,7 +61,7 @@ shown in the directory and on the person's profile. Previously published profile
 while editors add these dates.
 
 Use the **Researchers** or **Former Researchers** tab on `/people` and the category chips below the
-tabs to find people in these categories. The **Visiting** and **External** tabs have their own
+tabs to find people in these categories. The **Visitors** and **External** tabs have their own
 category chips for their subtypes.
 
 ### Former researchers
@@ -73,11 +73,11 @@ need to change their type.
 ### How the directory is organized
 
 The directory has one primary row of tabs: **All**, **Researchers**, **Former Researchers**,
-**Staff**, **Students**, **Visiting**, **External** and **Alumni**. Each tab has a count and the
+**Staff**, **Students**, **Visitors**, **External** and **Alumni**. Each tab has a count and the
 counts always match the list you see.
 
 When a tab has subtypes, a second row of category chips appears below it. For example, the
-**Researchers** and **Former Researchers** tabs show Resident and Affiliated, **Visiting** shows the
+**Researchers** and **Former Researchers** tabs show Resident and Affiliated, **Visitors** shows the
 visiting subtypes, and **External** shows Mentor and Industrial Research Fellow. The **All** and
 **Staff** tabs have no category row. Categories with no people are hidden, and an **Unspecified**
 chip appears only when older records have no subtype yet.

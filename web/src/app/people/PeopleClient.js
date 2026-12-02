@@ -288,7 +288,6 @@ export default function PeopleClient({
   pageData,
   graphNodes = [],
   graphLinks = [],
-  departmentColors = {},
   initialFilters = {},
 }) {
   const locale = useLocale();
@@ -1057,7 +1056,6 @@ export default function PeopleClient({
             <PeopleGraphClient
               nodes={graphNodes}
               links={graphLinks}
-              departmentColors={departmentColors}
               activeTab={tab}
               activeSubtype={subtype}
               filterQuery={deferredQuery}

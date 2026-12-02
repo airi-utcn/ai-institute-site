@@ -154,7 +154,7 @@ export default async function PeoplePage({ searchParams }) {
     const formerResearchers = enrichedResearchers.filter(isFormerResearcher);
     const activeResearchers = enrichedResearchers.filter((person) => !isFormerResearcher(person));
 
-    const { nodes, links, departmentColors } = buildGraph(
+    const { nodes, links } = buildGraph(
       enrichedGraphPeople,
       normalizeTeams(rawTeams),
       projects
@@ -176,7 +176,6 @@ export default async function PeoplePage({ searchParams }) {
         pageData={pageData}
         graphNodes={nodes}
         graphLinks={links}
-        departmentColors={departmentColors}
         initialFilters={initialFilters}
       />
     </>

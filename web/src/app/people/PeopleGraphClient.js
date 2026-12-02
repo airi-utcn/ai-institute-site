@@ -82,7 +82,6 @@ const escapeHtml = (s) =>
 export default function PeopleGraphClient({
   nodes: allNodes = [],
   links: allLinks = [],
-  departmentColors = {},
   activeTab = "all",
   activeSubtype = "",
   filterQuery = "",
@@ -205,8 +204,10 @@ export default function PeopleGraphClient({
 
   const departmentList = useMemo(
     () =>
-      Object.entries(departmentColors).sort((a, b) => a[0].localeCompare(b[0])),
-    [departmentColors],
+      Array.from(departmentsIndex.values())
+        .map((department) => [department.name, department.color])
+        .sort((a, b) => a[0].localeCompare(b[0])),
+    [departmentsIndex],
   );
 
   const borderAlpha = (node) => {

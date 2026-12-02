@@ -968,7 +968,7 @@ export default function PeopleClient({
               </motion.div>
             )}
 
-            {view === "cards" && (
+            {view === "cards" && displayedPeople.length > 0 && (
               <motion.div
                 className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
                 initial={{ opacity: 0 }}

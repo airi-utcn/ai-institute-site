@@ -674,7 +674,7 @@ export default function PeopleClient({
   };
 
   const handleQueryChange = (event) => {
-    setFilters({ query: event.target.value }, { push: false });
+    setFilters({ query: event.target.value }, { push: false, debounce: 250 });
   };
 
   const handleSortChange = (event) => {
@@ -874,6 +874,9 @@ export default function PeopleClient({
               placeholder={searchPlaceholder}
               value={query}
               onChange={handleQueryChange}
+              onBlur={(event) =>
+                setFilters({ query: event.target.value }, { push: false })
+              }
               className="input pl-11 pr-10 text-center md:text-left [&::-webkit-search-cancel-button]:hidden"
               aria-label={searchAriaLabel}
             />

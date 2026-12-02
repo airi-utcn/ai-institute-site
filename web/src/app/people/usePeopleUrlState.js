@@ -25,6 +25,9 @@ export function usePeopleUrlState(initialState) {
   const stateRef = useRef(state);
   stateRef.current = state;
 
+  const urlTimerRef = useRef(null);
+  const pendingUrlRef = useRef(null);
+
   const initialKey = serializePeopleState(normalizeState(initialState)).toString();
   const lastInitialKey = useRef(initialKey);
 
@@ -34,16 +37,18 @@ export function usePeopleUrlState(initialState) {
     if (initialKey === lastInitialKey.current) return;
     lastInitialKey.current = initialKey;
 
+    if (urlTimerRef.current) {
+      clearTimeout(urlTimerRef.current);
+      urlTimerRef.current = null;
+    }
+    pendingUrlRef.current = null;
+
     const next = normalizeState(initialState);
     stateRef.current = next;
     setState(next);
   }, [initialKey, initialState]);
 
-  const update = useCallback((patch, { push = false } = {}) => {
-    const next = normalizeState({ ...stateRef.current, ...patch });
-    stateRef.current = next;
-    setState(next);
-
+  const writeUrl = useCallback((next, push) => {
     if (typeof window === "undefined") return;
     if (!PEOPLE_PATH.test(window.location.pathname)) return;
 
@@ -70,6 +75,41 @@ export function usePeopleUrlState(initialState) {
     // and skip that sync.
     window.history[method]({}, "", url);
   }, []);
+
+  const update = useCallback(
+    (patch, { push = false, debounce = 0 } = {}) => {
+      const next = normalizeState({ ...stateRef.current, ...patch });
+      stateRef.current = next;
+      setState(next);
+
+      if (debounce > 0) {
+        pendingUrlRef.current = { next, push };
+        if (urlTimerRef.current) clearTimeout(urlTimerRef.current);
+        urlTimerRef.current = setTimeout(() => {
+          const pending = pendingUrlRef.current;
+          pendingUrlRef.current = null;
+          urlTimerRef.current = null;
+          if (pending) writeUrl(pending.next, pending.push);
+        }, debounce);
+        return;
+      }
+
+      if (urlTimerRef.current) {
+        clearTimeout(urlTimerRef.current);
+        urlTimerRef.current = null;
+      }
+      pendingUrlRef.current = null;
+      writeUrl(next, push);
+    },
+    [writeUrl]
+  );
+
+  useEffect(
+    () => () => {
+      if (urlTimerRef.current) clearTimeout(urlTimerRef.current);
+    },
+    []
+  );
 
   // Canonicalize the initial URL once (drop invalid/empty filter params).
   useEffect(() => {
@@ -99,6 +139,12 @@ export function usePeopleUrlState(initialState) {
   useEffect(() => {
     const handlePopState = () => {
       if (!PEOPLE_PATH.test(window.location.pathname)) return;
+
+      if (urlTimerRef.current) {
+        clearTimeout(urlTimerRef.current);
+        urlTimerRef.current = null;
+      }
+      pendingUrlRef.current = null;
 
       const next = parsePeopleState(window.location.search);
       stateRef.current = next;

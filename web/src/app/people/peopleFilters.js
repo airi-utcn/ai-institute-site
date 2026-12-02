@@ -194,14 +194,17 @@ export function getMatchesByTab(people = [], query = "") {
   const counts = Object.fromEntries(TAB_IDS.map((id) => [id, 0]));
   if (!terms.length) return counts;
 
+  let total = 0;
   for (const person of people) {
     if (!matchesQuery(person, terms)) continue;
+    total += 1;
     const tab = getPersonTab(person);
     if (Object.prototype.hasOwnProperty.call(counts, tab)) {
       counts[tab] += 1;
     }
   }
 
+  counts.all = total;
   return counts;
 }
 

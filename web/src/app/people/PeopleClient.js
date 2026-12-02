@@ -760,6 +760,11 @@ export default function PeopleClient({
               {tabOptions.map((option, index) => {
                 const isActive = tab === option.id;
                 const Icon = option.config.icon;
+                const badgeCount = isSearching
+                  ? option.id === tab
+                    ? displayedPeople.length
+                    : matchesByTab[option.id] || 0
+                  : option.count;
 
                 return (
                   <button
@@ -791,7 +796,7 @@ export default function PeopleClient({
                           : "bg-gray-200/70 text-gray-500 dark:bg-gray-800 dark:text-gray-400"
                       }`}
                     >
-                      {option.count}
+                      {badgeCount}
                     </span>
                   </button>
                 );

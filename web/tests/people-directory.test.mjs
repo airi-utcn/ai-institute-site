@@ -159,7 +159,11 @@ test("search is scoped by tab and reports matches in other tabs", () => {
   const matches = getMatchesByTab(people, "carla");
   assert.equal(matches.former, 1);
   assert.equal(matches.researcher, 0);
-  assert.equal(matches.all, 0);
+  assert.equal(matches.all, 1);
+
+  const anaMatches = getMatchesByTab(people, "ana");
+  assert.equal(anaMatches.researcher, 1);
+  assert.equal(anaMatches.all, 1);
 });
 
 test("subtype options hide empty categories and include unspecified records", () => {

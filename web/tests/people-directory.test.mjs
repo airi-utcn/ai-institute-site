@@ -336,6 +336,20 @@ test("URL state omits defaults and round-trips non-default filters", () => {
   );
 });
 
+test("category counts follow the active tab search", () => {
+  const matching = filterPeople(people, { tab: "researcher", query: "ana" });
+  const options = getSubtypeOptionsForTab(
+    "researcher",
+    countBySubtype(matching, "researcher"),
+    "en"
+  );
+
+  assert.deepEqual(
+    options.map((option) => [option.value, option.count]),
+    [["resident_researcher", 1]]
+  );
+});
+
 test("graph filters respect tabs, categories, search and link endpoints", () => {
   const graphNodes = [
     {

@@ -4,7 +4,7 @@ export default ({ env }) => ({
 	},
 	upload: {
 		config: {
-			sizeLimit: 10 * 1024 * 1024, // 10MB limit handled by upload plugin constraints
+			sizeLimit: 2 * 1024 * 1024 * 1024, // 2GB limit handled by upload plugin constraints
 		},
 	},
 	email: {
@@ -17,6 +17,11 @@ export default ({ env }) => ({
 					user: env('SMTP_USERNAME'),
           pass: env('SMTP_PASSWORD'),
 				},
+				// Do not let a slow or unavailable SMTP server block the
+				// reservation request that triggered the email.
+				connectionTimeout: 10_000,
+				greetingTimeout: 10_000,
+				socketTimeout: 20_000,
 				// ... any custom nodemailer options
 			},
 			settings: {

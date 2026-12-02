@@ -3,6 +3,7 @@ import "./globals.css";
 import { cookies } from "next/headers";
 import ThemeProvider from "@/components/ThemeProvider";
 import RouteShell from "@/components/RouteShell";
+import PreviewBanner from "@/components/PreviewBanner";
 import { JsonLd, organizationJsonLd, websiteJsonLd } from "@/lib/jsonld";
 import { getGlobal } from "@/lib/strapi";
 import { LocaleProvider } from "@/context/LocaleContext";
@@ -45,7 +46,7 @@ export async function generateMetadata() {
       url: "https://airi.utcluj.ro",
       images: [
         {
-          url: "/homepage/hero5.png",
+          url: "/homepage/hero5-og.jpg",
           width: 1200,
           height: 630,
           alt: `${title} – Artificial Intelligence Research Institute at UTCN`,
@@ -56,10 +57,9 @@ export async function generateMetadata() {
       card: "summary_large_image",
       title: `${title} – Artificial Intelligence Research Institute`,
       description,
-      images: ["/homepage/hero5.png"],
+      images: ["/homepage/hero5-og.jpg"],
     },
     alternates: {
-      canonical: "/",
       types: {
         'application/rss+xml': '/rss.xml',
       },
@@ -69,8 +69,10 @@ export async function generateMetadata() {
 
 // Always render routes on-demand so Strapi data is fetched at first access.
 export const dynamic = "force-dynamic";
-// Allow individual fetches to opt into caching (we set force-cache in fetchAPI by default).
-export const fetchCache = "force-cache";
+// Allow each fetch to choose its cache mode. fetchAPI uses force-cache for
+// ordinary visitors and no-store for preview sessions; "force-cache" here
+// would silently turn preview requests back into shared cached responses.
+export const fetchCache = "default-cache";
 
 export default async function RootLayout({ children }) {
   const cookieStore = await cookies();
@@ -80,12 +82,19 @@ export default async function RootLayout({ children }) {
   const globalData = await getGlobal(locale);
 
   return (
+    // `data-scroll-behavior="smooth"` lets Next temporarily switch to instant
+    // scrolling while it jumps to the top on navigation or restores the
+    // previous position on Back. Without it, the global `scroll-behavior:
+    // smooth` turns those jumps into animations that late layout/image work
+    // can interrupt, leaving the page stuck partway down.
     <html
       lang={locale}
       suppressHydrationWarning
       className={`${geistSans.variable} ${geistMono.variable}`}
+      data-scroll-behavior="smooth"
     >
       <body className="antialiased min-h-screen flex flex-col bg-gray-50 text-gray-900 dark:bg-gray-950 dark:text-gray-100">
+        <PreviewBanner />
         <Script
           id="theme-init"
           strategy="beforeInteractive"

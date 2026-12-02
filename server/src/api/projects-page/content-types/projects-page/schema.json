@@ -8,7 +8,7 @@
     "description": "Content for projects page"
   },
   "options": {
-    "draftAndPublish": false
+    "draftAndPublish": true
   },
   "pluginOptions": {
     "i18n": {
@@ -144,6 +144,15 @@
     "partners": {
       "type": "string",
       "default": "Partners",
+      "pluginOptions": {
+        "i18n": {
+          "localized": true
+        }
+      }
+    },
+    "coordinator": {
+      "type": "string",
+      "default": "Coordinator",
       "pluginOptions": {
         "i18n": {
           "localized": true

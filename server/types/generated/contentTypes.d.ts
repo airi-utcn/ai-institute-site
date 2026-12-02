@@ -114,6 +114,43 @@ export interface AdminApiTokenPermission extends Struct.CollectionTypeSchema {
   };
 }
 
+export interface AdminAuditLog extends Struct.CollectionTypeSchema {
+  collectionName: 'strapi_audit_logs';
+  info: {
+    displayName: 'Audit Log';
+    pluralName: 'audit-logs';
+    singularName: 'audit-log';
+  };
+  options: {
+    draftAndPublish: false;
+    timestamps: false;
+  };
+  pluginOptions: {
+    'content-manager': {
+      visible: false;
+    };
+    'content-type-builder': {
+      visible: false;
+    };
+  };
+  attributes: {
+    action: Schema.Attribute.String & Schema.Attribute.Required;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    date: Schema.Attribute.DateTime & Schema.Attribute.Required;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<'oneToMany', 'admin::audit-log'> &
+      Schema.Attribute.Private;
+    payload: Schema.Attribute.JSON;
+    publishedAt: Schema.Attribute.DateTime;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    user: Schema.Attribute.Relation<'oneToOne', 'admin::user'>;
+  };
+}
+
 export interface AdminPermission extends Struct.CollectionTypeSchema {
   collectionName: 'admin_permissions';
   info: {
@@ -452,7 +489,7 @@ export interface ApiAboutPageAboutPage extends Struct.SingleTypeSchema {
     singularName: 'about-page';
   };
   options: {
-    draftAndPublish: false;
+    draftAndPublish: true;
   };
   pluginOptions: {
     i18n: {
@@ -620,13 +657,21 @@ export interface ApiAboutPageAboutPage extends Struct.SingleTypeSchema {
         };
       }> &
       Schema.Attribute.DefaultTo<'Content coming soon.'>;
+    roomsCalendarIntro: Schema.Attribute.Text &
+      Schema.Attribute.SetPluginOptions<{
+        i18n: {
+          localized: true;
+        };
+      }> &
+      Schema.Attribute.DefaultTo<'Room availability and upcoming events at the Artificial Intelligence Research Institute.'>;
     roomsCalendarTitle: Schema.Attribute.String &
       Schema.Attribute.SetPluginOptions<{
         i18n: {
           localized: true;
         };
       }> &
-      Schema.Attribute.DefaultTo<'Rooms & Calendar'>;
+      Schema.Attribute.DefaultTo<'Calendar'>;
+    roomsCalendarUrl: Schema.Attribute.String & Schema.Attribute.DefaultTo<''>;
     sitemapClear: Schema.Attribute.String &
       Schema.Attribute.SetPluginOptions<{
         i18n: {
@@ -665,6 +710,13 @@ export interface ApiAboutPageAboutPage extends Struct.SingleTypeSchema {
         };
       }> &
       Schema.Attribute.DefaultTo<'Content coming soon.'>;
+    virtualTourLead: Schema.Attribute.Text &
+      Schema.Attribute.SetPluginOptions<{
+        i18n: {
+          localized: true;
+        };
+      }> &
+      Schema.Attribute.DefaultTo<"Explore AIRi's facilities at the Technical University of Cluj-Napoca in an interactive 3D tour.">;
     virtualTourTitle: Schema.Attribute.String &
       Schema.Attribute.SetPluginOptions<{
         i18n: {
@@ -672,6 +724,8 @@ export interface ApiAboutPageAboutPage extends Struct.SingleTypeSchema {
         };
       }> &
       Schema.Attribute.DefaultTo<'Virtual Tour'>;
+    virtualTourUrl: Schema.Attribute.String &
+      Schema.Attribute.DefaultTo<'https://my.matterport.com/show/?m=aCMSqhHHnKV'>;
   };
 }
 
@@ -684,7 +738,7 @@ export interface ApiAwardsPageAwardsPage extends Struct.SingleTypeSchema {
     singularName: 'awards-page';
   };
   options: {
-    draftAndPublish: false;
+    draftAndPublish: true;
   };
   pluginOptions: {
     i18n: {
@@ -807,6 +861,7 @@ export interface ApiAwardsPageAwardsPage extends Struct.SingleTypeSchema {
     createdAt: Schema.Attribute.DateTime;
     createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
+    heroImage: Schema.Attribute.Media<'images'>;
     locale: Schema.Attribute.String;
     localizations: Schema.Attribute.Relation<
       'oneToMany',
@@ -828,7 +883,7 @@ export interface ApiCareersPageCareersPage extends Struct.SingleTypeSchema {
     singularName: 'careers-page';
   };
   options: {
-    draftAndPublish: false;
+    draftAndPublish: true;
   };
   pluginOptions: {
     i18n: {
@@ -916,7 +971,7 @@ export interface ApiContactPageContactPage extends Struct.SingleTypeSchema {
     singularName: 'contact-page';
   };
   options: {
-    draftAndPublish: false;
+    draftAndPublish: true;
   };
   pluginOptions: {
     i18n: {
@@ -1086,7 +1141,7 @@ export interface ApiDepartmentsPageDepartmentsPage
     singularName: 'departments-page';
   };
   options: {
-    draftAndPublish: false;
+    draftAndPublish: true;
   };
   pluginOptions: {
     i18n: {
@@ -1172,6 +1227,13 @@ export interface ApiDepartmentsPageDepartmentsPage
         };
       }> &
       Schema.Attribute.DefaultTo<'About'>;
+    overviewCoCoordinator: Schema.Attribute.String &
+      Schema.Attribute.SetPluginOptions<{
+        i18n: {
+          localized: true;
+        };
+      }> &
+      Schema.Attribute.DefaultTo<'Co-Coordinator'>;
     overviewContact: Schema.Attribute.String &
       Schema.Attribute.SetPluginOptions<{
         i18n: {
@@ -1186,6 +1248,13 @@ export interface ApiDepartmentsPageDepartmentsPage
         };
       }> &
       Schema.Attribute.DefaultTo<'Coordinator'>;
+    overviewFocusItems: Schema.Attribute.String &
+      Schema.Attribute.SetPluginOptions<{
+        i18n: {
+          localized: true;
+        };
+      }> &
+      Schema.Attribute.DefaultTo<'Focus Areas'>;
     phasesArchived: Schema.Attribute.String &
       Schema.Attribute.SetPluginOptions<{
         i18n: {
@@ -1678,6 +1747,44 @@ export interface ApiEngagementPageEngagementPage
   };
 }
 
+export interface ApiEquipmentPageEquipmentPage extends Struct.SingleTypeSchema {
+  collectionName: 'equipment_pages';
+  info: {
+    description: 'Content for the equipment catalog and reservation page';
+    displayName: 'Equipment Page';
+    pluralName: 'equipment-pages';
+    singularName: 'equipment-page';
+  };
+  options: {
+    draftAndPublish: true;
+  };
+  pluginOptions: {
+    i18n: {
+      localized: true;
+    };
+  };
+  attributes: {
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    locale: Schema.Attribute.String;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::equipment-page.equipment-page'
+    >;
+    notice: Schema.Attribute.RichText &
+      Schema.Attribute.SetPluginOptions<{
+        i18n: {
+          localized: true;
+        };
+      }>;
+    publishedAt: Schema.Attribute.DateTime;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+  };
+}
+
 export interface ApiEventEvent extends Struct.CollectionTypeSchema {
   collectionName: 'events';
   info: {
@@ -1866,7 +1973,7 @@ export interface ApiEventsPageEventsPage extends Struct.SingleTypeSchema {
     singularName: 'events-page';
   };
   options: {
-    draftAndPublish: false;
+    draftAndPublish: true;
   };
   pluginOptions: {
     i18n: {
@@ -2121,7 +2228,7 @@ export interface ApiGlobalGlobal extends Struct.SingleTypeSchema {
     singularName: 'global';
   };
   options: {
-    draftAndPublish: false;
+    draftAndPublish: true;
   };
   pluginOptions: {
     i18n: {
@@ -2163,6 +2270,43 @@ export interface ApiGlobalGlobal extends Struct.SingleTypeSchema {
           localized: true;
         };
       }>;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+  };
+}
+
+export interface ApiGraphExclusionGraphExclusion
+  extends Struct.CollectionTypeSchema {
+  collectionName: 'graph_exclusions';
+  info: {
+    displayName: 'Graph Exclusion';
+    pluralName: 'graph-exclusions';
+    singularName: 'graph-exclusion';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    doi: Schema.Attribute.String;
+    isActive: Schema.Attribute.Boolean & Schema.Attribute.DefaultTo<true>;
+    label: Schema.Attribute.String & Schema.Attribute.Required;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::graph-exclusion.graph-exclusion'
+    > &
+      Schema.Attribute.Private;
+    openAlexId: Schema.Attribute.String;
+    publishedAt: Schema.Attribute.DateTime;
+    reason: Schema.Attribute.Text;
+    scope: Schema.Attribute.Enumeration<['graphOnly', 'hideEverywhere']> &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<'graphOnly'>;
+    title: Schema.Attribute.String;
     updatedAt: Schema.Attribute.DateTime;
     updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
@@ -2278,9 +2422,7 @@ export interface ApiGraphMesoGraphMeso extends Struct.CollectionTypeSchema {
       'manyToOne',
       'api::graph-macro.graph-macro'
     >;
-    name: Schema.Attribute.String &
-      Schema.Attribute.Required &
-      Schema.Attribute.Unique;
+    name: Schema.Attribute.String & Schema.Attribute.Required;
     publications: Schema.Attribute.Relation<
       'manyToMany',
       'api::publication.publication'
@@ -2307,7 +2449,7 @@ export interface ApiHomePageHomePage extends Struct.SingleTypeSchema {
     singularName: 'home-page';
   };
   options: {
-    draftAndPublish: false;
+    draftAndPublish: true;
   };
   pluginOptions: {
     i18n: {
@@ -2328,6 +2470,20 @@ export interface ApiHomePageHomePage extends Struct.SingleTypeSchema {
         };
       }> &
       Schema.Attribute.DefaultTo<'About Us'>;
+    contactCardDescription: Schema.Attribute.String &
+      Schema.Attribute.SetPluginOptions<{
+        i18n: {
+          localized: true;
+        };
+      }> &
+      Schema.Attribute.DefaultTo<'Collaboration, partnerships, or questions \u2014 get in touch.'>;
+    contactCardTitle: Schema.Attribute.String &
+      Schema.Attribute.SetPluginOptions<{
+        i18n: {
+          localized: true;
+        };
+      }> &
+      Schema.Attribute.DefaultTo<'Contact'>;
     createdAt: Schema.Attribute.DateTime;
     createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
@@ -2504,7 +2660,7 @@ export interface ApiLaboratoriesPageLaboratoriesPage
     singularName: 'laboratories-page';
   };
   options: {
-    draftAndPublish: false;
+    draftAndPublish: true;
   };
   pluginOptions: {
     i18n: {
@@ -2526,6 +2682,13 @@ export interface ApiLaboratoriesPageLaboratoriesPage
         };
       }> &
       Schema.Attribute.DefaultTo<'All Themes'>;
+    backToLaboratories: Schema.Attribute.String &
+      Schema.Attribute.SetPluginOptions<{
+        i18n: {
+          localized: true;
+        };
+      }> &
+      Schema.Attribute.DefaultTo<'Back to Laboratories'>;
     body: Schema.Attribute.DynamicZone<
       [
         'shared.cta',
@@ -2560,7 +2723,84 @@ export interface ApiLaboratoriesPageLaboratoriesPage
       'oneToMany',
       'api::laboratories-page.laboratories-page'
     >;
+    notFound: Schema.Attribute.String &
+      Schema.Attribute.SetPluginOptions<{
+        i18n: {
+          localized: true;
+        };
+      }> &
+      Schema.Attribute.DefaultTo<'Laboratory not found.'>;
+    overviewAbout: Schema.Attribute.String &
+      Schema.Attribute.SetPluginOptions<{
+        i18n: {
+          localized: true;
+        };
+      }> &
+      Schema.Attribute.DefaultTo<'About'>;
+    overviewCoCoordinator: Schema.Attribute.String &
+      Schema.Attribute.SetPluginOptions<{
+        i18n: {
+          localized: true;
+        };
+      }> &
+      Schema.Attribute.DefaultTo<'Co-Coordinator'>;
+    overviewContact: Schema.Attribute.String &
+      Schema.Attribute.SetPluginOptions<{
+        i18n: {
+          localized: true;
+        };
+      }> &
+      Schema.Attribute.DefaultTo<'Contact'>;
+    overviewCoordinator: Schema.Attribute.String &
+      Schema.Attribute.SetPluginOptions<{
+        i18n: {
+          localized: true;
+        };
+      }> &
+      Schema.Attribute.DefaultTo<'Coordinator'>;
+    peopleNoPeople: Schema.Attribute.String &
+      Schema.Attribute.SetPluginOptions<{
+        i18n: {
+          localized: true;
+        };
+      }> &
+      Schema.Attribute.DefaultTo<'No researchers found for this laboratory.'>;
+    peopleResearchers: Schema.Attribute.String &
+      Schema.Attribute.SetPluginOptions<{
+        i18n: {
+          localized: true;
+        };
+      }> &
+      Schema.Attribute.DefaultTo<'Researchers'>;
+    peopleTeams: Schema.Attribute.String &
+      Schema.Attribute.SetPluginOptions<{
+        i18n: {
+          localized: true;
+        };
+      }> &
+      Schema.Attribute.DefaultTo<'Teams'>;
+    projectsNoProjects: Schema.Attribute.String &
+      Schema.Attribute.SetPluginOptions<{
+        i18n: {
+          localized: true;
+        };
+      }> &
+      Schema.Attribute.DefaultTo<'No projects found for this laboratory.'>;
+    publicationsNoPublications: Schema.Attribute.String &
+      Schema.Attribute.SetPluginOptions<{
+        i18n: {
+          localized: true;
+        };
+      }> &
+      Schema.Attribute.DefaultTo<'No publications found for this laboratory.'>;
     publishedAt: Schema.Attribute.DateTime;
+    resultsAttachments: Schema.Attribute.String &
+      Schema.Attribute.SetPluginOptions<{
+        i18n: {
+          localized: true;
+        };
+      }> &
+      Schema.Attribute.DefaultTo<'Attachments'>;
     resultsCount: Schema.Attribute.String &
       Schema.Attribute.SetPluginOptions<{
         i18n: {
@@ -2575,6 +2815,13 @@ export interface ApiLaboratoriesPageLaboratoriesPage
         };
       }> &
       Schema.Attribute.DefaultTo<'Found {count} laboratories'>;
+    resultsNoResults: Schema.Attribute.String &
+      Schema.Attribute.SetPluginOptions<{
+        i18n: {
+          localized: true;
+        };
+      }> &
+      Schema.Attribute.DefaultTo<'No results have been published for this laboratory yet.'>;
     searchPlaceholder: Schema.Attribute.String &
       Schema.Attribute.SetPluginOptions<{
         i18n: {
@@ -2588,6 +2835,48 @@ export interface ApiLaboratoriesPageLaboratoriesPage
           localized: true;
         };
       }>;
+    tabsOverview: Schema.Attribute.String &
+      Schema.Attribute.SetPluginOptions<{
+        i18n: {
+          localized: true;
+        };
+      }> &
+      Schema.Attribute.DefaultTo<'Overview'>;
+    tabsPeople: Schema.Attribute.String &
+      Schema.Attribute.SetPluginOptions<{
+        i18n: {
+          localized: true;
+        };
+      }> &
+      Schema.Attribute.DefaultTo<'People'>;
+    tabsProjects: Schema.Attribute.String &
+      Schema.Attribute.SetPluginOptions<{
+        i18n: {
+          localized: true;
+        };
+      }> &
+      Schema.Attribute.DefaultTo<'Projects'>;
+    tabsPublications: Schema.Attribute.String &
+      Schema.Attribute.SetPluginOptions<{
+        i18n: {
+          localized: true;
+        };
+      }> &
+      Schema.Attribute.DefaultTo<'Publications'>;
+    tabsResults: Schema.Attribute.String &
+      Schema.Attribute.SetPluginOptions<{
+        i18n: {
+          localized: true;
+        };
+      }> &
+      Schema.Attribute.DefaultTo<'Results'>;
+    themesTitle: Schema.Attribute.String &
+      Schema.Attribute.SetPluginOptions<{
+        i18n: {
+          localized: true;
+        };
+      }> &
+      Schema.Attribute.DefaultTo<'Research Themes'>;
     title: Schema.Attribute.String &
       Schema.Attribute.SetPluginOptions<{
         i18n: {
@@ -2638,6 +2927,7 @@ export interface ApiLaboratoryLaboratory extends Struct.CollectionTypeSchema {
       }>;
     bookingUrl: Schema.Attribute.String;
     capacity: Schema.Attribute.Integer;
+    coCoordinator: Schema.Attribute.Relation<'manyToOne', 'api::person.person'>;
     contactEmail: Schema.Attribute.Email;
     coordinator: Schema.Attribute.Relation<'manyToOne', 'api::person.person'>;
     createdAt: Schema.Attribute.DateTime;
@@ -2662,12 +2952,17 @@ export interface ApiLaboratoryLaboratory extends Struct.CollectionTypeSchema {
       }>;
     partners: Schema.Attribute.Relation<'manyToMany', 'api::partner.partner'>;
     projects: Schema.Attribute.Relation<'manyToMany', 'api::project.project'>;
+    publications: Schema.Attribute.Relation<
+      'manyToMany',
+      'api::publication.publication'
+    >;
     publishedAt: Schema.Attribute.DateTime;
     researchers: Schema.Attribute.Relation<'manyToMany', 'api::person.person'>;
     researchThemes: Schema.Attribute.Relation<
       'manyToMany',
       'api::research-theme.research-theme'
     >;
+    results: Schema.Attribute.Relation<'manyToMany', 'api::result.result'>;
     roomNumber: Schema.Attribute.String;
     slug: Schema.Attribute.UID<'title'>;
     summary: Schema.Attribute.Text &
@@ -2676,6 +2971,7 @@ export interface ApiLaboratoryLaboratory extends Struct.CollectionTypeSchema {
           localized: true;
         };
       }>;
+    teams: Schema.Attribute.Relation<'oneToMany', 'api::team.team'>;
     title: Schema.Attribute.String &
       Schema.Attribute.Required &
       Schema.Attribute.Unique &
@@ -2715,7 +3011,7 @@ export interface ApiMediaPageMediaPage extends Struct.SingleTypeSchema {
     singularName: 'media-page';
   };
   options: {
-    draftAndPublish: false;
+    draftAndPublish: true;
   };
   pluginOptions: {
     i18n: {
@@ -2783,16 +3079,7 @@ export interface ApiNewsArticleNewsArticle extends Struct.CollectionTypeSchema {
           localized: true;
         };
       }>;
-    category: Schema.Attribute.Enumeration<
-      [
-        'announcement',
-        'construction',
-        'collaboration',
-        'award',
-        'press',
-        'other',
-      ]
-    > &
+    category: Schema.Attribute.Enumeration<['announcement', 'award']> &
       Schema.Attribute.DefaultTo<'announcement'>;
     createdAt: Schema.Attribute.DateTime;
     createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
@@ -2854,7 +3141,7 @@ export interface ApiNewsPageNewsPage extends Struct.SingleTypeSchema {
     singularName: 'news-page';
   };
   options: {
-    draftAndPublish: false;
+    draftAndPublish: true;
   };
   pluginOptions: {
     i18n: {
@@ -2963,6 +3250,7 @@ export interface ApiNewsPageNewsPage extends Struct.SingleTypeSchema {
     createdAt: Schema.Attribute.DateTime;
     createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
+    heroImage: Schema.Attribute.Media<'images'>;
     locale: Schema.Attribute.String;
     localizations: Schema.Attribute.Relation<
       'oneToMany',
@@ -3088,7 +3376,7 @@ export interface ApiOpenCallsPageOpenCallsPage extends Struct.SingleTypeSchema {
     singularName: 'open-calls-page';
   };
   options: {
-    draftAndPublish: false;
+    draftAndPublish: true;
   };
   pluginOptions: {
     i18n: {
@@ -3141,7 +3429,7 @@ export interface ApiPartnerPartner extends Struct.CollectionTypeSchema {
     singularName: 'partner';
   };
   options: {
-    draftAndPublish: false;
+    draftAndPublish: true;
   };
   pluginOptions: {
     i18n: {
@@ -3419,7 +3707,7 @@ export interface ApiPartnerPartner extends Struct.CollectionTypeSchema {
       'oneToMany',
       'api::partner.partner'
     >;
-    logo: Schema.Attribute.Media<'images'>;
+    logo: Schema.Attribute.Media<'images'> & Schema.Attribute.Required;
     name: Schema.Attribute.String &
       Schema.Attribute.Required &
       Schema.Attribute.SetPluginOptions<{
@@ -3437,7 +3725,7 @@ export interface ApiPartnerPartner extends Struct.CollectionTypeSchema {
     updatedAt: Schema.Attribute.DateTime;
     updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
-    website: Schema.Attribute.String;
+    website: Schema.Attribute.String & Schema.Attribute.Required;
   };
 }
 
@@ -3450,7 +3738,7 @@ export interface ApiPeoplePagePeoplePage extends Struct.SingleTypeSchema {
     singularName: 'people-page';
   };
   options: {
-    draftAndPublish: false;
+    draftAndPublish: true;
   };
   pluginOptions: {
     i18n: {
@@ -3747,6 +4035,13 @@ export interface ApiPeoplePagePeoplePage extends Struct.SingleTypeSchema {
         };
       }> &
       Schema.Attribute.DefaultTo<'Meet the team behind AIRi @ UTCN'>;
+    tabAll: Schema.Attribute.String &
+      Schema.Attribute.SetPluginOptions<{
+        i18n: {
+          localized: true;
+        };
+      }> &
+      Schema.Attribute.DefaultTo<'All'>;
     tabAlumni: Schema.Attribute.String &
       Schema.Attribute.SetPluginOptions<{
         i18n: {
@@ -3761,6 +4056,13 @@ export interface ApiPeoplePagePeoplePage extends Struct.SingleTypeSchema {
         };
       }> &
       Schema.Attribute.DefaultTo<'External Collaborators'>;
+    tabFormerResearchers: Schema.Attribute.String &
+      Schema.Attribute.SetPluginOptions<{
+        i18n: {
+          localized: true;
+        };
+      }> &
+      Schema.Attribute.DefaultTo<'Former Researchers'>;
     tabResearchers: Schema.Attribute.String &
       Schema.Attribute.SetPluginOptions<{
         i18n: {
@@ -3788,7 +4090,7 @@ export interface ApiPeoplePagePeoplePage extends Struct.SingleTypeSchema {
           localized: true;
         };
       }> &
-      Schema.Attribute.DefaultTo<'Visiting Researchers'>;
+      Schema.Attribute.DefaultTo<'Visitors'>;
     title: Schema.Attribute.String &
       Schema.Attribute.SetPluginOptions<{
         i18n: {
@@ -3814,7 +4116,7 @@ export interface ApiPersonPerson extends Struct.CollectionTypeSchema {
     draftAndPublish: true;
   };
   attributes: {
-    bio: Schema.Attribute.RichText;
+    bio: Schema.Attribute.RichText & Schema.Attribute.Required;
     createdAt: Schema.Attribute.DateTime;
     createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
@@ -3843,8 +4145,10 @@ export interface ApiPersonPerson extends Struct.CollectionTypeSchema {
     > &
       Schema.Attribute.Private;
     location: Schema.Attribute.String;
+    openAlexAuthorId: Schema.Attribute.String;
+    orcid: Schema.Attribute.String;
     phone: Schema.Attribute.String;
-    portrait: Schema.Attribute.Media<'images'>;
+    portrait: Schema.Attribute.Media<'images'> & Schema.Attribute.Required;
     publications: Schema.Attribute.Relation<
       'manyToMany',
       'api::publication.publication'
@@ -3852,7 +4156,8 @@ export interface ApiPersonPerson extends Struct.CollectionTypeSchema {
     publishedAt: Schema.Attribute.DateTime;
     scholarId: Schema.Attribute.String;
     slug: Schema.Attribute.UID<'lastName'>;
-    socialLinks: Schema.Attribute.Component<'shared.contact-link', true>;
+    socialLinks: Schema.Attribute.Component<'shared.contact-link', true> &
+      Schema.Attribute.Required;
     title: Schema.Attribute.Enumeration<
       [
         'Professor',
@@ -3868,7 +4173,12 @@ export interface ApiPersonPerson extends Struct.CollectionTypeSchema {
     > &
       Schema.Attribute.DefaultTo<'researcher'>;
     type_alumni: Schema.Attribute.Enumeration<['alumni_AIRI', 'alumni_UTCN']>;
-    type_external: Schema.Attribute.Enumeration<['mentor']>;
+    type_external: Schema.Attribute.Enumeration<
+      ['mentor', 'industrial_research_fellow']
+    >;
+    type_researcher: Schema.Attribute.Enumeration<
+      ['resident_researcher', 'affiliated_researcher']
+    >;
     type_student: Schema.Attribute.Enumeration<['highschool', 'university']>;
     type_visiting: Schema.Attribute.Enumeration<
       [
@@ -3884,6 +4194,8 @@ export interface ApiPersonPerson extends Struct.CollectionTypeSchema {
     updatedAt: Schema.Attribute.DateTime;
     updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
+    visitEndDate: Schema.Attribute.Date;
+    visitStartDate: Schema.Attribute.Date;
   };
 }
 
@@ -3918,6 +4230,10 @@ export interface ApiProjectProject extends Struct.CollectionTypeSchema {
         };
       }>;
     contactInfo: Schema.Attribute.Component<'project.contact-info', false>;
+    coordinatingPartner: Schema.Attribute.Relation<
+      'manyToOne',
+      'api::partner.partner'
+    >;
     createdAt: Schema.Attribute.DateTime;
     createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
@@ -3997,7 +4313,7 @@ export interface ApiProjectsPageProjectsPage extends Struct.SingleTypeSchema {
     singularName: 'projects-page';
   };
   options: {
-    draftAndPublish: false;
+    draftAndPublish: true;
   };
   pluginOptions: {
     i18n: {
@@ -4123,6 +4439,13 @@ export interface ApiProjectsPageProjectsPage extends Struct.SingleTypeSchema {
         };
       }> &
       Schema.Attribute.DefaultTo<'Contributors'>;
+    coordinator: Schema.Attribute.String &
+      Schema.Attribute.SetPluginOptions<{
+        i18n: {
+          localized: true;
+        };
+      }> &
+      Schema.Attribute.DefaultTo<'Coordinator'>;
     createdAt: Schema.Attribute.DateTime;
     createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
@@ -4667,9 +4990,15 @@ export interface ApiPublicationPublication extends Struct.CollectionTypeSchema {
       'files' | 'images' | 'videos' | 'audios',
       true
     >;
+    authorCredits: Schema.Attribute.Component<
+      'publication.author-credit',
+      true
+    >;
     authors: Schema.Attribute.Relation<'manyToMany', 'api::person.person'>;
     bibFile: Schema.Attribute.Media<'files'>;
+    bibtex: Schema.Attribute.Text;
     cited_by: Schema.Attribute.Integer & Schema.Attribute.DefaultTo<0>;
+    codeUrl: Schema.Attribute.String;
     community: Schema.Attribute.Integer;
     communityLabel: Schema.Attribute.String;
     createdAt: Schema.Attribute.DateTime;
@@ -4712,6 +5041,10 @@ export interface ApiPublicationPublication extends Struct.CollectionTypeSchema {
       'api::graph-link.graph-link'
     >;
     kind: Schema.Attribute.String;
+    laboratories: Schema.Attribute.Relation<
+      'manyToMany',
+      'api::laboratory.laboratory'
+    >;
     lastGraphIndexedAt: Schema.Attribute.DateTime;
     lastImportedAt: Schema.Attribute.DateTime;
     locale: Schema.Attribute.String;
@@ -4753,6 +5086,8 @@ export interface ApiPublicationPublication extends Struct.CollectionTypeSchema {
     updatedAt: Schema.Attribute.DateTime;
     updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
+    videoFile: Schema.Attribute.Media<'videos'>;
+    videoUrl: Schema.Attribute.String;
     year: Schema.Attribute.Integer;
   };
 }
@@ -4766,7 +5101,7 @@ export interface ApiResearchPageResearchPage extends Struct.SingleTypeSchema {
     singularName: 'research-page';
   };
   options: {
-    draftAndPublish: false;
+    draftAndPublish: true;
   };
   pluginOptions: {
     i18n: {
@@ -4895,7 +5230,7 @@ export interface ApiResearchThemeResearchTheme
     singularName: 'research-theme';
   };
   options: {
-    draftAndPublish: false;
+    draftAndPublish: true;
   };
   pluginOptions: {
     i18n: {
@@ -4950,11 +5285,17 @@ export interface ApiReservationReservation extends Struct.CollectionTypeSchema {
   };
   attributes: {
     assetId: Schema.Attribute.String;
+    assetImageUrl: Schema.Attribute.String;
+    assetLocation: Schema.Attribute.String;
+    assetModel: Schema.Attribute.String;
     assetName: Schema.Attribute.String;
+    assetSerial: Schema.Attribute.String;
     assetStatus: Schema.Attribute.Enumeration<
       ['pending', 'approved', 'checked_out', 'returned']
     > &
       Schema.Attribute.DefaultTo<'pending'>;
+    assetTag: Schema.Attribute.String;
+    assetUrl: Schema.Attribute.String;
     createdAt: Schema.Attribute.DateTime;
     createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
@@ -4966,6 +5307,7 @@ export interface ApiReservationReservation extends Struct.CollectionTypeSchema {
     > &
       Schema.Attribute.Private;
     publishedAt: Schema.Attribute.DateTime;
+    snipeitUserId: Schema.Attribute.String;
     startDate: Schema.Attribute.Date;
     updatedAt: Schema.Attribute.DateTime;
     updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
@@ -4973,6 +5315,7 @@ export interface ApiReservationReservation extends Struct.CollectionTypeSchema {
     userEmail: Schema.Attribute.Email;
     userFirstName: Schema.Attribute.String;
     userLastName: Schema.Attribute.String;
+    userObjectId: Schema.Attribute.String;
   };
 }
 
@@ -5070,7 +5413,7 @@ export interface ApiResourcesPageResourcesPage extends Struct.SingleTypeSchema {
     singularName: 'resources-page';
   };
   options: {
-    draftAndPublish: false;
+    draftAndPublish: true;
   };
   pluginOptions: {
     i18n: {
@@ -5219,6 +5562,25 @@ export interface ApiResultResult extends Struct.CollectionTypeSchema {
           localized: true;
         };
       }>;
+    category: Schema.Attribute.Enumeration<
+      [
+        'aiModel',
+        'aiDemo',
+        'dataset',
+        'code',
+        'prototype',
+        'report',
+        'video',
+        'pressRelease',
+        'other',
+      ]
+    > &
+      Schema.Attribute.Required &
+      Schema.Attribute.SetPluginOptions<{
+        i18n: {
+          localized: false;
+        };
+      }>;
     createdAt: Schema.Attribute.DateTime;
     createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
@@ -5231,6 +5593,10 @@ export interface ApiResultResult extends Struct.CollectionTypeSchema {
       Schema.Attribute.SetMinMaxLength<{
         maxLength: 500;
       }>;
+    laboratories: Schema.Attribute.Relation<
+      'manyToMany',
+      'api::laboratory.laboratory'
+    >;
     locale: Schema.Attribute.String;
     localizations: Schema.Attribute.Relation<'oneToMany', 'api::result.result'>;
     projects: Schema.Attribute.Relation<'manyToMany', 'api::project.project'>;
@@ -5260,7 +5626,7 @@ export interface ApiSearchPageSearchPage extends Struct.SingleTypeSchema {
     singularName: 'search-page';
   };
   options: {
-    draftAndPublish: false;
+    draftAndPublish: true;
   };
   pluginOptions: {
     i18n: {
@@ -5469,7 +5835,7 @@ export interface ApiSeminarsPageSeminarsPage extends Struct.SingleTypeSchema {
     singularName: 'seminars-page';
   };
   options: {
-    draftAndPublish: false;
+    draftAndPublish: true;
   };
   pluginOptions: {
     i18n: {
@@ -5553,6 +5919,10 @@ export interface ApiTeamTeam extends Struct.CollectionTypeSchema {
     description: Schema.Attribute.RichText;
     displayOrder: Schema.Attribute.Integer & Schema.Attribute.DefaultTo<0>;
     image: Schema.Attribute.Media<'images'>;
+    laboratory: Schema.Attribute.Relation<
+      'manyToOne',
+      'api::laboratory.laboratory'
+    >;
     locale: Schema.Attribute.String & Schema.Attribute.Private;
     localizations: Schema.Attribute.Relation<'oneToMany', 'api::team.team'> &
       Schema.Attribute.Private;
@@ -5579,7 +5949,7 @@ export interface ApiTimelinePageTimelinePage extends Struct.SingleTypeSchema {
     singularName: 'timeline-page';
   };
   options: {
-    draftAndPublish: false;
+    draftAndPublish: true;
   };
   pluginOptions: {
     i18n: {
@@ -5642,6 +6012,9 @@ export interface PluginContentReleasesRelease
     createdAt: Schema.Attribute.DateTime;
     createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
+    failureReason: Schema.Attribute.Enumeration<
+      ['missed_schedule', 'failed_before_upgrade']
+    >;
     locale: Schema.Attribute.String & Schema.Attribute.Private;
     localizations: Schema.Attribute.Relation<
       'oneToMany',
@@ -5650,13 +6023,21 @@ export interface PluginContentReleasesRelease
       Schema.Attribute.Private;
     name: Schema.Attribute.String & Schema.Attribute.Required;
     publishedAt: Schema.Attribute.DateTime;
+    releaseCondition: Schema.Attribute.Enumeration<
+      ['all_or_nothing', 'allow_partial']
+    > &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<'all_or_nothing'>;
     releasedAt: Schema.Attribute.DateTime;
     scheduledAt: Schema.Attribute.DateTime;
     status: Schema.Attribute.Enumeration<
-      ['ready', 'blocked', 'failed', 'done', 'empty']
+      ['ready', 'blocked', 'failed', 'done', 'partial', 'empty']
     > &
       Schema.Attribute.Required;
     timezone: Schema.Attribute.String;
+    totalPublishedEntries: Schema.Attribute.Integer;
+    totalSkippedEntries: Schema.Attribute.Integer;
+    totalUnpublishedEntries: Schema.Attribute.Integer;
     updatedAt: Schema.Attribute.DateTime;
     updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
@@ -5695,7 +6076,19 @@ export interface PluginContentReleasesReleaseAction
       'plugin::content-releases.release-action'
     > &
       Schema.Attribute.Private;
+    outcome: Schema.Attribute.Enumeration<
+      [
+        'published',
+        'unpublished',
+        'skipped_invalid',
+        'skipped_not_approved',
+        'skipped_error',
+        'skipped_held',
+        'skipped_missed',
+      ]
+    >;
     publishedAt: Schema.Attribute.DateTime;
+    reason: Schema.Attribute.JSON;
     release: Schema.Attribute.Relation<
       'manyToOne',
       'plugin::content-releases.release'
@@ -6120,6 +6513,7 @@ declare module '@strapi/strapi' {
     export interface ContentTypeSchemas {
       'admin::api-token': AdminApiToken;
       'admin::api-token-permission': AdminApiTokenPermission;
+      'admin::audit-log': AdminAuditLog;
       'admin::permission': AdminPermission;
       'admin::role': AdminRole;
       'admin::session': AdminSession;
@@ -6133,9 +6527,11 @@ declare module '@strapi/strapi' {
       'api::department.department': ApiDepartmentDepartment;
       'api::departments-page.departments-page': ApiDepartmentsPageDepartmentsPage;
       'api::engagement-page.engagement-page': ApiEngagementPageEngagementPage;
+      'api::equipment-page.equipment-page': ApiEquipmentPageEquipmentPage;
       'api::event.event': ApiEventEvent;
       'api::events-page.events-page': ApiEventsPageEventsPage;
       'api::global.global': ApiGlobalGlobal;
+      'api::graph-exclusion.graph-exclusion': ApiGraphExclusionGraphExclusion;
       'api::graph-link.graph-link': ApiGraphLinkGraphLink;
       'api::graph-macro.graph-macro': ApiGraphMacroGraphMacro;
       'api::graph-meso.graph-meso': ApiGraphMesoGraphMeso;

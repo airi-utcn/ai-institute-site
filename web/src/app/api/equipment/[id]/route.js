@@ -1,17 +1,47 @@
 import { NextResponse } from "next/server";
-import { getAssetById } from "@/lib/snipeit";
+import { getEquipmentAssetById, SnipeitError } from "@/lib/snipeit";
+
+export const dynamic = "force-dynamic";
+
+const NUMERIC_ID = /^\d+$/;
 
 export async function GET(request, { params }) {
+  const { id } = await params;
+
+  if (!NUMERIC_ID.test(id)) {
+    return NextResponse.json(
+      { error: "Equipment not found" },
+      { status: 404 }
+    );
+  }
+
   try {
-    const { id } = await params;
-    const asset = await getAssetById(id);
-    return NextResponse.json({
-      id: asset.id,
-      name: asset.name || asset.model?.name || asset.asset_tag || "Unnamed",
-      status: asset.status_label?.name,
-      available: asset.status_label?.status_meta === "deployable",
+    const equipment = await getEquipmentAssetById(id);
+
+    if (!equipment?.id) {
+      return NextResponse.json(
+        { error: "Equipment not found" },
+        { status: 404 }
+      );
+    }
+
+    return NextResponse.json(equipment, {
+      headers: {
+        "Cache-Control": "public, max-age=30, stale-while-revalidate=60",
+      },
     });
   } catch (err) {
-    return NextResponse.json({ error: err.message }, { status: 500 });
+    if (err instanceof SnipeitError && err.status === 404) {
+      return NextResponse.json(
+        { error: "Equipment not found" },
+        { status: 404 }
+      );
+    }
+
+    console.error(`Could not load equipment ${id}`, err);
+    return NextResponse.json(
+      { error: "Could not load equipment" },
+      { status: 502 }
+    );
   }
 }

@@ -40,6 +40,26 @@
         }
       }
     },
+    "category": {
+      "type": "enumeration",
+      "enum": [
+        "aiModel",
+        "aiDemo",
+        "dataset",
+        "code",
+        "prototype",
+        "report",
+        "video",
+        "pressRelease",
+        "other"
+      ],
+      "required": true,
+      "pluginOptions": {
+        "i18n": {
+          "localized": false
+        }
+      }
+    },
     "body": {
       "type": "dynamiczone",
       "components": [
@@ -73,6 +93,12 @@
       "relation": "manyToMany",
       "target": "api::project.project",
       "inversedBy": "results"
+    },
+    "laboratories": {
+      "type": "relation",
+      "relation": "manyToMany",
+      "target": "api::laboratory.laboratory",
+      "mappedBy": "results"
     }
   }
 }

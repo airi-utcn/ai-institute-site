@@ -4,6 +4,11 @@
 // Department is intentionally NOT an edge: it is a broad one-per-person org
 // bucket, so it drives node color only, not connectivity.
 
+import {
+  getSubtypeLabelForType,
+  resolvePersonSubtype,
+} from "../../lib/people.js";
+
 // Distinct, reasonably readable palette for department coloring.
 const DEPARTMENT_PALETTE = [
   "#4ecdc4", "#ff6b6b", "#45b7d1", "#ffa94d", "#9775fa",
@@ -144,6 +149,8 @@ export function buildGraph(people = [], teams = [], projects = []) {
     const pubs = p.publications || [];
     const personTeams = teamsByPerson.get(p.id) || [];
     const personProjects = projectsByPerson.get(p.id) || [];
+    const subtype = resolvePersonSubtype(p);
+
     return {
       id: p.id,
       slug: p.slug || null,
@@ -151,6 +158,9 @@ export function buildGraph(people = [], teams = [], projects = []) {
       firstName: p.firstName || "",
       lastName: p.lastName || "",
       type: p.type || null,
+      subtype: subtype || null,
+      subtypeLabel: getSubtypeLabelForType(p.type, subtype, "en"),
+      subtypeLabelRo: getSubtypeLabelForType(p.type, subtype, "ro"),
       title: p.title || null,
       departmentName: deptName,
       departmentSlug: p.department?.slug || null,

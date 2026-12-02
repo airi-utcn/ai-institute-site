@@ -38,7 +38,7 @@ export default async function sitemap() {
     { url: `${SITE_URL}/about`, changeFrequency: "monthly", priority: 0.8 },
     { url: `${SITE_URL}/about/reports`, changeFrequency: "monthly", priority: 0.5 },
     { url: `${SITE_URL}/about/procedures-regulations`, changeFrequency: "monthly", priority: 0.4 },
-    { url: `${SITE_URL}/about/rooms-calendar`, changeFrequency: "monthly", priority: 0.4 },
+    { url: `${SITE_URL}/about/calendar`, changeFrequency: "monthly", priority: 0.4 },
     { url: `${SITE_URL}/about/leadership`, changeFrequency: "monthly", priority: 0.6 },
     { url: `${SITE_URL}/about/virtual-tour`, changeFrequency: "yearly", priority: 0.4 },
     { url: `${SITE_URL}/about/guidelines`, changeFrequency: "monthly", priority: 0.4 },
@@ -47,6 +47,7 @@ export default async function sitemap() {
     { url: `${SITE_URL}/research/departments`, changeFrequency: "monthly", priority: 0.7 },
     { url: `${SITE_URL}/research/projects`, changeFrequency: "weekly", priority: 0.7 },
     { url: `${SITE_URL}/research/laboratories`, changeFrequency: "monthly", priority: 0.7 },
+    { url: `${SITE_URL}/research/results`, changeFrequency: "weekly", priority: 0.7 },
     { url: `${SITE_URL}/research/publications`, changeFrequency: "weekly", priority: 0.7 },
     { url: `${SITE_URL}/research/themes`, changeFrequency: "monthly", priority: 0.6 },
     { url: `${SITE_URL}/news&events/news`, changeFrequency: "weekly", priority: 0.7 },
@@ -139,6 +140,28 @@ export default async function sitemap() {
           url: `${SITE_URL}/research/laboratories/${l.slug}`,
           changeFrequency: "monthly",
           priority: 0.7,
+        }))
+    );
+
+    // News articles
+    dynamicPages.push(
+      ...news
+        .filter((n) => n.slug)
+        .map((n) => ({
+          url: `${SITE_URL}/news&events/news/${n.slug}`,
+          changeFrequency: "monthly",
+          priority: 0.6,
+        }))
+    );
+
+    // Events
+    dynamicPages.push(
+      ...events
+        .filter((e) => e.slug)
+        .map((e) => ({
+          url: `${SITE_URL}/news&events/events/${e.slug}`,
+          changeFrequency: "monthly",
+          priority: 0.6,
         }))
     );
   } catch (error) {

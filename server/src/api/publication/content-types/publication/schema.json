@@ -116,6 +116,25 @@
         "files"
       ]
     },
+    "authorCredits": {
+      "type": "component",
+      "repeatable": true,
+      "component": "publication.author-credit"
+    },
+    "bibtex": {
+      "type": "text"
+    },
+    "codeUrl": {
+      "type": "string"
+    },
+    "videoUrl": {
+      "type": "string"
+    },
+    "videoFile": {
+      "type": "media",
+      "multiple": false,
+      "allowedTypes": ["videos"]
+    },
     "bibFile": {
       "type": "media",
       "multiple": false,
@@ -164,6 +183,12 @@
       "relation": "manyToMany",
       "target": "api::project.project",
       "inversedBy": "publications"
+    },
+    "laboratories": {
+      "type": "relation",
+      "relation": "manyToMany",
+      "target": "api::laboratory.laboratory",
+      "mappedBy": "publications"
     },
     "resources": {
       "type": "relation",

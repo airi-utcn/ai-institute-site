@@ -22,6 +22,7 @@ import {
   transformLaboratoryData,
 } from "@/lib/strapi";
 import { toPublicationSlug } from "@/lib/slug";
+import { getPersonSubtypeLabel } from "@/lib/people";
 
 const STATIC_ENTRIES = [
   { title: "Home", route: "/", tags: ["home", "landing"], snippet: "Artificial Intelligence Research Institute homepage." },
@@ -29,7 +30,7 @@ const STATIC_ENTRIES = [
   { title: "Reports", route: "/about/reports", tags: ["about", "reports", "self-assessment"], snippet: "Reports and self-assessment materials." },
   { title: "Procedures & Regulations", route: "/about/procedures-regulations", tags: ["about", "procedures", "regulations"], snippet: "Policies, procedures, and regulations." },
   { title: "Guidelines", route: "/about/guidelines", tags: ["about", "guidelines", "onboarding"], snippet: "Onboarding guidance and practical information." },
-  { title: "Rooms & Calendar", route: "/about/rooms-calendar", tags: ["about", "rooms", "calendar"], snippet: "Rooms, schedules, and calendar information." },
+  { title: "Calendar", route: "/about/calendar", tags: ["about", "rooms", "calendar"], snippet: "Room availability, schedules, and upcoming institute events." },
   { title: "Leadership & Governance", route: "/about/leadership", tags: ["about", "leadership", "governance", "board", "director", "structure", "organigram"], snippet: "Institute leadership board, executive committee, and governance." },
   { title: "Virtual Tour", route: "/about/virtual-tour", tags: ["about", "virtual tour", "3d"], snippet: "Virtual tour of the institute." },
   { title: "Sitemap", route: "/about/sitemap", tags: ["about", "sitemap"], snippet: "Overview of the website structure." },
@@ -38,10 +39,14 @@ const STATIC_ENTRIES = [
   { title: "Media", route: "/media", tags: ["media", "gallery", "press"], snippet: "Media coverage and gallery content." },
   { title: "Timeline", route: "/timeline", tags: ["timeline", "history", "milestones"], snippet: "Key milestones in AIRI's history." },
   { title: "People", route: "/people", tags: ["people", "researchers", "staff"], snippet: "Researchers, staff, alumni, and visitors." },
+  { title: "People Directory", route: "/people?tab=all", tags: ["people", "directory", "staff", "students", "visitors", "visiting", "external", "alumni", "faculty", "former researchers"], snippet: "Browse everyone at AIRi by role and category." },
+  { title: "Researchers", route: "/people?tab=researcher", tags: ["people", "researchers", "faculty"], snippet: "Active researchers in the AIRi directory." },
+  { title: "Former Researchers", route: "/people?tab=former", tags: ["people", "former researchers", "past", "alumni"], snippet: "Researchers who previously worked with AIRi." },
   { title: "Resources", route: "/resources", tags: ["resources", "tools", "apis"], snippet: "Research tools, APIs, and learning resources." },
   { title: "Research Themes", route: "/research/themes", tags: ["research", "themes", "areas"], snippet: "Research themes and linked projects and publications." },
   { title: "Research Departments", route: "/research/departments", tags: ["research", "departments"], snippet: "Research departments and their members." },
   { title: "Laboratories", route: "/research/laboratories", tags: ["research", "laboratories", "labs", "facilities", "rooms", "sponsored"], snippet: "Research laboratories and sponsored spaces across AIRI." },
+  { title: "AI Made at AIRi", route: "/research/results", tags: ["research", "project results", "AI models", "demos", "datasets", "code"], snippet: "Published results from AIRi research projects." },
   { title: "Projects", route: "/research/projects", tags: ["research", "projects"], snippet: "Research projects across the institute." },
   { title: "Publications", route: "/research/publications", tags: ["research", "publications", "papers"], snippet: "Academic publications and papers." },
   { title: "Paper Graph", route: "/research/paper-graph", tags: ["research", "graph", "publications"], snippet: "Interactive publication graph and communities." },
@@ -141,6 +146,8 @@ function buildPersonEntries(people) {
       tags: [
         "person",
         person.type,
+        getPersonSubtypeLabel(person, "en"),
+        getPersonSubtypeLabel(person, "ro"),
         person.firstName,
         person.lastName,
         person.title,
@@ -168,14 +175,18 @@ function buildProjectEntries(projects) {
 }
 
 function buildDepartmentEntries(departments) {
-  return departments.map((department) =>
-    makeEntry({
+  return departments.map((department) => {
+    const focusTitles = asArray(department.focusItems)
+      .map((item) => item?.title)
+      .filter(Boolean);
+
+    return makeEntry({
       title: department.name,
       route: department.slug ? `/research/departments/${encodeURIComponent(department.slug)}` : "/research/departments",
-      tags: ["department", department.type, department.coordinator, department.coCoordinator],
+      tags: ["department", department.type, department.coordinator, department.coCoordinator, ...focusTitles],
       snippet: department.summary || department.description,
-    })
-  );
+    });
+  });
 }
 
 function buildThemeEntries(themes) {
@@ -260,8 +271,11 @@ function buildLaboratoryEntries(laboratories) {
         "lab",
         "room",
         lab.roomNumber,
+        lab.coordinator?.name,
+        lab.coCoordinator?.name,
         ...asArray(lab.partners).map((p) => p.name),
         ...asArray(lab.departments).map((d) => d.name),
+        ...asArray(lab.researchThemes).map((theme) => theme.name),
       ],
       snippet: lab.summary || lab.roomNumber || "AIRI Research Laboratory",
     })
@@ -282,7 +296,7 @@ export async function buildSearchIndex() {
     partnerRows,
     laboratoryRows,
   ] = await Promise.all([
-    getPublications({ includeUnlisted: true, graphEligibleOnly: true }),
+    getPublications({ includeUnlisted: true }),
     getStaff(),
     getProjects(),
     getDepartments(),

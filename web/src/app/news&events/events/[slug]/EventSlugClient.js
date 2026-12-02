@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import RichMarkdown from "@/components/shared/RichMarkdown";
 import DynamicZone from "@/components/shared/DynamicZone";
+import HeroHeader from "@/components/shared/HeroHeader";
+import BackLink from "@/components/BackLink";
 import {
   FaArrowLeft,
   FaCalendar,
@@ -63,15 +65,24 @@ export default function EventSlugClient({ event, pageData }) {
 
   return (
     <div className="min-h-screen bg-white dark:bg-gray-950">
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 md:py-12">
+      <HeroHeader
+        image={event.image}
+        srcSet={event.imageSrcSet}
+        focalPoint={event.focalPoint}
+        width={event.imageWidth}
+        height={event.imageHeight}
+        priority
+        className="pt-8 pb-10 md:pt-12 md:pb-14"
+        contentClassName="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8"
+      >
         {/* Back Link */}
-        <Link
+        <BackLink
           href="/news&events/events"
           className="inline-flex items-center gap-2 text-sm text-blue-600 dark:text-blue-400 hover:underline mb-6 font-medium"
         >
           <FaArrowLeft className="w-3.5 h-3.5" />
           {pageData?.backToEvents || "Back to Events"}
-        </Link>
+        </BackLink>
 
         {/* Event Header */}
         <header className="mb-8">
@@ -97,34 +108,15 @@ export default function EventSlugClient({ event, pageData }) {
           </h1>
         </header>
 
-        {/* Hero Banner Image */}
-        {event.image && (
-          <div className="mb-10">
-            <div className="w-full h-64 sm:h-80 md:h-[420px] relative overflow-hidden rounded-2xl border border-gray-200 dark:border-gray-800 shadow-sm bg-gray-100 dark:bg-gray-900">
-              <img
-                src={event.image}
-                alt={event.imageAlt || event.title}
-                style={
-                  event.focalPoint
-                    ? {
-                        objectPosition: `${event.focalPoint.x || 50}% ${
-                          event.focalPoint.y || 25
-                        }%`,
-                      }
-                    : undefined
-                }
-                className="w-full h-full object-cover"
-              />
-            </div>
-            {event.photoCredits && (
-              <p className="text-xs text-gray-500 dark:text-gray-400 mt-2 text-right">
-                <FaRegImage className="inline mr-1" />
-                Photo credits: {event.photoCredits}
-              </p>
-            )}
-          </div>
+        {event.photoCredits && (
+          <p className="text-xs text-gray-500 dark:text-gray-400 text-right">
+            <FaRegImage className="inline mr-1" />
+            Photo credits: {event.photoCredits}
+          </p>
         )}
+      </HeroHeader>
 
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 md:py-12">
         {/* Two-Column Layout */}
         <div className="flex flex-col lg:flex-row gap-12">
           {/* Main Content Area */}
@@ -150,7 +142,7 @@ export default function EventSlugClient({ event, pageData }) {
                 </h2>
                 <div className="grid grid-cols-1 gap-5">
                   {event.participants.map((p, idx) => {
-                    const { image: avatarImg, name, title: displayTitle, bio: displayBio, slug, role } = p;
+                    const { image: avatarImg, imageSrcSet: avatarSrcSet, name, title: displayTitle, bio: displayBio, slug, role } = p;
                     const displayName = name || "Speaker";
 
                     return (
@@ -164,7 +156,11 @@ export default function EventSlugClient({ event, pageData }) {
                             <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-full overflow-hidden border-2 border-white dark:border-gray-800 shadow-md">
                               <img
                                 src={avatarImg}
+                                srcSet={avatarSrcSet || undefined}
+                                sizes="(max-width: 640px) 80px, 96px"
                                 alt={displayName}
+                                loading="lazy"
+                                decoding="async"
                                 className="w-full h-full object-cover"
                               />
                             </div>

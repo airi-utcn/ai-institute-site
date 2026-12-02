@@ -8,7 +8,7 @@
     "description": "Content for the home page"
   },
   "options": {
-    "draftAndPublish": false
+    "draftAndPublish": true
   },
   "pluginOptions": {
     "i18n": {
@@ -150,6 +150,24 @@
     "resourcesCardDescription": {
       "type": "string",
       "default": "Tools, resources, and learning materials.",
+      "pluginOptions": {
+        "i18n": {
+          "localized": true
+        }
+      }
+    },
+    "contactCardTitle": {
+      "type": "string",
+      "default": "Contact",
+      "pluginOptions": {
+        "i18n": {
+          "localized": true
+        }
+      }
+    },
+    "contactCardDescription": {
+      "type": "string",
+      "default": "Collaboration, partnerships, or questions — get in touch.",
       "pluginOptions": {
         "i18n": {
           "localized": true

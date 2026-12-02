@@ -1,8 +1,9 @@
 'use client';
 
 import Link from 'next/link';
-import { FaVideo, FaMapMarkerAlt, FaUsers, FaUserTie, FaArrowRight } from 'react-icons/fa';
+import { FaVideo, FaMapMarkerAlt, FaUsers, FaUserTie, FaUserCog, FaArrowRight } from 'react-icons/fa';
 import SmartMediaImage from '@/components/shared/SmartMediaImage';
+import { gridSizes } from '@/lib/media';
 
 export default function LaboratoryCard({ lab, className = '' }) {
   if (!lab) return null;
@@ -17,20 +18,21 @@ export default function LaboratoryCard({ lab, className = '' }) {
       className={`group relative flex flex-col rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 shadow-sm transition-all duration-300 hover:shadow-xl hover:-translate-y-1 hover:border-blue-500/50 dark:hover:border-blue-400/50 overflow-hidden ${className}`}
     >
       {/* Media Preview Frame with SmartMediaImage */}
-      <div className="relative aspect-video overflow-hidden bg-gray-100 dark:bg-gray-800">
-        {imageUrl ? (
-          <SmartMediaImage
-            src={imageUrl}
-            alt={lab.heroImageAlt || lab.title}
-            focalPoint={lab.focalPoint}
-            aspectRatio="aspect-video"
-            imageClassName="group-hover:scale-105"
-          />
-        ) : (
-          <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-blue-900/20 via-gray-900 to-indigo-950 text-gray-500">
-            <span className="text-sm font-medium">AIRI Laboratory</span>
-          </div>
-        )}
+      <div className="relative overflow-hidden bg-gray-100 dark:bg-gray-800">
+        <SmartMediaImage
+          src={imageUrl}
+          srcSet={lab.heroImageSrcSet}
+          width={lab.heroImageWidth}
+          height={lab.heroImageHeight}
+          sizes={gridSizes({ columns: 3 })}
+          alt={lab.heroImageAlt || lab.title}
+          focalPoint={lab.focalPoint}
+          fit="contain"
+          aspectRatio="aspect-video"
+          imageClassName="group-hover:scale-105"
+          fallback={<span className="text-sm font-medium">AIRI Laboratory</span>}
+          fallbackClassName="bg-gradient-to-br from-blue-900/20 via-gray-900 to-indigo-950 text-gray-500"
+        />
 
         {/* Top Badges Overlay */}
         <div className="absolute top-3 left-3 right-3 flex items-center justify-between pointer-events-none z-20">
@@ -83,7 +85,7 @@ export default function LaboratoryCard({ lab, className = '' }) {
 
         {/* Card Footer Meta */}
         <div className="pt-4 border-t border-gray-100 dark:border-gray-800 flex items-center justify-between text-xs text-gray-500 dark:text-gray-400">
-          <div className="flex items-center gap-3">
+          <div className="flex flex-col gap-0.5 min-w-0">
             {lab.capacity ? (
               <span className="inline-flex items-center gap-1" title="Workstations / Capacity">
                 <FaUsers className="w-3 h-3 text-gray-400" />
@@ -92,9 +94,16 @@ export default function LaboratoryCard({ lab, className = '' }) {
             ) : null}
 
             {lab.coordinator?.name ? (
-              <span className="inline-flex items-center gap-1 truncate max-w-[140px]" title={`Lead: ${lab.coordinator.name}`}>
-                <FaUserTie className="w-3 h-3 text-gray-400" />
+              <span className="inline-flex items-center gap-1 truncate max-w-[180px]" title={`Coordinator: ${lab.coordinator.name}`}>
+                <FaUserTie className="w-3 h-3 text-gray-400 shrink-0" />
                 <span className="truncate">{lab.coordinator.name}</span>
+              </span>
+            ) : null}
+
+            {lab.coCoordinator?.name ? (
+              <span className="inline-flex items-center gap-1 truncate max-w-[180px]" title={`Co-Coordinator: ${lab.coCoordinator.name}`}>
+                <FaUserCog className="w-3 h-3 text-gray-400 shrink-0" />
+                <span className="truncate">{lab.coCoordinator.name}</span>
               </span>
             ) : null}
           </div>

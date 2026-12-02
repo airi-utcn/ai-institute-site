@@ -1,8 +1,9 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import Link from "next/link";
 import { motion } from "framer-motion";
+import { usePageState } from "@/lib/usePageState";
 
 const container = {
   hidden: { opacity: 0 },
@@ -14,7 +15,7 @@ const item = {
 };
 
 export default function Client({ aboutData }) {
-  const [q, setQ] = useState("");
+  const [q, setQ] = usePageState("query", "");
 
   const title = aboutData?.sitemapTitle || "Sitemap";
   const filterPlaceholder = "Filter pages…";
@@ -28,6 +29,7 @@ export default function Client({ aboutData }) {
         { label: "Departments", href: "/research/departments" },
         { label: "Themes", href: "/research/themes" },
         { label: "Projects", href: "/research/projects" },
+        { label: "AI Made at AIRi", href: "/research/results" },
         { label: "Publications", href: "/research/publications" },
         { label: "Resources", href: "/resources" },
       ],
@@ -71,7 +73,7 @@ export default function Client({ aboutData }) {
         { label: "Regulations", href: "/about/procedures-regulations" },
         { label: "Guidelines", href: "/about/guidelines" },
         { label: "Virtual Tour", href: "/about/virtual-tour" },
-        { label: "Rooms & Calendar", href: "/about/rooms-calendar" },
+        { label: "Calendar", href: "/about/calendar" },
         { label: "Contact", href: "/contact" },
       ],
     },

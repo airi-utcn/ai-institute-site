@@ -1,5 +1,7 @@
 import { getEnv, normalizeBaseUrl, requireEnv } from './env';
-import { normalizePublicationSourceKind } from './publication';
+import { buildSrcSetFromFormats } from './media';
+import { AIRI_AFFILIATION, mergePublicationAuthors, normalizePublicationSourceKind, publicationExternalUrl } from './publication';
+import { getPreviewSession } from './preview-session';
 import { toPublicationSlug } from './slug';
 
 const isServer = typeof window === 'undefined';
@@ -82,6 +84,22 @@ const resolveMediaUrl = (media) => {
 };
 
 /**
+ * Resolve the relative URLs Strapi returns inside `formats` to absolute ones,
+ * so they can be used verbatim in a `srcset`.
+ */
+const resolveMediaFormats = (formats) => {
+  if (!formats || typeof formats !== 'object') return null;
+
+  const resolved = {};
+  for (const [key, format] of Object.entries(formats)) {
+    if (!format?.url) continue;
+    resolved[key] = { ...format, url: resolveMediaUrl(format.url) };
+  }
+
+  return Object.keys(resolved).length ? resolved : null;
+};
+
+/**
  * Normalize a Strapi media value into the frontend media shape.
  * Keep URL-only fields compatible while preserving metadata where available.
  */
@@ -101,6 +119,8 @@ export const resolveMediaData = (media) => {
           width: null,
           height: null,
           focalPoint: null,
+          formats: null,
+          srcSet: '',
         }
       : null;
   }
@@ -112,16 +132,27 @@ export const resolveMediaData = (media) => {
   const url = resolveMediaUrl(data);
   if (!url) return null;
 
+  const formats = resolveMediaFormats(attrs.formats);
+
   return {
     id: data?.id ?? null,
     url,
     name: attrs.name || '',
     mime: attrs.mime || '',
+    ext: attrs.ext || '',
+    size: typeof attrs.size === 'number' ? attrs.size : null,
     alt: attrs.alternativeText || '',
     caption: attrs.caption || '',
     width: attrs.width || null,
     height: attrs.height || null,
     focalPoint: attrs.focalPoint || null,
+    formats,
+    srcSet: buildSrcSetFromFormats({
+      url,
+      formats: attrs.formats,
+      width: attrs.width,
+      resolveUrl: resolveMediaUrl,
+    }),
   };
 };
 
@@ -135,6 +166,7 @@ const normalizePerson = (person) => {
     title: attrs.title || '',
     image: resolveMediaUrl(attrs.portrait || attrs.profileImage),
     imageAlt: resolveMediaData(attrs.portrait || attrs.profileImage)?.alt || '',
+    imageSrcSet: resolveMediaData(attrs.portrait || attrs.profileImage)?.srcSet || '',
   };
 };
 
@@ -226,8 +258,6 @@ const createParams = ({
   filters = null,
   sort = null,
   pagination = null,
-  publicationState = null,
-  status = null,
   locale = null,
 }) => {
   const params = new URLSearchParams();
@@ -235,8 +265,6 @@ const createParams = ({
   appendFields(params, fields);
   appendSort(params, sort);
   appendPagination(params, pagination || {});
-  if (publicationState) params.set('publicationState', publicationState);
-  if (status) params.set('status', status);
   if (filters) appendFilters(params, filters);
   if (typeof populate === 'string') {
     params.set('populate', populate);
@@ -249,10 +277,27 @@ const createParams = ({
 };
 
 const PERSON_FIELDS = ['firstName', 'lastName', 'slug', 'title', 'email', 'phone', 'type', 'scholarId', 'type_alumni', 'type_student', 'type_external', 'type_visiting'];
+const PERSON_DIRECTORY_FIELDS = [...PERSON_FIELDS, 'type_researcher', 'visitStartDate', 'visitEndDate'];
 
 const DEPARTMENT_POPULATE = {
   fields: ['name', 'slug', 'summary', 'description'],
 };
+
+// Metadata needed to render dynamic-zone media correctly: images/videos need
+// dimensions and formats, while documents (e.g. PDFs) need name/mime/ext/size
+// so they can be shown as downloadable attachments instead of broken images.
+const DYNAMIC_MEDIA_FIELDS = [
+  'url',
+  'formats',
+  'alternativeText',
+  'caption',
+  'name',
+  'mime',
+  'ext',
+  'size',
+  'width',
+  'height',
+];
 
 const PERSON_FLAT_POPULATE = {
   fields: PERSON_FIELDS,
@@ -265,11 +310,36 @@ const PERSON_WITH_DEPARTMENT_POPULATE = {
   },
 };
 
+const PUBLICATION_AUTHOR_POPULATE = {
+  ...PERSON_WITH_DEPARTMENT_POPULATE,
+  populate: {
+    ...PERSON_WITH_DEPARTMENT_POPULATE.populate,
+    portrait: { fields: ['url', 'formats', 'alternativeText', 'width'] },
+  },
+};
+
+// Listing surfaces only render author names. Portraits and department details
+// are fetched by the detail page, which uses PUBLICATION_AUTHOR_POPULATE.
+const PUBLICATION_AUTHOR_LIST_POPULATE = {
+  fields: ['firstName', 'lastName', 'fullName', 'slug', 'type'],
+};
+
 const PERSON_WITH_IMAGE_POPULATE = {
   fields: PERSON_FIELDS,
   populate: {
     portrait: {
-      fields: ['url', 'formats', 'alternativeText'],
+      fields: ['url', 'formats', 'alternativeText', 'width'],
+    },
+  },
+};
+
+// Minimal person payload for PersonChip cards. Keep this lean: laboratory
+// queries are already large and public deployments have request-URI limits.
+const PERSON_CARD_POPULATE = {
+  fields: ['firstName', 'lastName', 'slug', 'title'],
+  populate: {
+    portrait: {
+      fields: ['url', 'formats', 'alternativeText', 'width'],
     },
   },
 };
@@ -278,7 +348,7 @@ const PERSON_FULL_POPULATE = {
   fields: [...PERSON_FIELDS, 'bio'],
   populate: {
     portrait: {
-      fields: ['url', 'formats', 'alternativeText'],
+      fields: ['url', 'formats', 'alternativeText', 'width'],
     },
   },
 };
@@ -299,7 +369,7 @@ const PROJECT_POPULATE = {
   fields: ['title', 'slug', 'abstract', 'region', 'startDate', 'endDate', 'isIndustryEngagement'],
   populate: {
     heroImage: {
-      fields: ['url', 'formats', 'alternativeText'],
+      fields: ['url', 'formats', 'alternativeText', 'width'],
     },
     domains: DEPARTMENT_POPULATE,
     themes: {
@@ -309,7 +379,7 @@ const PROJECT_POPULATE = {
       fields: ['name', 'slug', 'website', 'country', 'role', 'description'],
       populate: {
         logo: {
-          fields: ['url', 'formats', 'alternativeText'],
+          fields: ['url', 'formats', 'alternativeText', 'width'],
         },
       },
     },
@@ -364,7 +434,6 @@ const normalizeDepartmentType = (value) => {
  */
 export async function fetchAPI(endpoint, options = {}) {
   const baseUrl = getStrapiApiBaseUrl();
-  const url = `${baseUrl}/api${endpoint}`;
 
   // Server-only token. Do NOT use NEXT_PUBLIC_ prefix for this value.
   const token = process.env.STRAPI_API_TOKEN || null;
@@ -379,6 +448,18 @@ export async function fetchAPI(endpoint, options = {}) {
     ...rest
   } = options;
 
+  // Only a valid signed preview session may request anything other than
+  // published content. A stale Next draft-mode cookie is intentionally not
+  // enough: it only controls caching, not authorisation.
+  const previewSession = await getPreviewSession();
+
+  let url = `${baseUrl}/api${endpoint}`;
+  if (previewSession) {
+    const target = new URL(url);
+    target.searchParams.set('status', previewSession.status);
+    url = target.toString();
+  }
+
   const headers = {
     'Content-Type': 'application/json',
     ...customHeaders,
@@ -389,11 +470,13 @@ export async function fetchAPI(endpoint, options = {}) {
     headers['Authorization'] = `Bearer ${token}`;
   }
 
-  const shouldUseNext = cache !== 'no-store';
+  // Preview requests must never be served from the shared data cache.
+  const effectiveCache = previewSession ? 'no-store' : cache;
+  const shouldUseNext = effectiveCache !== 'no-store';
   const fetchInit = {
     method,
     headers,
-    cache,
+    cache: effectiveCache,
     ...rest,
   };
 
@@ -416,7 +499,9 @@ export async function fetchAPI(endpoint, options = {}) {
       // try to capture response body for better diagnostics
       let bodyText = '';
       try { bodyText = await response.text(); } catch (e) { /* ignore */ }
-      throw new Error(`Strapi API call failed: ${response.status} ${response.statusText} - ${url} - ${bodyText}`);
+      const error = new Error(`Strapi API call failed: ${response.status} ${response.statusText} - ${url} - ${bodyText}`);
+      error.status = response.status;
+      throw error;
     }
 
     return await response.json();
@@ -429,7 +514,7 @@ export async function fetchAPI(endpoint, options = {}) {
     });
 
     // Return empty data structure instead of throwing to prevent crashes
-    return { data: [], meta: {} };
+    return { data: [], meta: {}, errorStatus: error.status };
   }
 }
 
@@ -438,20 +523,54 @@ async function fetchAllEntries(endpoint, baseOptions = {}, pageSize = 100, fetch
   // Requesting larger values causes page index/offset mismatches and silent data loss.
   const safePageSize = Math.max(1, Math.min(Number(pageSize) || 100, 100));
   const results = [];
+  const seen = new Set();
   let page = 1;
-  let pageCount = 1;
+  let expectedTotal = 0;
+  let emptyRetries = 0;
+  const maxPages = 10000;
 
-  while (page <= pageCount) {
+  // Pagination metadata is not a safe stopping condition on its own. A graph
+  // rebuild replaces links while a page is being rendered, so a page can come
+  // back short or empty even though later pages still have rows. Keep the
+  // largest total we have seen and only stop on an empty page that we cannot
+  // explain (or after we have collected that many unique rows).
+  while (page <= maxPages) {
     const params = createParams({
       ...baseOptions,
       pagination: { page, pageSize: safePageSize },
     });
 
     const data = await fetchAPI(`${endpoint}?${params.toString()}`, fetchOptions);
-    if (Array.isArray(data?.data)) results.push(...data.data);
+    const rows = Array.isArray(data?.data) ? data.data : [];
 
-    const metaPageCount = data?.meta?.pagination?.pageCount;
-    pageCount = typeof metaPageCount === 'number' ? metaPageCount : pageCount;
+    const total = Number(data?.meta?.pagination?.total);
+    if (Number.isFinite(total) && total > expectedTotal) {
+      expectedTotal = total;
+    }
+
+    if (rows.length === 0) {
+      if (expectedTotal > results.length && emptyRetries < 3) {
+        emptyRetries += 1;
+        await new Promise((resolve) => setTimeout(resolve, 150 * emptyRetries));
+        continue;
+      }
+      break;
+    }
+
+    emptyRetries = 0;
+    for (const row of rows) {
+      const key = row?.documentId ?? row?.id;
+      if (key != null) {
+        if (seen.has(key)) continue;
+        seen.add(key);
+      }
+      results.push(row);
+    }
+
+    if (expectedTotal > 0 && results.length >= expectedTotal) {
+      break;
+    }
+
     page += 1;
   }
 
@@ -480,7 +599,7 @@ export async function getStaff(options = {}) {
       filters.department = { slug: { $eq: departmentSlug } };
     }
 
-    const fields = includeBio ? [...PERSON_FIELDS, 'bio'] : PERSON_FIELDS;
+    const fields = includeBio ? [...PERSON_DIRECTORY_FIELDS, 'bio'] : PERSON_DIRECTORY_FIELDS;
 
     const baseOptions = {
       fields,
@@ -489,7 +608,7 @@ export async function getStaff(options = {}) {
       populate: {
         department: DEPARTMENT_POPULATE,
         portrait: {
-          fields: ['url', 'formats', 'alternativeText'],
+          fields: ['url', 'formats', 'alternativeText', 'width'],
         },
         socialLinks: {
           fields: ['label', 'url', 'icon'],
@@ -522,7 +641,7 @@ export async function getStaffMember(slug, _locale = null) {
       filters: { slug: { $eq: slug } },
       populate: {
         department: DEPARTMENT_POPULATE,
-        portrait: { fields: ['url', 'formats', 'alternativeText'] },
+        portrait: { fields: ['url', 'formats', 'alternativeText', 'width'] },
         socialLinks: {
           fields: ['label', 'url', 'icon'],
         },
@@ -554,7 +673,19 @@ export async function getStaffMember(slug, _locale = null) {
 export async function getPeopleGraphData() {
   try {
     return await fetchAllEntries('/people', {
-      fields: ['firstName', 'lastName', 'slug', 'type', 'title', 'scholarId'],
+      fields: [
+        'firstName',
+        'lastName',
+        'slug',
+        'type',
+        'title',
+        'scholarId',
+        'type_researcher',
+        'type_visiting',
+        'type_external',
+        'type_student',
+        'type_alumni',
+      ],
       sort: 'lastName:asc,firstName:asc',
       populate: PEOPLE_GRAPH_POPULATE,
     });
@@ -595,13 +726,36 @@ export async function getTeamsGraphData() {
 export async function getProjectsGraphData() {
   try {
     return await fetchAllEntries('/projects', {
-      fields: ['title', 'slug'],
+      fields: ['title', 'slug', 'startDate', 'endDate'],
       populate: {
         individualContributors: { populate: { person: { fields: ['id'] } } },
       },
     });
   } catch (error) {
     console.error('Failed to fetch projects graph data:', error);
+    return [];
+  }
+}
+
+/**
+ * Get all projects a person contributes to directly (as an individual
+ * contributor), identified by their slug. Team-based project membership is
+ * returned separately by getPersonTeams().
+ * @param {string} slug - The person's slug
+ * @returns {Promise<Array>} Array of project entries
+ */
+export async function getPersonProjects(slug) {
+  try {
+    if (!slug) return [];
+    const params = createParams({
+      filters: { individualContributors: { person: { slug: { $eq: slug } } } },
+      fields: ['title', 'slug', 'startDate', 'endDate'],
+      sort: 'title:asc',
+    });
+    const data = await fetchAPI(`/projects?${params.toString()}`);
+    return data.data || [];
+  } catch (error) {
+    console.error('Failed to fetch person projects:', error);
     return [];
   }
 }
@@ -616,7 +770,6 @@ export async function getPersonTeams(slug) {
   try {
     if (!slug) return [];
     const params = createParams({
-      publicationState: 'preview',
       filters: { members: { person: { slug: { $eq: slug } } } },
       populate: {
         department: DEPARTMENT_POPULATE,
@@ -640,10 +793,8 @@ export async function getPersonTeams(slug) {
  */
 export async function getTeams(options = {}) {
   try {
-    const { publicationState = 'preview' } = options;
     const params = createParams({
       sort: 'name:asc',
-      publicationState,
       populate: {
         department: DEPARTMENT_POPULATE,
         members: {
@@ -664,7 +815,6 @@ export async function getDepartmentTeams(departmentSlug) {
   try {
     if (!departmentSlug) return [];
     const params = createParams({
-      publicationState: 'preview',
       filters: { department: { slug: { $eq: departmentSlug } } },
       sort: 'name:asc',
       populate: {
@@ -684,6 +834,33 @@ export async function getDepartmentTeams(departmentSlug) {
 }
 
 /**
+ * Get teams assigned to a laboratory
+ * @param {string} laboratorySlug - Laboratory slug
+ * @returns {Promise<Array>} Array of team entries
+ */
+export async function getLaboratoryTeams(laboratorySlug) {
+  try {
+    if (!laboratorySlug) return [];
+    const params = createParams({
+      filters: { laboratory: { slug: { $eq: laboratorySlug } } },
+      sort: 'name:asc',
+      populate: {
+        laboratory: { fields: ['title', 'slug'] },
+        members: {
+          populate: { person: PERSON_WITH_IMAGE_POPULATE },
+        },
+        projects: { fields: ['title', 'slug', 'abstract', 'startDate', 'endDate'] },
+      },
+    });
+    const data = await fetchAPI(`/teams?${params.toString()}`);
+    return data.data || [];
+  } catch (error) {
+    console.error('Failed to fetch laboratory teams:', error);
+    return [];
+  }
+}
+
+/**
  * Get leadership/governance teams from Strapi
  * @returns {Promise<Array>} Array of normalized team entries with category "leadership"
  */
@@ -692,7 +869,6 @@ export async function getLeadershipTeams() {
     const params = createParams({
       sort: ['displayOrder:asc', 'name:asc'],
       filters: { category: { $eq: 'leadership' } },
-      publicationState: 'preview',
       populate: {
         department: DEPARTMENT_POPULATE,
         members: {
@@ -717,7 +893,6 @@ export async function getProjects(options = {}) {
     const {
       domainSlug,
       themeSlug,
-      publicationState = 'preview',
       locale,
       page,
       pageSize = 100,
@@ -729,13 +904,22 @@ export async function getProjects(options = {}) {
 
     const baseOptions = {
       sort: 'title:asc',
-      publicationState,
       locale,
       filters: Object.keys(filters).length ? filters : null,
       fields: PROJECT_POPULATE.fields,
       populate: {
         ...PROJECT_POPULATE.populate,
-        teams: { fields: ['name', 'slug'] },
+        teams: {
+          fields: ['name', 'slug'],
+          // The projects page member filter lists people, not team names.
+          populate: {
+            members: {
+              populate: {
+                person: { fields: ['firstName', 'lastName', 'slug'] },
+              },
+            },
+          },
+        },
         individualContributors: {
           populate: { person: PERSON_WITH_IMAGE_POPULATE },
         },
@@ -768,24 +952,23 @@ export async function getProjectBySlug(slug, locale = null) {
     // 1. Core project data (no publications nested populate).
     const projectParams = createParams({
       filters: { slug: { $eq: slug } },
-      publicationState: 'preview',
       locale,
       fields: PROJECT_POPULATE.fields,
       populate: {
         ...PROJECT_POPULATE.populate,
-        heroImage: { fields: ['url', 'formats', 'alternativeText'] },
+        heroImage: { fields: ['url', 'formats', 'alternativeText', 'width', 'height'] },
         body: {
           on: {
             'shared.rich-text': { fields: ['body'] },
             'shared.section': {
               fields: ['heading', 'subheading', 'body'],
-              populate: { media: { fields: ['url', 'alternativeText', 'caption', 'width', 'height'] } },
+              populate: { media: { fields: DYNAMIC_MEDIA_FIELDS } },
             },
             'shared.media': {
-              populate: { file: { fields: ['url', 'alternativeText', 'caption', 'width', 'height'] } },
+              populate: { file: { fields: DYNAMIC_MEDIA_FIELDS } },
             },
             'shared.slider': {
-              populate: { files: { fields: ['url', 'alternativeText', 'caption', 'width', 'height'] } },
+              populate: { files: { fields: DYNAMIC_MEDIA_FIELDS } },
             },
           },
         },
@@ -794,13 +977,13 @@ export async function getProjectBySlug(slug, locale = null) {
             'shared.rich-text': { fields: ['body'] },
             'shared.section': {
               fields: ['heading', 'subheading', 'body'],
-              populate: { media: { fields: ['url', 'formats', 'alternativeText'] } },
+              populate: { media: { fields: DYNAMIC_MEDIA_FIELDS } },
             },
             'shared.media': {
-              populate: { file: { fields: ['url', 'formats', 'alternativeText'] } },
+              populate: { file: { fields: DYNAMIC_MEDIA_FIELDS } },
             },
             'shared.slider': {
-              populate: { files: { fields: ['url', 'formats', 'alternativeText'] } },
+              populate: { files: { fields: DYNAMIC_MEDIA_FIELDS } },
             },
           },
         },
@@ -828,13 +1011,13 @@ export async function getProjectBySlug(slug, locale = null) {
         news: {
           fields: ['title', 'slug', 'summary', 'category', 'publishedDate', 'linkUrl', 'tags'],
           populate: {
-            heroImage: { fields: ['url', 'formats', 'alternativeText'] },
+            heroImage: { fields: ['url', 'formats', 'alternativeText', 'width'] },
           },
         },
         events: {
           fields: ['title', 'slug', 'startDate', 'endDate', 'category', 'format', 'location', 'locationType', 'description', 'ctaLabel', 'ctaUrl'],
           populate: {
-            heroImage: { fields: ['url', 'formats', 'alternativeText'] },
+            heroImage: { fields: ['url', 'formats', 'alternativeText', 'width'] },
           },
         },
         timeline: {},
@@ -854,12 +1037,22 @@ export async function getProjectBySlug(slug, locale = null) {
       },
     });
 
-    const projectData = await fetchAPI(`/projects?${projectParams.toString()}`);
+    const fetchProject = async (params) => {
+      const withCoordinator = new URLSearchParams(params);
+      setPopulate(withCoordinator, 'populate[coordinatingPartner]', { fields: ['name', 'slug'] });
+      const result = await fetchAPI(`/projects?${withCoordinator.toString()}`);
+      // Web and Strapi can update separately; older schemas reject this field.
+      return result.errorStatus === 400
+        ? fetchAPI(`/projects?${params.toString()}`)
+        : result;
+    };
+
+    const projectData = await fetchProject(projectParams);
     let project = projectData.data?.[0];
     if (!project && locale && locale !== 'en') {
       const fallbackParams = new URLSearchParams(projectParams);
       fallbackParams.set("locale", "en");
-      const fallbackData = await fetchAPI(`/projects?${fallbackParams.toString()}`);
+      const fallbackData = await fetchProject(fallbackParams);
       if (fallbackData.data?.[0]) {
         project = fallbackData.data[0];
         project._isFallback = true;
@@ -898,10 +1091,10 @@ export async function getPartners(options = {}) {
     fields: ['name', 'slug', 'website', 'country', 'role', 'description'],
     populate: {
       logo: {
-        fields: ['url', 'formats', 'alternativeText'],
+        fields: ['url', 'formats', 'alternativeText', 'width'],
       },
       heroImage: {
-        fields: ['url', 'formats', 'alternativeText'],
+        fields: ['url', 'formats', 'alternativeText', 'width'],
       },
       projects: {
         fields: ['title', 'slug', 'startDate', 'endDate', 'isIndustryEngagement'],
@@ -932,22 +1125,21 @@ export async function getPartnerBySlug(slug, locale = null) {
     if (!slug) return null;
 
     const params = createParams({
-      publicationState: 'preview',
       locale,
       filters: { slug: { $eq: slug } },
       fields: ['name', 'slug', 'website', 'country', 'role', 'description'],
       populate: {
         logo: {
-          fields: ['url', 'formats', 'alternativeText'],
+          fields: ['url', 'formats', 'alternativeText', 'width'],
         },
         heroImage: {
-          fields: ['url', 'formats', 'alternativeText'],
+          fields: ['url', 'formats', 'alternativeText', 'width'],
         },
         projects: {
           fields: ['title', 'slug', 'abstract', 'startDate', 'endDate', 'isIndustryEngagement'],
           populate: {
             heroImage: {
-              fields: ['url', 'formats', 'alternativeText'],
+              fields: ['url', 'formats', 'alternativeText', 'width'],
             },
             domains: DEPARTMENT_POPULATE,
           },
@@ -957,13 +1149,13 @@ export async function getPartnerBySlug(slug, locale = null) {
             'shared.rich-text': { fields: ['body'] },
             'shared.section': {
               fields: ['heading', 'subheading', 'body'],
-              populate: { media: { fields: ['url', 'alternativeText', 'caption', 'width', 'height'] } },
+              populate: { media: { fields: DYNAMIC_MEDIA_FIELDS } },
             },
             'shared.media': {
-              populate: { file: { fields: ['url', 'alternativeText', 'caption', 'width', 'height'] } },
+              populate: { file: { fields: DYNAMIC_MEDIA_FIELDS } },
             },
             'shared.slider': {
-              populate: { files: { fields: ['url', 'alternativeText', 'caption', 'width', 'height'] } },
+              populate: { files: { fields: DYNAMIC_MEDIA_FIELDS } },
             },
           },
         },
@@ -985,6 +1177,31 @@ export async function getPartnerBySlug(slug, locale = null) {
     return null;
   }
 }
+
+const RESULT_FIELDS = ['title', 'slug', 'description', 'publishedDate'];
+const RESULT_PAGE_FIELDS = [...RESULT_FIELDS, 'category', 'publishedAt'];
+
+const RESULT_DETAIL_POPULATE = {
+  fields: RESULT_PAGE_FIELDS,
+  populate: {
+    attachments: { fields: ['url', 'name', 'mime', 'ext', 'size', 'formats', 'alternativeText', 'caption'] },
+    body: {
+      on: {
+        'shared.rich-text': { fields: ['body'] },
+        'shared.section': {
+          fields: ['heading', 'subheading', 'body'],
+          populate: { media: { fields: DYNAMIC_MEDIA_FIELDS } },
+        },
+        'shared.media': {
+          populate: { file: { fields: DYNAMIC_MEDIA_FIELDS } },
+        },
+        'shared.slider': {
+          populate: { files: { fields: DYNAMIC_MEDIA_FIELDS } },
+        },
+      },
+    },
+  },
+};
 
 const LABORATORY_POPULATE = {
   fields: [
@@ -1009,17 +1226,18 @@ const LABORATORY_POPULATE = {
     partners: {
       fields: ['name', 'slug', 'website', 'country', 'role'],
       populate: {
-        logo: { fields: ['url', 'formats', 'alternativeText'] },
+        logo: { fields: ['url', 'formats', 'alternativeText', 'width'] },
       },
     },
-    coordinator: PERSON_FLAT_POPULATE,
-    researchers: PERSON_FLAT_POPULATE,
+    coordinator: PERSON_CARD_POPULATE,
+    coCoordinator: PERSON_CARD_POPULATE,
+    researchers: PERSON_CARD_POPULATE,
     departments: DEPARTMENT_POPULATE,
     researchThemes: { fields: ['name', 'slug'] },
     projects: {
       fields: ['title', 'slug', 'abstract', 'startDate', 'endDate'],
       populate: {
-        heroImage: { fields: ['url', 'formats', 'alternativeText'] },
+        heroImage: { fields: ['url', 'formats', 'alternativeText', 'width'] },
       },
     },
     body: {
@@ -1027,13 +1245,13 @@ const LABORATORY_POPULATE = {
         'shared.rich-text': { fields: ['body'] },
         'shared.section': {
           fields: ['heading', 'subheading', 'body'],
-          populate: { media: { fields: ['url', 'alternativeText', 'caption', 'width', 'height', 'mime'] } },
+          populate: { media: { fields: DYNAMIC_MEDIA_FIELDS } },
         },
         'shared.media': {
-          populate: { file: { fields: ['url', 'alternativeText', 'caption', 'width', 'height', 'mime'] } },
+          populate: { file: { fields: DYNAMIC_MEDIA_FIELDS } },
         },
         'shared.slider': {
-          populate: { files: { fields: ['url', 'alternativeText', 'caption', 'width', 'height'] } },
+          populate: { files: { fields: DYNAMIC_MEDIA_FIELDS } },
         },
         'shared.cta': {
           fields: [
@@ -1076,7 +1294,6 @@ export async function getLaboratories(options = {}) {
     const {
       departmentSlug,
       themeSlug,
-      publicationState = 'preview',
       locale,
       page,
       pageSize = 100,
@@ -1088,7 +1305,6 @@ export async function getLaboratories(options = {}) {
 
     const baseOptions = {
       sort: 'title:asc',
-      publicationState,
       locale,
       filters: Object.keys(filters).length ? filters : null,
       fields: LABORATORY_POPULATE.fields,
@@ -1109,6 +1325,56 @@ export async function getLaboratories(options = {}) {
 }
 
 /**
+ * Get every laboratory a person is affiliated with, identified by their slug.
+ * Filters server-side on the laboratories[].researchers relation.
+ * @param {string} slug - The person's slug
+ * @param {string} locale - Locale code
+ * @returns {Promise<Array>} Array of laboratory entries
+ */
+export async function getPersonLaboratories(slug, locale = null) {
+  try {
+    if (!slug) return [];
+    const params = createParams({
+      filters: { researchers: { slug: { $eq: slug } } },
+      locale,
+      fields: ['title', 'slug', 'roomNumber', 'summary'],
+      sort: 'title:asc',
+    });
+    const data = await fetchAPI(`/laboratories?${params.toString()}`);
+    if (!data.data?.length && locale && locale !== 'en') {
+      const fallbackParams = new URLSearchParams(params);
+      fallbackParams.set('locale', 'en');
+      const fallbackData = await fetchAPI(`/laboratories?${fallbackParams.toString()}`);
+      return fallbackData.data || [];
+    }
+    return data.data || [];
+  } catch (error) {
+    console.error('Failed to fetch person laboratories:', error);
+    return [];
+  }
+}
+
+/**
+ * Get every news article that features a person, identified by their slug.
+ * Filters server-side on the news-articles[].featuredPeople relation.
+ * @param {string} slug - The person's slug
+ * @param {string} locale - Locale code
+ * @returns {Promise<Array>} Array of news article entries
+ */
+export async function getPersonNews(slug, locale = null) {
+  try {
+    if (!slug) return [];
+    return await getNewsArticles({
+      locale,
+      filters: { featuredPeople: { slug: { $eq: slug } } },
+    });
+  } catch (error) {
+    console.error('Failed to fetch person news:', error);
+    return [];
+  }
+}
+
+/**
  * Get a single laboratory by slug
  * @param {string} slug - Laboratory slug
  * @param {string} locale - Locale code
@@ -1120,7 +1386,6 @@ export async function getLaboratoryBySlug(slug, locale = null) {
 
     const params = createParams({
       filters: { slug: { $eq: slug } },
-      publicationState: 'preview',
       locale,
       fields: LABORATORY_POPULATE.fields,
       populate: LABORATORY_POPULATE.populate,
@@ -1142,6 +1407,33 @@ export async function getLaboratoryBySlug(slug, locale = null) {
   }
 }
 
+/** Fetch the result summaries for the laboratory's Results tab. */
+export async function getLaboratoryResults(slug, locale = null) {
+  try {
+    if (!slug) return [];
+    const params = createParams({
+      filters: { slug: { $eq: slug } },
+      locale,
+      fields: ['slug'],
+      populate: {
+        results: {
+          fields: RESULT_FIELDS,
+          populate: { attachments: { fields: ['url'] } },
+        },
+      },
+    });
+    let data = await fetchAPI(`/laboratories?${params.toString()}`);
+    if (!data.data?.length && !data.errorStatus && locale && locale !== 'en') {
+      params.set('locale', 'en');
+      data = await fetchAPI(`/laboratories?${params.toString()}`);
+    }
+    return data.data?.[0]?.results ?? [];
+  } catch (error) {
+    console.error('Failed to fetch laboratory results:', error);
+    return [];
+  }
+}
+
 /**
  * Get graph-eligible publications for the paper graph views.
  * @param {Object} options
@@ -1154,16 +1446,6 @@ export async function getGraphPublications(options = {}) {
     const { community, macroSlug } = options;
     const filters = {
       graphEligible: { $eq: true },
-      $or: [
-        { sourceKind: { $ne: 'manual' } },
-        {
-          $and: [
-            { sourceKind: { $eq: 'manual' } },
-            { graphMacroPrimary: { id: { $notNull: true } } },
-            { graphMesoPrimary: { id: { $notNull: true } } },
-          ],
-        },
-      ],
     };
 
     if (typeof macroSlug === 'string' && macroSlug.trim()) {
@@ -1439,36 +1721,49 @@ export function transformGraphPublicationData(strapiPublications) {
  */
 export function transformGraphLinkData(strapiLinks, oaToIdMap = {}) {
   const list = Array.isArray(strapiLinks) ? strapiLinks : strapiLinks ? [strapiLinks] : [];
+  const byPair = new Map();
 
-  return list
-    .map((link) => {
-      const attributes = link?.attributes ?? link ?? {};
-      const sourceEntry = attributes.source?.data ?? attributes.source;
-      const targetEntry = attributes.target?.data ?? attributes.target;
+  for (const link of list) {
+    const attributes = link?.attributes ?? link ?? {};
+    const sourceEntry = attributes.source?.data ?? attributes.source;
+    const targetEntry = attributes.target?.data ?? attributes.target;
 
-      const sourceData = sourceEntry?.attributes ?? sourceEntry ?? {};
-      const targetData = targetEntry?.attributes ?? targetEntry ?? {};
+    const sourceData = sourceEntry?.attributes ?? sourceEntry ?? {};
+    const targetData = targetEntry?.attributes ?? targetEntry ?? {};
 
-      const sourceOpenAlexId = sourceData.openAlexId || '';
-      const targetOpenAlexId = targetData.openAlexId || '';
+    const sourceOpenAlexId = sourceData.openAlexId || '';
+    const targetOpenAlexId = targetData.openAlexId || '';
 
-      const sourceId = sourceEntry?.documentId ?? sourceEntry?.id ?? oaToIdMap[sourceOpenAlexId] ?? null;
-      const targetId = targetEntry?.documentId ?? targetEntry?.id ?? oaToIdMap[targetOpenAlexId] ?? null;
+    const sourceId = sourceEntry?.documentId ?? sourceEntry?.id ?? oaToIdMap[sourceOpenAlexId] ?? null;
+    const targetId = targetEntry?.documentId ?? targetEntry?.id ?? oaToIdMap[targetOpenAlexId] ?? null;
+    if (sourceId === null || targetId === null || sourceId === targetId) continue;
 
-      const scoreValue = Number(attributes.score);
-      const score = Number.isFinite(scoreValue) ? scoreValue : 0;
+    const scoreValue = Number(attributes.score);
+    const score = Number.isFinite(scoreValue) ? scoreValue : 0;
 
-      return {
-        id: link?.id ?? `${sourceOpenAlexId}->${targetOpenAlexId}`,
-        sourceId,
-        targetId,
-        sourceOpenAlexId,
-        targetOpenAlexId,
-        isCrossCluster: !!attributes.isCrossCluster,
-        score,
-      };
-    })
-    .filter((link) => link.sourceId !== null && link.targetId !== null && link.sourceId !== link.targetId);
+    const transformed = {
+      id: link?.id ?? `${sourceOpenAlexId}->${targetOpenAlexId}`,
+      sourceId,
+      targetId,
+      sourceOpenAlexId,
+      targetOpenAlexId,
+      isCrossCluster: !!attributes.isCrossCluster,
+      score,
+    };
+
+    // Link replacement uploads the new set before deleting the old one, so the
+    // same pair can briefly appear twice. Keep the strongest copy instead of
+    // rendering overlapping edges.
+    const pairKey = sourceId < targetId
+      ? `${sourceId}::${targetId}`
+      : `${targetId}::${sourceId}`;
+    const existing = byPair.get(pairKey);
+    if (!existing || transformed.score > existing.score) {
+      byPair.set(pairKey, transformed);
+    }
+  }
+
+  return Array.from(byPair.values());
 }
 
 /**
@@ -1479,6 +1774,7 @@ export async function getPublications(options = {}) {
   try {
     const {
       domainSlug,
+      laboratorySlug,
       includeUnlisted = false,
       graphEligibleOnly = false,
       sourceKind,
@@ -1488,6 +1784,10 @@ export async function getPublications(options = {}) {
 
     if (domainSlug) {
       filters.domain = { slug: { $eq: domainSlug } };
+    }
+
+    if (laboratorySlug) {
+      filters.laboratories = { slug: { $eq: laboratorySlug } };
     }
 
     if (graphEligibleOnly) {
@@ -1502,7 +1802,8 @@ export async function getPublications(options = {}) {
       filters: Object.keys(filters).length ? filters : null,
       locale,
       populate: {
-        authors: PERSON_WITH_DEPARTMENT_POPULATE,
+        authors: PUBLICATION_AUTHOR_LIST_POPULATE,
+        authorCredits: { populate: { person: PUBLICATION_AUTHOR_LIST_POPULATE } },
         projects: { fields: ['title', 'slug'] },
         domain: DEPARTMENT_POPULATE,
         themes: { fields: ['name', 'slug'] },
@@ -1532,7 +1833,9 @@ export async function getPublicationBySlug(slug, locale = null) {
     if (locale) params.set('locale', locale);
     params.set('filters[slug][$eq]', slug);
     params.set('sort', 'year:desc');
-    setPopulate(params, 'populate[authors]', PERSON_WITH_DEPARTMENT_POPULATE);
+    setPopulate(params, 'populate[authors]', PUBLICATION_AUTHOR_POPULATE);
+    setPopulate(params, 'populate[authorCredits]', { populate: { person: PUBLICATION_AUTHOR_POPULATE } });
+    setPopulate(params, 'populate[videoFile]', { fields: ['name', 'url', 'mime', 'ext', 'size'] });
     setPopulate(params, 'populate[projects]', {
       fields: ['title', 'slug'],
       populate: {
@@ -1567,25 +1870,35 @@ export async function getPublicationBySlug(slug, locale = null) {
 /**
  * Get all news articles from Strapi
  * @param {Object} options - Options for the query
- * @param {number} options.pageSize - Maximum number of articles to fetch
+ * @param {number} options.pageSize - Maximum number of articles to fetch; omit to fetch every page
  * @returns {Promise<Array>} Array of news articles
  */
 export async function getNewsArticles(options = {}) {
   const { pageSize, locale } = options;
 
   try {
-    const params = createParams({
+    const baseOptions = {
       sort: 'publishedDate:desc',
       fields: ['title', 'slug', 'summary', 'category', 'publishedDate', 'linkUrl', 'tags'],
-      pagination: pageSize ? { pageSize } : null, filters: options.filters || null,
+      filters: options.filters || null,
       locale,
       populate: {
-        heroImage: { fields: ['url', 'formats', 'alternativeText'] },
+        heroImage: { fields: ['url', 'formats', 'alternativeText', 'width'] },
         author: PERSON_FLAT_POPULATE,
       },
-    });
-    const data = await fetchAPI(`/news-articles?${params.toString()}`);
-    return data.data || [];
+    };
+
+    // Callers that need a bounded feed (homepage, RSS, sitemap) pass an
+    // explicit pageSize. Everything else must see the full collection;
+    // otherwise Strapi's default limit silently hides older articles from
+    // listings, archives, static params, and the site-search index.
+    if (pageSize) {
+      const params = createParams({ ...baseOptions, pagination: { pageSize } });
+      const data = await fetchAPI(`/news-articles?${params.toString()}`);
+      return data.data || [];
+    }
+
+    return await fetchAllEntries('/news-articles', baseOptions);
   } catch (error) {
     console.error('Failed to fetch news articles:', error);
     return [];
@@ -1602,7 +1915,6 @@ export async function getNewsArticleBySlug(slug, locale = null) {
     if (!slug) return null;
 
     const params = createParams({
-      publicationState: 'preview',
       locale,
       filters: { slug: { $eq: slug } },
       fields: ['title', 'slug', 'summary', 'category', 'publishedDate', 'linkUrl', 'tags'],
@@ -1614,22 +1926,22 @@ export async function getNewsArticleBySlug(slug, locale = null) {
         relatedProjects: {
           fields: ['title', 'slug', 'abstract', 'startDate', 'endDate'],
           populate: {
-            heroImage: { fields: ['url', 'formats', 'alternativeText'] },
+            heroImage: { fields: ['url', 'formats', 'alternativeText', 'width'] },
           },
         },
-        featuredPeople: PERSON_FLAT_POPULATE,
+        featuredPeople: PERSON_CARD_POPULATE,
         body: {
           on: {
             'shared.rich-text': { fields: ['body'] },
             'shared.section': {
               fields: ['heading', 'subheading', 'body'],
-              populate: { media: { fields: ['url', 'alternativeText', 'caption', 'width', 'height', 'mime'] } },
+              populate: { media: { fields: DYNAMIC_MEDIA_FIELDS } },
             },
             'shared.media': {
-              populate: { file: { fields: ['url', 'alternativeText', 'caption', 'width', 'height', 'mime'] } },
+              populate: { file: { fields: DYNAMIC_MEDIA_FIELDS } },
             },
             'shared.slider': {
-              populate: { files: { fields: ['url', 'alternativeText', 'caption', 'width', 'height', 'mime'] } },
+              populate: { files: { fields: DYNAMIC_MEDIA_FIELDS } },
             },
             'shared.quote': { fields: ['title', 'body'] },
           },
@@ -1661,17 +1973,25 @@ export async function getNewsArticleBySlug(slug, locale = null) {
 export async function getResults(options = {}) {
   try {
     const { locale } = options;
-    const params = createParams({
-      sort: 'publishedDate:desc',
+    const query = {
+      sort: ['publishedDate:desc', 'id:desc'],
       locale,
-      fields: ['title', 'slug', 'description', 'publishedDate'],
+      fields: RESULT_PAGE_FIELDS,
       populate: {
-        attachments: { fields: ['url', 'name', 'mime', 'ext', 'size', 'formats'] },
         projects: { fields: ['title', 'slug'] },
       },
-    });
-    const data = await fetchAPI(`/results?${params.toString()}`);
-    return data.data || [];
+    };
+
+    if (!locale || locale === 'en') return await fetchAllEntries('/results', query);
+
+    const [english, localized] = await Promise.all([
+      fetchAllEntries('/results', { ...query, locale: 'en' }),
+      fetchAllEntries('/results', query),
+    ]);
+    const byDocument = new Map(
+      [...english, ...localized].map((result) => [result.documentId ?? result.id, result]),
+    );
+    return [...byDocument.values()];
   } catch (error) {
     console.error('Failed to fetch results:', error);
     return [];
@@ -1689,33 +2009,12 @@ export async function getResultBySlug(slug, locale = null) {
 
     const params = createParams({
       filters: { slug: { $eq: slug } },
-      publicationState: 'preview',
       locale,
-      fields: ['title', 'slug', 'description', 'publishedDate'],
+      fields: RESULT_DETAIL_POPULATE.fields,
       populate: {
-        attachments: { fields: ['url', 'name', 'mime', 'ext', 'size', 'formats', 'alternativeText', 'caption'] },
+        ...RESULT_DETAIL_POPULATE.populate,
         projects: { fields: ['title', 'slug'] },
-        body: {
-          on: {
-            'shared.rich-text': { fields: ['body'] },
-            'shared.section': {
-              fields: ['heading', 'subheading', 'body'],
-              populate: {
-                media: { fields: ['url', 'formats', 'alternativeText', 'caption', 'name', 'mime'] },
-              },
-            },
-            'shared.media': {
-              populate: {
-                file: { fields: ['url', 'formats', 'alternativeText', 'caption', 'name', 'mime'] },
-              },
-            },
-            'shared.slider': {
-              populate: {
-                files: { fields: ['url', 'formats', 'alternativeText', 'caption', 'name'] },
-              },
-            },
-          },
-        },
+        laboratories: { fields: ['title', 'slug'] },
       },
     });
 
@@ -1788,6 +2087,40 @@ export async function getProjectsByMember(memberSlug) {
   }
 }
 
+const DEPARTMENT_BODY_POPULATE = {
+  on: {
+    'shared.rich-text': { fields: ['body'] },
+    'shared.section': {
+      fields: ['heading', 'subheading', 'body'],
+      populate: {
+        media: { fields: DYNAMIC_MEDIA_FIELDS },
+      },
+    },
+    'shared.media': {
+      populate: {
+        file: { fields: DYNAMIC_MEDIA_FIELDS },
+      },
+    },
+    'shared.slider': {
+      populate: {
+        files: { fields: DYNAMIC_MEDIA_FIELDS },
+      },
+    },
+    'shared.quote': { fields: ['title', 'body'] },
+  },
+};
+
+const DEPARTMENT_DETAIL_POPULATE = {
+  focusItems: { fields: ['title', 'description', 'richContent'] },
+  contactLinks: { fields: ['label', 'url', 'icon'] },
+  body: DEPARTMENT_BODY_POPULATE,
+  heroImage: {
+    fields: ['url', 'formats', 'alternativeText', 'caption', 'width', 'height', 'focalPoint'],
+  },
+  coordinator: PERSON_WITH_IMAGE_POPULATE,
+  coCoordinator: PERSON_WITH_IMAGE_POPULATE,
+};
+
 export async function getDepartmentBySlug(slug, locale = 'en') {
   try {
     if (!slug) return null;
@@ -1795,14 +2128,7 @@ export async function getDepartmentBySlug(slug, locale = 'en') {
       filters: { slug: { $eq: slug } },
       locale,
       fields: ['name', 'slug', 'summary', 'description', 'type'],
-      populate: {
-        focusItems: {},
-        contactLinks: {},
-        body: {},
-        heroImage: {},
-        coordinator: PERSON_WITH_IMAGE_POPULATE,
-        coCoordinator: PERSON_WITH_IMAGE_POPULATE,
-      },
+      populate: DEPARTMENT_DETAIL_POPULATE,
     };
 
     // Convert to query string
@@ -1843,14 +2169,7 @@ export async function getDepartments(options = {}) {
       fields: ['name', 'slug', 'summary', 'description', 'type'],
       filters,
       locale,
-      populate: {
-        focusItems: {},
-        contactLinks: {},
-        body: {},
-        heroImage: {},
-        coordinator: PERSON_WITH_IMAGE_POPULATE,
-        coCoordinator: PERSON_WITH_IMAGE_POPULATE,
-      },
+      populate: DEPARTMENT_DETAIL_POPULATE,
     };
 
     if (page) {
@@ -1895,7 +2214,7 @@ export async function getEventBySlug(slug, locale) {
         participants: {
           populate: {
             person: PERSON_FULL_POPULATE,
-            photo: { fields: ['url', 'formats', 'alternativeText'] }
+            photo: { fields: ['url', 'formats', 'alternativeText', 'width'] }
           }
         },
         contactPerson: PERSON_FULL_POPULATE,
@@ -1907,13 +2226,13 @@ export async function getEventBySlug(slug, locale) {
             'shared.rich-text': { fields: ['body'] },
             'shared.section': {
               fields: ['heading', 'subheading', 'body'],
-              populate: { media: { fields: ['url', 'alternativeText', 'caption', 'width', 'height', 'mime'] } },
+              populate: { media: { fields: DYNAMIC_MEDIA_FIELDS } },
             },
             'shared.media': {
-              populate: { file: { fields: ['url', 'alternativeText', 'caption', 'width', 'height', 'mime'] } },
+              populate: { file: { fields: DYNAMIC_MEDIA_FIELDS } },
             },
             'shared.slider': {
-              populate: { files: { fields: ['url', 'alternativeText', 'caption', 'width', 'height', 'mime'] } },
+              populate: { files: { fields: DYNAMIC_MEDIA_FIELDS } },
             },
             'shared.quote': { fields: ['title', 'body'] },
           },
@@ -2058,6 +2377,7 @@ export function transformStaffData(strapiStaff) {
 
     // Use 'portrait' field from schema
     const image = resolveMediaUrl(attributes.portrait);
+    const imageSrcSet = resolveMediaData(attributes.portrait)?.srcSet || '';
 
     // ============================================================================
     // QUICKFIX: Validate subtypes match parent type
@@ -2083,6 +2403,9 @@ export function transformStaffData(strapiStaff) {
 
     const getValidSubtype = () => {
       // Only include subtype if it matches the parent type
+      if (typeKey === 'researcher' && attributes.type_researcher) {
+        return attributes.type_researcher;
+      }
       if (typeKey === 'visiting' && attributes.type_visiting) {
         return attributes.type_visiting;
       }
@@ -2099,6 +2422,9 @@ export function transformStaffData(strapiStaff) {
       return null;
     };
 
+    const subtype = getValidSubtype();
+    const isVisitingResearcher = typeKey === 'visiting' && subtype === 'visiting_researcher';
+
     return {
       id: person?.id ?? null,
       slug: attributes.slug || '',
@@ -2114,14 +2440,17 @@ export function transformStaffData(strapiStaff) {
       role: typeKey || attributes.role || '',
       category: typeLabel || typeKey || '',
       // Include only validated subtypes that match the parent type (see QUICKFIX above)
-      subtype: getValidSubtype(),
+      subtype,
       type_alumni: typeKey === 'alumni' ? attributes.type_alumni || null : null,
       type_student: typeKey === 'student' ? attributes.type_student || null : null,
       type_external: typeKey === 'external' ? attributes.type_external || null : null,
       type_visiting: typeKey === 'visiting' ? attributes.type_visiting || null : null,
+      visitStartDate: isVisitingResearcher ? attributes.visitStartDate || null : null,
+      visitEndDate: isVisitingResearcher ? attributes.visitEndDate || null : null,
       department: department?.name || '',
       departmentInfo: department,
       image,
+      imageSrcSet,
       bio: stripHtml(attributes.bio) || '',
       bioMarkdown: typeof attributes.bio === 'string' ? attributes.bio : '',
       socialLinks,
@@ -2156,16 +2485,21 @@ export function transformPublicationData(strapiPubs) {
   return list.map((pub) => {
     const attributes = pub?.attributes ?? pub ?? {};
 
-    const authors = toArray(attributes.authors?.data ?? attributes.authors).map((author) => {
+    const normalizeAuthor = (author) => {
       const authorData = author?.attributes ?? author ?? {};
       const departmentEntry = authorData.department?.data ?? authorData.department;
       const departmentAttributes = departmentEntry?.attributes ?? departmentEntry ?? {};
-      const affiliationName = departmentAttributes.name || '';
+      const isExternal = authorData.type === 'external';
+      const affiliationName = isExternal ? '' : [AIRI_AFFILIATION, departmentAttributes.name].filter(Boolean).join(' — ');
       return {
         id: author?.id ?? null,
+        documentId: author?.documentId ?? null,
         slug: authorData.slug || '',
+        isExternal,
+        image: resolveMediaUrl(authorData.portrait),
+        imageSrcSet: resolveMediaData(authorData.portrait)?.srcSet || '',
         // Construct name from firstName and lastName
-        name: `${authorData.firstName || ''} ${authorData.lastName || ''}`.trim(),
+        name: `${authorData.firstName || ''} ${authorData.lastName || ''}`.trim() || authorData.fullName || '',
         affiliation: affiliationName
           ? {
               name: affiliationName,
@@ -2173,7 +2507,14 @@ export function transformPublicationData(strapiPubs) {
             }
           : null,
       };
-    });
+    };
+    const authors = mergePublicationAuthors(
+      toArray(attributes.authors?.data ?? attributes.authors).map(normalizeAuthor),
+      toArray(attributes.authorCredits).map((credit) => {
+        const person = credit.person?.data ?? credit.person;
+        return { ...credit, person: person ? normalizeAuthor(person) : null };
+      })
+    );
 
     const projects = toArray(attributes.projects?.data ?? attributes.projects).map((project) => {
       const projectData = project?.attributes ?? project ?? {};
@@ -2264,6 +2605,10 @@ export function transformPublicationData(strapiPubs) {
       authors,
       pdfFile,
       bibFile,
+      bibtex: attributes.bibtex || '',
+      codeUrl: publicationExternalUrl(attributes.codeUrl),
+      videoUrl: publicationExternalUrl(attributes.videoUrl),
+      videoFile: resolveMediaData(attributes.videoFile),
       themes,
       resources,
       attachments,
@@ -2286,47 +2631,31 @@ export function transformResultData(strapiResults) {
         const blockData = block?.attributes ?? block ?? {};
         const componentType = block?.__component;
 
-        const mediaFile = blockData.media?.data ?? blockData.media;
-        const mediaData = mediaFile?.attributes ?? mediaFile ?? {};
-
-        const file = blockData.file?.data ?? blockData.file;
-        const fileData = file?.attributes ?? file ?? {};
-
-        const files = toArray(blockData.files?.data ?? blockData.files).map((f) => {
-          const fd = f?.attributes ?? f ?? {};
-          return {
-            url: resolveMediaUrl(f),
-            alt: fd.alternativeText || fd.name || '',
-            caption: fd.caption || '',
-            name: fd.name || '',
-          };
-        });
-
-        return {
-          __component: componentType,
-          heading: blockData.heading || '',
-          subheading: blockData.subheading || '',
-          body: blockData.body || '',
-          media: mediaFile
-            ? {
-                url: resolveMediaUrl(mediaFile),
-                alt: mediaData.alternativeText || mediaData.name || '',
-                caption: mediaData.caption || '',
-                mime: mediaData.mime || '',
-                name: mediaData.name || '',
-              }
-            : null,
-          file: file
-            ? {
-                url: resolveMediaUrl(file),
-                alt: fileData.alternativeText || fileData.name || '',
-                caption: fileData.caption || '',
-                mime: fileData.mime || '',
-                name: fileData.name || '',
-              }
-            : null,
-          files,
-        };
+        switch (componentType) {
+          case 'shared.media':
+            return {
+              ...blockData,
+              __component: componentType,
+              file: resolveMediaData(blockData.file),
+            };
+          case 'shared.section':
+            return {
+              ...blockData,
+              __component: componentType,
+              media: resolveMediaData(blockData.media),
+            };
+          case 'shared.slider':
+            return {
+              ...blockData,
+              __component: componentType,
+              files: toArray(blockData.files).map(resolveMediaData).filter(Boolean),
+            };
+          default:
+            return {
+              ...blockData,
+              __component: componentType,
+            };
+        }
       })
       .filter((block) => block.__component);
 
@@ -2356,6 +2685,11 @@ export function transformResultData(strapiResults) {
       };
     });
 
+    const laboratories = toArray(attributes.laboratories?.data ?? attributes.laboratories)
+      .map((laboratory) => laboratory?.attributes ?? laboratory)
+      .filter((laboratory) => laboratory?.slug)
+      .map(({ slug, title }) => ({ slug, title }));
+
     const body = normalizeBodyBlocks(attributes.body);
 
     const normalizeDate = (value) => {
@@ -2370,8 +2704,11 @@ export function transformResultData(strapiResults) {
       slug: attributes.slug || '',
       title: attributes.title || '',
       description: attributes.description || '',
+      category: attributes.category || '',
       publishedDate: normalizeDate(attributes.publishedDate),
+      publishedAt: normalizeDate(attributes.publishedAt),
       projects,
+      laboratories,
       attachments,
       body,
       _strapi: result,
@@ -2450,6 +2787,9 @@ export function transformNewsData(strapiNews) {
         linkUrl: normalizeExternalUrl(attributes.linkUrl),
         image: resolveMediaUrl(attributes.heroImage),
         imageAlt: resolveMediaData(attributes.heroImage)?.alt || '',
+        imageSrcSet: resolveMediaData(attributes.heroImage)?.srcSet || '',
+        imageWidth: resolveMediaData(attributes.heroImage)?.width || null,
+        imageHeight: resolveMediaData(attributes.heroImage)?.height || null,
         focalPoint: attributes.heroImage?.data?.attributes?.focalPoint ?? attributes.heroImage?.focalPoint ?? null,
         tags,
         // Full article data
@@ -2470,6 +2810,7 @@ export function transformNewsData(strapiNews) {
             phase: pa.phase || derivePhase(pa.startDate, pa.endDate),
             image: resolveMediaUrl(pa.heroImage),
             imageAlt: resolveMediaData(pa.heroImage)?.alt || '',
+            imageSrcSet: resolveMediaData(pa.heroImage)?.srcSet || '',
           };
         }),
         featuredPeople: toArray(rawPeople).map(normalizePerson).filter(Boolean),
@@ -2492,17 +2833,17 @@ export function transformProjectData(strapiProjects) {
           case 'shared.media':
             return {
               ...block,
-              file: resolveMediaUrl(block.file),
+              file: resolveMediaData(block.file),
             };
           case 'shared.section':
             return {
               ...block,
-              media: resolveMediaUrl(block.media),
+              media: resolveMediaData(block.media),
             };
           case 'shared.slider':
             return {
               ...block,
-              files: toArray(block.files).map(resolveMediaUrl).filter(Boolean),
+              files: toArray(block.files).map(resolveMediaData).filter(Boolean),
             };
           default:
             return block;
@@ -2529,6 +2870,7 @@ export function transformProjectData(strapiProjects) {
                 email: personAttr.email || '',
                 phone: personAttr.phone || '',
                 image: resolveMediaUrl(personAttr.portrait),
+                imageSrcSet: resolveMediaData(personAttr.portrait)?.srcSet || '',
               }
             : null,
         };
@@ -2572,6 +2914,8 @@ export function transformProjectData(strapiProjects) {
 
   return list.map((project) => {
     const attributes = project?.attributes ?? project ?? {};
+    const coordinator = attributes.coordinatingPartner?.data ?? attributes.coordinatingPartner;
+    const coordinatorData = coordinator?.attributes ?? coordinator;
 
     const domains = toArray(attributes.domains?.data ?? attributes.domains).map((department) => {
       const deptData = department?.attributes ?? department ?? {};
@@ -2649,6 +2993,7 @@ export function transformProjectData(strapiProjects) {
               type: personAttr.type || '',
               email: personAttr.email || '',
               image: resolveMediaUrl(personAttr.portrait),
+              imageSrcSet: resolveMediaData(personAttr.portrait)?.srcSet || '',
             } : null,
           };
         }).filter((m) => m.person),
@@ -2735,6 +3080,7 @@ export function transformProjectData(strapiProjects) {
           linkUrl: normalizeExternalUrl(newsData.linkUrl),
           image: resolveMediaUrl(newsData.heroImage),
           imageAlt: resolveMediaData(newsData.heroImage)?.alt || '',
+          imageSrcSet: resolveMediaData(newsData.heroImage)?.srcSet || '',
           tags,
         };
       })
@@ -2769,6 +3115,7 @@ export function transformProjectData(strapiProjects) {
           ctaUrl: normalizeExternalUrl(eventData.ctaUrl),
           image: resolveMediaUrl(eventData.heroImage),
           imageAlt: resolveMediaData(eventData.heroImage)?.alt || '',
+          imageSrcSet: resolveMediaData(eventData.heroImage)?.srcSet || '',
         };
       })
       .filter((item) => item.title || item.slug)
@@ -2822,12 +3169,18 @@ export function transformProjectData(strapiProjects) {
       isIndustryEngagement: !!attributes.isIndustryEngagement,
       heroImage: resolveMediaUrl(attributes.heroImage),
       heroImageAlt: resolveMediaData(attributes.heroImage)?.alt || '',
+      heroImageSrcSet: resolveMediaData(attributes.heroImage)?.srcSet || '',
+      heroImageWidth: resolveMediaData(attributes.heroImage)?.width || null,
+      heroImageHeight: resolveMediaData(attributes.heroImage)?.height || null,
       // Map themes relation to simple array for frontend compatibility
       themes: themes.map(t => t.name).filter(Boolean),
       // Map partners relation to simple array for frontend compatibility
       partners: partners.map(p => p.name).filter(Boolean),
       themesData: themes,
       partnersData: partners,
+      coordinatingPartner: coordinatorData?.name
+        ? { name: coordinatorData.name, slug: coordinatorData.slug || '' }
+        : null,
       region: attributes.region || '',
       domains,
       domain: domains.map((d) => d.name).filter(Boolean),
@@ -2868,31 +3221,57 @@ export function isTeamArchived(team) {
   return projects.every((p) => isProjectArchived(p));
 }
 
+/**
+ * A researcher is considered "former" when they are linked to at least one
+ * project and every one of those projects has ended. People with no project
+ * data are deliberately treated as active rather than guessed at.
+ * @param {Object} person - Transformed or raw person record
+ * @param {Array} projects - Projects associated with the person
+ * @returns {boolean}
+ */
+export function isFormerResearcher(person, projects = []) {
+  if (!person) return false;
+  const attributes = person?.attributes ?? person;
+  const type = attributes.type || person.type || '';
+  if (type !== 'researcher') return false;
+
+  const list = toArray(projects);
+  if (list.length === 0) return false;
+  return list.every((project) => isProjectArchived(project));
+}
+
+// check if a partner is a former/previous partner
+// per issue 172, if they don't have any active projects, they belong to previous partners
 export function isPartnerFormer(partner) {
   if (!partner) return true;
   const attributes = partner?.attributes ?? partner ?? {};
+  // if partner already had isFormer or partnerStatus computed, reuse that
   if (typeof attributes.isFormer === 'boolean') {
     return attributes.isFormer;
   }
   if (typeof attributes.isArchived === 'boolean') {
     return attributes.isArchived;
   }
-  const projects = toArray(attributes.projects?.data ?? attributes.projects ?? []);
+  if (typeof partner.isFormer === 'boolean') {
+    return partner.isFormer;
+  }
+  if (partner.partnerStatus === 'former') {
+    return true;
+  }
+  if (partner.partnerStatus === 'current') {
+    return false;
+  }
+  // grab projects from either strapi relation data or transformed array
+  const projects = toArray(attributes.projects?.data ?? attributes.projects ?? partner.projects ?? []);
+  // no projects means no active project, so they are former
   if (!projects.length) return true;
+  // if every project is ended/archived, partner is former
   return projects.every((p) => isProjectArchived(p));
 }
 
 export const isPartnerArchived = isPartnerFormer;
 
-export const PARTNER_ROLES = ['Strategic', 'Diamond', 'Platinum', 'Gold', 'Partner'];
-
-export const PARTNER_ROLE_ORDER = {
-  Strategic: 1,
-  Diamond: 2,
-  Platinum: 3,
-  Gold: 4,
-  Partner: 5,
-};
+export { PARTNER_ROLES, PARTNER_ROLE_ORDER } from './partnerRoles';
 
 export function normalizePartnerRole(rawRole) {
   if (!rawRole) return 'Partner';
@@ -2922,6 +3301,16 @@ export function transformTeamData(strapiTeams) {
         }
       : null;
 
+    const labEntry = attributes.laboratory?.data ?? attributes.laboratory;
+    const labAttr = labEntry?.attributes ?? labEntry ?? {};
+    const laboratory = labEntry
+      ? {
+          id: labEntry?.id ?? null,
+          slug: labEntry ? (labAttr.slug || '') : '',
+          name: labEntry ? (labAttr.title || labAttr.name || '') : '',
+        }
+      : null;
+
     const members = toArray(attributes.members).map((m) => {
       const personEntry = m?.person?.data ?? m?.person;
       const personAttr = personEntry?.attributes ?? personEntry ?? {};
@@ -2937,6 +3326,7 @@ export function transformTeamData(strapiTeams) {
               type: personAttr.type || '',
               email: personAttr.email || '',
               image: resolveMediaUrl(personAttr.portrait),
+              imageSrcSet: resolveMediaData(personAttr.portrait)?.srcSet || '',
             }
           : null,
       };
@@ -2967,6 +3357,7 @@ export function transformTeamData(strapiTeams) {
       displayOrder: attributes.displayOrder ?? 0,
       type: attributes.type || '',
       department,
+      laboratory,
       members,
       projects,
       isArchived,
@@ -2983,22 +3374,39 @@ export function transformDepartmentData(strapiDepartments) {
     : [];
 
   const normalizeFocusItems = (items) =>
-    Array.isArray(items)
-      ? items
-          .map((item) => {
-            if (!item) return null;
-            const title =
-              item?.title || item?.heading || item?.text || item?.label || 'Details';
-            const description = stripHtml(item?.description || item?.content || item?.body || '');
-            const content = description ? [description] : [];
-            return {
-              text: title,
-              content,
-              raw: item,
-            };
-          })
-          .filter(Boolean)
-      : [];
+    toArray(items)
+      .map((item) => {
+        if (!item) return null;
+
+        const title = String(item.title || item.heading || item.label || '').trim();
+        const description = String(item.description || item.content || item.body || '');
+        const richContent = String(item.richContent || '');
+
+        if (!title && !description.trim() && !richContent.trim()) return null;
+
+        return {
+          title,
+          description,
+          richContent,
+        };
+      })
+      .filter(Boolean);
+
+  const normalizeContactLinks = (links) =>
+    toArray(links)
+      .map((link) => {
+        const label = String(link?.label || link?.title || link?.text || '').trim();
+        const url = String(link?.url || link?.href || '').trim();
+
+        if (!label && !url) return null;
+
+        return {
+          label: label || url,
+          url,
+          icon: String(link?.icon || 'link').toLowerCase(),
+        };
+      })
+      .filter(Boolean);
 
   return list.map((department) => {
     const attributes = department?.attributes ?? department ?? {};
@@ -3016,20 +3424,16 @@ export function transformDepartmentData(strapiDepartments) {
         name: `${data.firstName || ''} ${data.lastName || ''}`.trim() || '',
         title: data.title || '',
         image: resolveMediaUrl(data.portrait),
+        imageSrcSet: resolveMediaData(data.portrait)?.srcSet || '',
       };
     };
 
     const coordinator = buildPersonObj(coordinatorEntry, coordinatorData, attributes.coordinator);
     const coCoordinator = buildPersonObj(coCoordinatorEntry, coCoordinatorData, attributes.coCoordinator);
 
-    const elements = normalizeFocusItems(attributes.focusItems);
-    const contactLinks = Array.isArray(attributes.contactLinks)
-      ? attributes.contactLinks.map((link) => ({
-          label: link?.label || link?.title || link?.text || 'Contact',
-          url: link?.url || link?.href || '',
-          icon: link?.icon || '',
-        }))
-      : [];
+    const focusItems = normalizeFocusItems(attributes.focusItems);
+    const contactLinks = normalizeContactLinks(attributes.contactLinks);
+    const heroMedia = resolveMediaData(attributes.heroImage);
 
     return {
       id: department?.id ?? null,
@@ -3037,18 +3441,27 @@ export function transformDepartmentData(strapiDepartments) {
       slug: attributes.slug || '',
       type: normalizeDepartmentType(attributes.type),
       summary: attributes.summary || '',
+      // `description` stays plain text for metadata/snippets, while
+      // `rawDescription` keeps the original markdown for rendering.
       description:
         typeof attributes.description === 'string'
           ? stripHtml(attributes.description)
           : stripHtml(attributes.description?.toString?.() || ''),
       rawDescription: attributes.description || '',
-      body: attributes.body || [],
-      elements,
+      body: toArray(attributes.body),
+      focusItems,
+      // Kept as an alias for older consumers of the transform.
+      elements: focusItems,
       contactLinks,
+      heroImage: heroMedia?.url || '',
+      heroImageAlt: heroMedia?.alt || '',
+      heroImageSrcSet: heroMedia?.srcSet || '',
+      heroImageWidth: heroMedia?.width || null,
+      heroImageHeight: heroMedia?.height || null,
+      focalPoint: heroMedia?.focalPoint || null,
       icon: '🏷️', // Default icon since schema doesn't have icon field
       coordinator,
       coCoordinator,
-      focusItems: elements,
       coCoordinatorSlug: coCoordinatorData.slug || '',
       coordinatorSlug: coordinatorData.slug || '',
       _strapi: department,
@@ -3065,7 +3478,7 @@ export function transformEventData(strapiEvents) {
     const participants = (attributes.participants || []).map((p) => {
       const pPerson = p.person?.data?.attributes ?? p.person ?? null;
 
-      let personName, personTitle, personBio, personImage, personSlug, personEmail;
+      let personName, personTitle, personBio, personImage, personImageSrcSet, personSlug, personEmail;
 
       // If a relationship is selected, ONLY use data from the relationship
       if (pPerson && (pPerson.firstName || pPerson.slug)) {
@@ -3073,6 +3486,7 @@ export function transformEventData(strapiEvents) {
         personTitle = pPerson.title || '';
         personBio = pPerson.bio || '';
         personImage = resolveMediaUrl(pPerson.portrait);
+        personImageSrcSet = resolveMediaData(pPerson.portrait)?.srcSet || '';
         personSlug = pPerson.slug || '';
         personEmail = pPerson.email || '';
       } else {
@@ -3081,6 +3495,7 @@ export function transformEventData(strapiEvents) {
         personTitle = p.title || '';
         personBio = p.bio || '';
         personImage = resolveMediaUrl(p.photo);
+        personImageSrcSet = resolveMediaData(p.photo)?.srcSet || '';
         personSlug = '';
         personEmail = '';
       }
@@ -3091,6 +3506,7 @@ export function transformEventData(strapiEvents) {
         title: personTitle,
         bio: personBio,
         image: personImage,
+        imageSrcSet: personImageSrcSet,
         slug: personSlug,
         email: personEmail,
         person: {
@@ -3099,6 +3515,7 @@ export function transformEventData(strapiEvents) {
           slug: personSlug,
           email: personEmail,
           image: personImage,
+          imageSrcSet: personImageSrcSet,
           bio: personBio,
         },
       };
@@ -3194,6 +3611,9 @@ export function transformEventData(strapiEvents) {
       url: attributes.ctaUrl || '',
       image: resolveMediaUrl(attributes.heroImage),
       imageAlt: resolveMediaData(attributes.heroImage)?.alt || '',
+      imageSrcSet: resolveMediaData(attributes.heroImage)?.srcSet || '',
+      imageWidth: resolveMediaData(attributes.heroImage)?.width || null,
+      imageHeight: resolveMediaData(attributes.heroImage)?.height || null,
       focalPoint: attributes.heroImage?.data?.attributes?.focalPoint ?? attributes.heroImage?.focalPoint ?? null,
       body: attributes.body || [],
       _strapi: evt,
@@ -3237,7 +3657,7 @@ const RESOURCE_POPULATE = {
 const EVENT_FIELDS = ['title', 'slug', 'startDate', 'endDate', 'location', 'category', 'ctaLabel', 'ctaUrl', 'description', 'format', 'locationType', 'address', 'roomOrLink', 'language', 'registrationRequired', 'registrationUrl', 'registrationEmail', 'registrationDeadline'];
 
 const EVENT_POPULATE = {
-  heroImage: { fields: ['url', 'alternativeText'] },
+  heroImage: { fields: ['url', 'formats', 'alternativeText', 'width', 'height'] },
 };
 
 const SEMINAR_FIELDS = ['title', 'slug', 'provider', 'summary', 'ctaLabel', 'ctaUrl'];
@@ -3331,17 +3751,17 @@ export function transformPartnerData(strapiPartners) {
           case 'shared.media':
             return {
               ...block,
-              file: resolveMediaUrl(block.file),
+              file: resolveMediaData(block.file),
             };
           case 'shared.section':
             return {
               ...block,
-              media: resolveMediaUrl(block.media),
+              media: resolveMediaData(block.media),
             };
           case 'shared.slider':
             return {
               ...block,
-              files: toArray(block.files).map(resolveMediaUrl).filter(Boolean),
+              files: toArray(block.files).map(resolveMediaData).filter(Boolean),
             };
           default:
             return block;
@@ -3379,7 +3799,14 @@ export function transformPartnerData(strapiPartners) {
       })
       .filter((project) => project.title || project.slug);
 
-    const isFormer = partnerProjects.length === 0 || partnerProjects.every((p) => p.isArchived);
+    // split into active and past projects
+    // this directly addresses issue 172 where za cloud had the expired
+    // 'distributed ledger' project mistakenly showing up under active projects
+    const activeProjects = partnerProjects.filter((p) => !p.isArchived);
+    const pastProjects = partnerProjects.filter((p) => p.isArchived);
+
+    // a partner is former if they do not have any active project
+    const isFormer = activeProjects.length === 0;
     const isCurrent = !isFormer;
     const status = isFormer ? 'former' : 'current';
     const role = normalizePartnerRole(attributes.role || attributes.type);
@@ -3406,8 +3833,14 @@ export function transformPartnerData(strapiPartners) {
       logoAlt: resolveMediaData(attributes.logo)?.alt || '',
       heroImage: resolveMediaUrl(attributes.heroImage),
       heroImageAlt: resolveMediaData(attributes.heroImage)?.alt || '',
+      heroImageSrcSet: resolveMediaData(attributes.heroImage)?.srcSet || '',
+      heroImageWidth: resolveMediaData(attributes.heroImage)?.width || null,
+      heroImageHeight: resolveMediaData(attributes.heroImage)?.height || null,
       body: normalizeBodyBlocks(attributes.body),
       projects: partnerProjects,
+      activeProjects,
+      pastProjects,
+      hasActiveProjects: activeProjects.length > 0,
       partnerStatus: status,
       status,
       isCurrentPartner: isCurrent,
@@ -3462,7 +3895,12 @@ export function transformLaboratoryData(strapiLaboratories) {
         abstract: projAttr.abstract || '',
         startDate: projAttr.startDate || null,
         endDate: projAttr.endDate || null,
+        // Laboratories keep their past projects in the relation, so derive the
+        // completed flag here to let the detail page separate them from active work.
+        isArchived: isProjectArchived(proj),
         heroImage: resolveMediaUrl(projAttr.heroImage),
+        heroImageAlt: resolveMediaData(projAttr.heroImage)?.alt || '',
+        heroImageSrcSet: resolveMediaData(projAttr.heroImage)?.srcSet || '',
       };
     });
 
@@ -3502,6 +3940,9 @@ export function transformLaboratoryData(strapiLaboratories) {
       capacity: attributes.capacity || null,
       heroImage: resolveMediaUrl(attributes.heroImage),
       heroImageAlt: resolveMediaData(attributes.heroImage)?.alt || '',
+      heroImageSrcSet: resolveMediaData(attributes.heroImage)?.srcSet || '',
+      heroImageWidth: resolveMediaData(attributes.heroImage)?.width || null,
+      heroImageHeight: resolveMediaData(attributes.heroImage)?.height || null,
       focalPoint: attributes.heroImage?.data?.attributes?.focalPoint ?? attributes.heroImage?.focalPoint ?? null,
       videoFile,
       videoUrl,
@@ -3513,6 +3954,7 @@ export function transformLaboratoryData(strapiLaboratories) {
       gallery,
       virtualTour360Url: attributes.virtualTour360Url || '',
       coordinator: normalizePerson(attributes.coordinator?.data ?? attributes.coordinator),
+      coCoordinator: normalizePerson(attributes.coCoordinator?.data ?? attributes.coCoordinator),
       researchers,
       departments,
       researchThemes,
@@ -3559,7 +4001,7 @@ export const DEFAULT_GLOBAL = {
     aboutRegulations: "Regulations",
     aboutGuidelines: "Guidelines",
     aboutTour: "Virtual Tour",
-    aboutRooms: "Rooms & Calendar",
+    aboutRooms: "Calendar",
     aboutContact: "Contact",
     searchPlaceholder: "Type to search pages…",
     searchMobilePlaceholder: "Search…",
@@ -3574,7 +4016,7 @@ export const DEFAULT_GLOBAL = {
     quickLinksTitle: "Quick Links",
     quickLinkProjects: "Projects",
     quickLinkSitemap: "Sitemap",
-    quickLinkRooms: "Rooms & Calendar",
+    quickLinkRooms: "Calendar",
     quickLinkDissemination: "Dissemination Materials",
     quickLinkContactUs: "Contact Us",
     copyright: "© {year} Artificial Intelligence Research Institute. All rights reserved.",
@@ -3619,13 +4061,11 @@ export async function getSingleType(
   locale = "en",
   populate = "*",
   fetchOptions = {},
-  queryOptions = {},
 ) {
   try {
     const params = createParams({
       locale,
       populate,
-      ...queryOptions,
     });
     let res = await fetchAPI(`/${endpoint}?${params.toString()}`, fetchOptions);
     if (!res?.data && locale && locale !== "en") {

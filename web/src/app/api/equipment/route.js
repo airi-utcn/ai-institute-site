@@ -1,19 +1,24 @@
 import { NextResponse } from "next/server";
-import { getAllAssets } from "@/lib/snipeit";
+import { getEquipmentAssets } from "@/lib/snipeit";
+
+export const dynamic = "force-dynamic";
 
 export async function GET() {
   try {
-    const assets = await getAllAssets();
+    const equipment = await getEquipmentAssets();
 
-    const simplified = assets.map((a) => ({
-      id: a.id,
-      name: a.name || a.model?.name || a.asset_tag || "Unnamed",
-      status: a.status_label?.name,
-      available: a.status_label?.status_meta === "deployable",
-    }));
-
-    return NextResponse.json(simplified);
+    return NextResponse.json(equipment, {
+      headers: {
+        // The catalog is public, but keep the cache short so status changes
+        // (available / checked out) show up promptly.
+        "Cache-Control": "public, max-age=30, stale-while-revalidate=60",
+      },
+    });
   } catch (err) {
-    return NextResponse.json({ error: err.message }, { status: 500 });
+    console.error("Could not load equipment", err);
+    return NextResponse.json(
+      { error: "Could not load equipment" },
+      { status: 502 }
+    );
   }
 }

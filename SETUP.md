@@ -204,8 +204,6 @@ docker compose exec strapi npm run migrate:i18n
 docker compose -f compose.prod.yaml exec strapi npm run migrate:i18n
 ```
 
-For a complete guide on running this migration in production Docker environments, see [docs/i18n-production-migration.md](./docs/i18n-production-migration.md).
-
 ### Database Operations
 
 ```bash
@@ -247,7 +245,7 @@ When creating or modifying content types:
 
 - **Draft** - Content exists but not published
 - **Published** - Content is live
-- Use `?publicationState=preview` in API calls to see both states
+- Use `?status=draft` or `?status=published` in server-side API calls (Strapi v5). Public traffic must never send a status parameter.
 
 ### API Testing
 
@@ -258,8 +256,9 @@ curl http://localhost:1337/api/projects
 # Get projects with populated relations
 curl http://localhost:1337/api/projects?populate=*
 
-# Preview draft and published content
-curl 'http://localhost:1337/api/projects?publicationState=preview'
+# Read draft content (requires an authenticated API token)
+curl -H "Authorization: Bearer $STRAPI_API_TOKEN" \
+  'http://localhost:1337/api/projects?status=draft'
 ```
 
 ### Admin Panel Tips
@@ -308,14 +307,17 @@ docker compose up --build
 ```
 
 **Problem:** Can't access admin panel
-- Check `STRAPI_ADMIN_URL` in `.env` matches your path
+- `STRAPI_ADMIN_URL` is relative to `PUBLIC_STRAPI_URL`. With
+  `PUBLIC_STRAPI_URL=https://airi.utcluj.ro/strapi`, use `/admin` to get
+  `https://airi.utcluj.ro/strapi/admin`. Using `/strapi/admin` here produces
+  the doubled `/strapi/strapi/admin` path.
 - Verify container is running: `docker compose ps`
 - Check logs: `docker compose logs strapi`
 
 **Problem:** API returns empty data
 - Verify content is published in admin panel
 - Check permissions in Settings > Roles > Public
-- Test with `?publicationState=preview`
+- Use the admin **Preview** action to inspect draft content
 
 ### Next.js Issues
 

@@ -10,6 +10,7 @@
   "options": {
     "draftAndPublish": true
   },
+  "pluginOptions": {},
   "attributes": {
     "firstName": {
       "type": "string",
@@ -40,6 +41,15 @@
         "student",
         "external"
       ]
+    },
+    "type_researcher": {
+      "type": "enumeration",
+      "conditions": {
+        "visible": {
+          "==": [{ "var": "type" }, "researcher"]
+        }
+      },
+      "enum": ["resident_researcher", "affiliated_researcher"]
     },
     "type_alumni": {
       "type": "enumeration",
@@ -80,6 +90,28 @@
         "other_guest"
       ]
     },
+    "visitStartDate": {
+      "type": "date",
+      "conditions": {
+        "visible": {
+          "and": [
+            { "==": [{ "var": "type" }, "visiting"] },
+            { "==": [{ "var": "type_visiting" }, "visiting_researcher"] }
+          ]
+        }
+      }
+    },
+    "visitEndDate": {
+      "type": "date",
+      "conditions": {
+        "visible": {
+          "and": [
+            { "==": [{ "var": "type" }, "visiting"] },
+            { "==": [{ "var": "type_visiting" }, "visiting_researcher"] }
+          ]
+        }
+      }
+    },
     "type_student": {
       "type": "enumeration",
       "conditions": {
@@ -110,7 +142,8 @@
         }
       },
       "enum": [
-        "mentor"
+        "mentor",
+        "industrial_research_fellow"
       ]
     },
     "title": {
@@ -134,11 +167,13 @@
       "type": "string"
     },
     "bio": {
-      "type": "richtext"
+      "type": "richtext",
+      "required": true
     },
     "portrait": {
       "type": "media",
       "multiple": false,
+      "required": true,
       "allowedTypes": [
         "images"
       ]
@@ -146,9 +181,16 @@
     "socialLinks": {
       "type": "component",
       "component": "shared.contact-link",
-      "repeatable": true
+      "repeatable": true,
+      "required": true
     },
     "scholarId": {
+      "type": "string"
+    },
+    "openAlexAuthorId": {
+      "type": "string"
+    },
+    "orcid": {
       "type": "string"
     },
     "department": {

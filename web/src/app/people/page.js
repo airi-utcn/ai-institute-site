@@ -1,3 +1,4 @@
+import { canonical } from "@/lib/metadata";
 import FallbackDisclaimer from "@/components/FallbackDisclaimer";
 /**
  * app/people/page.js
@@ -17,10 +18,13 @@ import {
   getTeamsGraphData,
   getProjectsGraphData,
   getTeams,
-  transformTeamData
+  transformTeamData,
+  isProjectArchived,
+  isFormerResearcher as isFormerResearcherRecord
 } from "@/lib/strapi";
 import { attachScholarCitationCounts } from "@/lib/googleScholar";
 import { buildGraph } from "./graphModel";
+import { parsePeopleState } from "./peopleUrlState";
 import PeopleClient from "./PeopleClient";
 
 function normalizeTeams(rawTeams) {
@@ -45,7 +49,14 @@ function normalizeProjects(rawProjects) {
         return person?.id ?? null;
       })
       .filter((id) => id != null);
-    return { id: p?.id ?? null, title: attr.title || null, memberIds };
+    return {
+      id: p?.id ?? null,
+      title: attr.title || null,
+      memberIds,
+      startDate: attr.startDate || null,
+      endDate: attr.endDate || null,
+      isArchived: isProjectArchived(p),
+    };
   });
 }
 
@@ -57,12 +68,15 @@ export async function generateMetadata() {
   return {
     title: people?.title || "People",
     description: people?.subtitle || "Meet the researchers, staff, and visiting scholars of the Artificial Intelligence Research Institute at UTCN.",
+    alternates: canonical('/people'),
   };
 }
 
-export default async function PeoplePage() {
+export default async function PeoplePage({ searchParams }) {
   const cookieStore = await cookies();
   const locale = cookieStore.get("NEXT_LOCALE")?.value || "en";
+  const params = await searchParams;
+  const initialFilters = parsePeopleState(params);
 
   try {
     const [
@@ -103,12 +117,46 @@ export default async function PeoplePage() {
 
     const allTeams = transformTeamData(allTeamsRaw);
     const activeTeams = allTeams.filter((t) => !t.isArchived);
-    const archivedTeams = allTeams.filter((t) => t.isArchived);
+    const projects = normalizeProjects(rawProjects);
 
-    const { nodes, links, departmentColors } = buildGraph(
+    // A researcher is "former" when they are linked to at least one project and
+    // none of those projects are still running. People with no project data at
+    // all are kept in the active list rather than guessed at.
+    const teamsByPersonSlug = new Map();
+    for (const team of allTeams) {
+      for (const member of team.members || []) {
+        const slug = member?.person?.slug;
+        if (!slug) continue;
+        if (!teamsByPersonSlug.has(slug)) teamsByPersonSlug.set(slug, []);
+        teamsByPersonSlug.get(slug).push(team);
+      }
+    }
+
+    const projectsByPersonId = new Map();
+    for (const project of projects) {
+      for (const personId of project.memberIds || []) {
+        if (!projectsByPersonId.has(personId)) projectsByPersonId.set(personId, []);
+        projectsByPersonId.get(personId).push(project);
+      }
+    }
+
+    const isFormerResearcher = (person) => {
+      const personTeams = teamsByPersonSlug.get(person.slug) || [];
+      const associatedProjects = [
+        ...personTeams.flatMap((team) => team.projects || []),
+        ...(projectsByPersonId.get(person.id) || []),
+      ];
+      if (associatedProjects.length === 0) return false;
+      return isFormerResearcherRecord(person, associatedProjects);
+    };
+
+    const formerResearchers = enrichedResearchers.filter(isFormerResearcher);
+    const activeResearchers = enrichedResearchers.filter((person) => !isFormerResearcher(person));
+
+    const { nodes, links } = buildGraph(
       enrichedGraphPeople,
       normalizeTeams(rawTeams),
-      normalizeProjects(rawProjects)
+      projects
     );
 
     return (
@@ -116,17 +164,17 @@ export default async function PeoplePage() {
       <FallbackDisclaimer isFallback={pageData?._isFallback} />
       <PeopleClient
         staff={staff}
-        researchers={enrichedResearchers}
+        researchers={activeResearchers}
+        formerResearchers={formerResearchers}
         visiting={visiting}
         students={students}
         external={external}
         alumni={alumni}
         teams={activeTeams}
-        archivedTeams={archivedTeams}
         pageData={pageData}
         graphNodes={nodes}
         graphLinks={links}
-        departmentColors={departmentColors}
+        initialFilters={initialFilters}
       />
     </>
     );

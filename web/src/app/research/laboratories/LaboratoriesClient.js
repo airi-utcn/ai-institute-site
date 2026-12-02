@@ -1,10 +1,13 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { motion } from 'framer-motion';
 import { FaSearch, FaTimes, FaFlask } from 'react-icons/fa';
 import LaboratoryCard from '@/components/laboratory/LaboratoryCard';
 import DynamicZone from '@/components/shared/DynamicZone';
+import { useLocale } from '@/context/LocaleContext';
+import { groupLaboratoriesByFloor } from '@/lib/laboratory-floors';
+import { usePageState } from '@/lib/usePageState';
 
 const containerVariants = {
   hidden: { opacity: 0 },
@@ -26,6 +29,11 @@ const itemVariants = {
   },
 };
 
+const FLOOR_LABELS = {
+  en: ['Ground floor', 'First floor', 'Second floor', 'Third floor', 'Fourth floor', 'Fifth floor'],
+  ro: ['Parter', 'Etajul 1', 'Etajul 2', 'Etajul 3', 'Etajul 4', 'Etajul 5'],
+};
+
 const normalizeText = (val) =>
   (val || '')
     .toString()
@@ -44,61 +52,47 @@ const resolveImageUrl = (image) => {
 };
 
 export default function LaboratoriesClient({ laboratories = [], pageData }) {
-  const [query, setQuery] = useState('');
-  const [selectedDepartment, setSelectedDepartment] = useState('all');
+  const [query, setQuery] = usePageState('query', '');
+  const locale = useLocale() === 'ro' ? 'ro' : 'en';
 
   const title = pageData?.title || 'Laboratories & Spaces';
   const subtitle =
     pageData?.subtitle ||
     'State-of-the-art research environments sponsored by visionary industry leaders and dedicated to advancing AI innovation.';
   const searchPlaceholder = pageData?.searchPlaceholder || 'Search laboratories, sponsors, or rooms...';
-  const allDepartmentsLabel = pageData?.allDepartments || 'All Departments';
   const emptyStateMessage = pageData?.emptyState || 'No laboratories match your search criteria.';
   const heroImageUrl = resolveImageUrl(pageData?.heroImage);
 
-  // Extract distinct departments from laboratories list
-  const departments = useMemo(() => {
-    const map = new Map();
-    laboratories.forEach((lab) => {
-      (lab.departments || []).forEach((dept) => {
-        if (dept?.slug && dept?.name && !map.has(dept.slug)) {
-          map.set(dept.slug, dept.name);
-        }
-      });
-    });
-    return Array.from(map.entries()).map(([slug, name]) => ({ slug, name }));
-  }, [laboratories]);
-
-  // Filter laboratories based on search query and selected department
+  // Filter laboratories based on the search query
   const filteredLaboratories = useMemo(() => {
     const q = normalizeText(query.trim());
+    if (!q) return laboratories;
+
     return laboratories.filter((lab) => {
-      // Department filter
-      if (selectedDepartment !== 'all') {
-        const matchesDept = (lab.departments || []).some(
-          (d) => d.slug === selectedDepartment
-        );
-        if (!matchesDept) return false;
-      }
-
-      // Query filter
-      if (!q) return true;
-
       const labTitle = normalizeText(lab.title);
       const labSummary = normalizeText(lab.summary);
       const room = normalizeText(lab.roomNumber);
       const coordinator = normalizeText(lab.coordinator?.name);
+      const coCoordinator = normalizeText(lab.coCoordinator?.name);
       const partners = (lab.partners || []).map((p) => normalizeText(p.name)).join(' ');
+      const themes = (lab.researchThemes || []).map((theme) => normalizeText(theme.name)).join(' ');
 
       return (
         labTitle.includes(q) ||
         labSummary.includes(q) ||
         room.includes(q) ||
         coordinator.includes(q) ||
-        partners.includes(q)
+        coCoordinator.includes(q) ||
+        partners.includes(q) ||
+        themes.includes(q)
       );
     });
-  }, [laboratories, query, selectedDepartment]);
+  }, [laboratories, query]);
+
+  const floorGroups = useMemo(
+    () => groupLaboratoriesByFloor(filteredLaboratories),
+    [filteredLaboratories],
+  );
 
   return (
     <div className="min-h-screen bg-white dark:bg-[#0a0a0a] text-gray-900 dark:text-gray-100">
@@ -110,6 +104,9 @@ export default function LaboratoriesClient({ laboratories = [], pageData }) {
               src={heroImageUrl}
               alt=""
               aria-hidden="true"
+              loading="eager"
+              fetchPriority="low"
+              decoding="async"
               className="absolute inset-0 w-full h-full object-cover opacity-25 dark:opacity-30"
             />
             <div
@@ -134,10 +131,9 @@ export default function LaboratoriesClient({ laboratories = [], pageData }) {
             </p>
           </div>
 
-          {/* Search & Filter Bar */}
-          <div className="mt-8 flex flex-col sm:flex-row gap-4 items-stretch sm:items-center justify-between">
-            {/* Search Box */}
-            <div className="relative flex-1 max-w-md">
+          {/* Search Bar */}
+          <div className="mt-8 max-w-md">
+            <div className="relative">
               <FaSearch className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
               <input
                 type="text"
@@ -157,44 +153,13 @@ export default function LaboratoriesClient({ laboratories = [], pageData }) {
                 </button>
               )}
             </div>
-
-            {/* Department Filter Pills */}
-            {departments.length > 0 && (
-              <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0 scrollbar-none">
-                <button
-                  type="button"
-                  onClick={() => setSelectedDepartment('all')}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-colors ${
-                    selectedDepartment === 'all'
-                      ? 'bg-blue-600 text-white shadow-sm'
-                      : 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700'
-                  }`}
-                >
-                  {allDepartmentsLabel}
-                </button>
-                {departments.map((dept) => (
-                  <button
-                    key={dept.slug}
-                    type="button"
-                    onClick={() => setSelectedDepartment(dept.slug)}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-colors ${
-                      selectedDepartment === dept.slug
-                        ? 'bg-blue-600 text-white shadow-sm'
-                        : 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700'
-                    }`}
-                  >
-                    {dept.name}
-                  </button>
-                ))}
-              </div>
-            )}
           </div>
         </div>
       </section>
 
       {/* Laboratories Grid */}
       <section className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-10 md:py-14">
-        {filteredLaboratories.length === 0 ? (
+        {floorGroups.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-gray-200 dark:border-gray-800 p-12 text-center">
             <FaFlask className="w-10 h-10 text-gray-300 dark:text-gray-700 mx-auto mb-3" />
             <h3 className="text-lg font-bold text-gray-900 dark:text-white mb-1">
@@ -203,13 +168,10 @@ export default function LaboratoriesClient({ laboratories = [], pageData }) {
             <p className="text-sm text-gray-500 dark:text-gray-400 mb-4">
               {emptyStateMessage}
             </p>
-            {(query || selectedDepartment !== 'all') && (
+            {query && (
               <button
                 type="button"
-                onClick={() => {
-                  setQuery('');
-                  setSelectedDepartment('all');
-                }}
+                onClick={() => setQuery('')}
                 className="px-4 py-2 rounded-xl text-xs font-medium bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors"
               >
                 Reset filters
@@ -217,18 +179,34 @@ export default function LaboratoriesClient({ laboratories = [], pageData }) {
             )}
           </div>
         ) : (
-          <motion.div
-            variants={containerVariants}
-            initial="hidden"
-            animate="visible"
-            className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-8"
-          >
-            {filteredLaboratories.map((lab) => (
-              <motion.div key={lab.id || lab.slug} variants={itemVariants}>
-                <LaboratoryCard lab={lab} />
-              </motion.div>
-            ))}
-          </motion.div>
+          <div className="space-y-12">
+            {floorGroups.map(({ floor, laboratories: labs }) => {
+              const headingId = `laboratory-floor-${floor ?? 'unknown'}`;
+              const label = floor === null
+                ? (locale === 'ro' ? 'Etaj neconfirmat' : 'Floor to be confirmed')
+                : FLOOR_LABELS[locale][floor];
+
+              return (
+                <section key={headingId} aria-labelledby={headingId}>
+                  <h2 id={headingId} className="mb-5 text-2xl font-bold text-gray-900 dark:text-white">
+                    {label}
+                  </h2>
+                  <motion.div
+                    variants={containerVariants}
+                    initial="hidden"
+                    animate="visible"
+                    className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-8"
+                  >
+                    {labs.map((lab) => (
+                      <motion.div key={lab.id || lab.slug} variants={itemVariants}>
+                        <LaboratoryCard lab={lab} />
+                      </motion.div>
+                    ))}
+                  </motion.div>
+                </section>
+              );
+            })}
+          </div>
         )}
 
         {/* Dynamic Zone Blocks if present in pageData */}

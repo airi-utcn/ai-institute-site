@@ -1,3 +1,4 @@
+import { canonical } from "@/lib/metadata";
 import { 
   getDepartments,
   getDepartmentBySlug, 
@@ -19,7 +20,7 @@ import { cookies } from "next/headers";
 
 // Generate static paths for all departments
 export async function generateStaticParams() {
-  const departmentData = await getDepartments();
+  const departmentData = await getDepartments({ slim: true });
   const departments = transformDepartmentData(departmentData);
 
   return departments
@@ -31,7 +32,7 @@ export async function generateStaticParams() {
 
 export async function generateMetadata({ params }) {
   const { slug } = await params;
-  const departmentData = await getDepartments();
+  const departmentData = await getDepartments({ slim: true });
   const departments = transformDepartmentData(departmentData);
 
   const unit = departments.find((u) => u.slug === slug);
@@ -43,6 +44,7 @@ export async function generateMetadata({ params }) {
   return {
     title: unit.name,
     description: unit.summary || unit.description || `Learn about ${unit.name} at AIRi @ UTCN`,
+    alternates: canonical(`/research/departments/${encodeURIComponent(slug)}`),
   };
 }
 
@@ -68,7 +70,7 @@ export default async function DepartmentPage({ params }) {
   const projects = transformProjectData(projectsData);
   const publications = transformPublicationData(publicationsData);
   const staff = transformStaffData(staffData);
-  const teams = transformTeamData(rawTeams);
+  const teams = transformTeamData(rawTeams).filter((team) => !team.isArchived);
 
   return (
     <>

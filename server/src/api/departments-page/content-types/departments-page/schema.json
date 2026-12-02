@@ -8,7 +8,7 @@
     "description": "Content for departments page"
   },
   "options": {
-    "draftAndPublish": false
+    "draftAndPublish": true
   },
   "pluginOptions": {
     "i18n": {
@@ -126,6 +126,24 @@
     "overviewCoordinator": {
       "type": "string",
       "default": "Coordinator",
+      "pluginOptions": {
+        "i18n": {
+          "localized": true
+        }
+      }
+    },
+    "overviewCoCoordinator": {
+      "type": "string",
+      "default": "Co-Coordinator",
+      "pluginOptions": {
+        "i18n": {
+          "localized": true
+        }
+      }
+    },
+    "overviewFocusItems": {
+      "type": "string",
+      "default": "Focus Areas",
       "pluginOptions": {
         "i18n": {
           "localized": true

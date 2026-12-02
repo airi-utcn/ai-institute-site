@@ -7,11 +7,17 @@
     "build": "next build",
     "start": "next start",
     "export": "STATIC_BUILD=true next build",
-    "lint": "next lint"
+    "lint": "next lint",
+    "test:publication-details": "node --experimental-default-type=module --test tests/publication.test.mjs",
+    "test:paper-graph": "node --experimental-default-type=module --test tests/paper-graph-meso.test.mjs",
+    "test:virtual-tour": "node --experimental-default-type=module --test tests/matterport.test.mjs",
+    "test:timetable": "node --experimental-default-type=module --test tests/timetable.test.mjs",
+    "test:people-directory": "node --experimental-default-type=module --test tests/people-directory.test.mjs"
   },
   "dependencies": {
     "d3-force": "^3.0.0",
     "framer-motion": "^12.23.12",
+    "jose": "^6.2.17",
     "jsonld": "^9.0.0",
     "leaflet": "^1.9.4",
     "markdown-to-jsx": "^9.6.1",

@@ -51,7 +51,7 @@ export default function Footer({ footerData: customFooterData }) {
   const quickLinks = [
     { href: '/research/projects', label: footer.quickLinkProjects || 'Projects' },
     { href: '/about/sitemap', label: footer.quickLinkSitemap || 'Sitemap' },
-    { href: 'https://didatec.sharepoint.com/sites/UTCNRooms/SitePages/UTCN-AIRI---Artificial-Intelligence-Research-Institute.aspx', label: footer.quickLinkRooms || 'Rooms & Calendar', external: true },
+    { href: '/about/calendar', label: footer.roomsLabel || footer.quickLinkRooms || 'Calendar' },
     { href: 'https://didatec-my.sharepoint.com/:f:/g/personal/airi_campus_utcluj_ro/IgBfIIZeG9p5SJ_Pde6NBWT5AU_tSajIkfRPaloVwavKIJ4', label: footer.quickLinkDissemination || 'Dissemination Materials', external: true },
     { href: '/contact', label: footer.quickLinkContactUs || 'Contact Us' },
   ];
@@ -105,6 +105,15 @@ export default function Footer({ footerData: customFooterData }) {
                 </li>
               ))}
             </ul>
+
+            <a
+              href="https://eertis.eu/errf-2600-000l-5098"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex min-h-10 items-center rounded-lg bg-gray-100 px-4 text-sm font-medium text-primary-600 transition-colors hover:bg-primary-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 dark:bg-gray-800 dark:text-primary-400 dark:hover:bg-primary-900/40 dark:focus-visible:outline-primary-400"
+            >
+              EERTIS
+            </a>
           </div>
 
           {/* Contact Info */}

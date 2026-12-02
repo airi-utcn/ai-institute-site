@@ -8,7 +8,7 @@
     "description": "Content for the about sub-pages"
   },
   "options": {
-    "draftAndPublish": false
+    "draftAndPublish": true
   },
   "pluginOptions": {
     "i18n": {
@@ -204,12 +204,26 @@
     },
     "roomsCalendarTitle": {
       "type": "string",
-      "default": "Rooms & Calendar",
+      "default": "Calendar",
       "pluginOptions": {
         "i18n": {
           "localized": true
         }
       }
+    },
+    "roomsCalendarIntro": {
+      "type": "text",
+      "default": "Room availability and upcoming events at the Artificial Intelligence Research Institute.",
+      "pluginOptions": {
+        "i18n": {
+          "localized": true
+        }
+      }
+    },
+    "roomsCalendarUrl": {
+      "type": "string",
+      "description": "Optional Outlook published-calendar URL (.ics or .html). Leave empty to use the institute default.",
+      "default": ""
     },
     "roomsCalendarComingSoon": {
       "type": "string",
@@ -265,6 +279,15 @@
         }
       }
     },
+    "virtualTourLead": {
+      "type": "text",
+      "default": "Explore AIRi's facilities at the Technical University of Cluj-Napoca in an interactive 3D tour.",
+      "pluginOptions": {
+        "i18n": {
+          "localized": true
+        }
+      }
+    },
     "virtualTourComingSoon": {
       "type": "string",
       "default": "Content coming soon.",
@@ -273,6 +296,11 @@
           "localized": true
         }
       }
+    },
+    "virtualTourUrl": {
+      "type": "string",
+      "description": "Matterport share URL, for example https://my.matterport.com/show/?m=aCMSqhHHnKV. Shared across locales. Other http(s) links open in a new tab; leave empty to show the coming-soon message.",
+      "default": "https://my.matterport.com/show/?m=aCMSqhHHnKV"
     }
   }
 }

@@ -1,6 +1,9 @@
+import { canonical } from "@/lib/metadata";
 import { cookies } from "next/headers";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import FallbackDisclaimer from "@/components/FallbackDisclaimer";
+import VisitPeriod from "@/components/shared/VisitPeriod";
 import {
   FaEnvelope,
   FaPhone,
@@ -13,16 +16,24 @@ import {
   FaGraduationCap,
   FaGlobe,
   FaHandshake,
-  FaTrophy
+  FaTrophy,
+  FaUserClock
 } from "react-icons/fa";
 import {
   getStaff,
   getStaffMember,
   getPersonTeams,
+  getPersonProjects,
+  getPersonLaboratories,
+  getPersonNews,
   transformStaffData,
+  transformLaboratoryData,
+  transformNewsData,
   transformPublicationData,
+  isFormerResearcher,
 } from "@/lib/strapi";
 import { normalizePublicationSourceKind } from "@/lib/publication";
+import { getPersonSubtypeLabel } from "@/lib/people";
 import { getProjectPhase } from "@/lib/projectPhase";
 import StaffDetailClient from "./StaffDetailClient";
 import { JsonLd, personJsonLd } from "@/lib/jsonld";
@@ -64,9 +75,10 @@ export async function generateMetadata({ params }) {
         description,
         ...(person.image ? { images: [{ url: person.image, alt: person.name }] } : {}),
       },
+      alternates: canonical(`/people/${encodeURIComponent(slug)}`),
     };
   } catch {
-    return { title: "Person" };
+    return { title: "Person", alternates: canonical(`/people/${encodeURIComponent(slug)}`) };
   }
 }
 
@@ -80,9 +92,12 @@ export default async function PersonDetailPage({ params }) {
 
   const cookieStore = await cookies();
   const locale = cookieStore.get("NEXT_LOCALE")?.value || "en";
-  const [strapiPerson, personTeamsRaw] = await Promise.all([
+  const [strapiPerson, personTeamsRaw, personLaboratoriesRaw, personNewsRaw, personProjectsRaw] = await Promise.all([
     getStaffMember(slug, locale),
     getPersonTeams(slug),
+    getPersonLaboratories(slug, locale),
+    getPersonNews(slug, locale),
+    getPersonProjects(slug),
   ]);
 
   if (!strapiPerson) {
@@ -97,9 +112,25 @@ export default async function PersonDetailPage({ params }) {
 
   const personData = strapiPerson.attributes ?? strapiPerson;
 
+  const teamProjects = personTeamsRaw.flatMap((team) => {
+    const t = team?.attributes ?? team ?? {};
+    return t.projects?.data ?? t.projects ?? [];
+  });
+  const isFormer = isFormerResearcher(personEntry, [
+    ...teamProjects,
+    ...(personProjectsRaw || []),
+  ]);
+
   const publicationsRaw = transformPublicationData(
     personData.publications?.data ?? personData.publications ?? []
   );
+
+  // Teams with the latest project end date first, so ended projects fall to the bottom.
+  const latestProjectEnd = (team) =>
+    team.projects.reduce((latest, project) => {
+      const time = Date.parse(project.endDate);
+      return Number.isNaN(time) ? latest : Math.max(latest, time);
+    }, 0);
 
   // Normalize teams from API response
   const teams = personTeamsRaw.map((team) => {
@@ -121,6 +152,7 @@ export default async function PersonDetailPage({ params }) {
             slug: pAttr.slug || '',
             title: pAttr.title || '',
             phase: phase === 'unknown' ? '' : phase,
+            endDate: pAttr.endDate || '',
           };
         })
       : [];
@@ -134,7 +166,7 @@ export default async function PersonDetailPage({ params }) {
       isLead: !!myMembership?.isLead,
       projects,
     };
-  });
+  }).sort((a, b) => latestProjectEnd(b) - latestProjectEnd(a));
 
   const normalizePublication = (pub) => ({
     id: pub.id ?? null,
@@ -154,6 +186,29 @@ export default async function PersonDetailPage({ params }) {
   });
 
   const publications = publicationsRaw.map(normalizePublication);
+
+  const laboratories = transformLaboratoryData(personLaboratoriesRaw)
+    .filter((lab) => lab.slug)
+    .map((lab) => ({
+      slug: lab.slug,
+      title: lab.title,
+      roomNumber: lab.roomNumber,
+    }));
+
+  const news = transformNewsData(personNewsRaw)
+    .filter((item) => item.slug || item.linkUrl)
+    .map((item) => ({
+      id: item.id,
+      slug: item.slug,
+      title: item.title,
+      summary: item.summary,
+      category: item.category,
+      date: item.date,
+      linkUrl: item.linkUrl,
+      image: item.image,
+      imageAlt: item.imageAlt,
+      imageSrcSet: item.imageSrcSet,
+    }));
 
   const person = {
     ...personEntry,
@@ -191,66 +246,58 @@ export default async function PersonDetailPage({ params }) {
     const configs = {
       researcher: { 
         label: "Researcher", 
+        labelRo: "Cercetător",
         icon: FaFlask, 
         color: "bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300"
       },
       staff: { 
         label: "Staff", 
+        labelRo: "Personal",
         icon: FaUserTie, 
         color: "bg-gray-100 text-gray-700 dark:bg-gray-900/30 dark:text-gray-300"
       },
       student: { 
         label: "Student", 
+        labelRo: "Student",
         icon: FaGraduationCap, 
         color: "bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-300"
       },
       visiting: { 
-        label: "Visiting", 
+        label: "Visitor",
+        labelRo: "Vizitator",
         icon: FaGlobe, 
         color: "bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-300"
       },
       external: { 
-        label: "External", 
+        label: "External Collaborator",
+        labelRo: "Colaborator extern",
         icon: FaHandshake, 
         color: "bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300"
       },
       alumni: { 
         label: "Alumni", 
+        labelRo: "Absolvent",
         icon: FaTrophy, 
         color: "bg-indigo-100 text-indigo-700 dark:bg-indigo-900/30 dark:text-indigo-300"
+      },
+      former: {
+        label: "Former Researcher",
+        labelRo: "Cercetător fost",
+        icon: FaUserClock,
+        color: "bg-slate-100 text-slate-700 dark:bg-slate-900/40 dark:text-slate-300"
       },
     };
     
     return configs[type] || configs.researcher;
   };
 
-  // Format subtype labels for display (same as PeopleClient.js)
-  const formatSubtypeLabel = (subtype) => {
-    if (!subtype) return null;
-    
-    // Smart formatting: convert snake_case/camelCase to Title Case
-    const formatted = subtype
-      .replace(/_/g, ' ')
-      .replace(/([A-Z])/g, ' $1')
-      .trim()
-      .split(' ')
-      .map(word => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
-      .join(' ');
-    
-    return formatted;
-  };
-
-  const subtypeLabel = formatSubtypeLabel(person.subtype);
-  const roleConfig = getRoleConfig(person.type);
+  const roleConfig = getRoleConfig(isFormer ? "former" : person.type);
   const RoleIcon = roleConfig.icon;
-  
-  // Show "Type • Subtype" if both exist, otherwise just one
-  const getBadgeLabel = () => {
-    if (subtypeLabel) {
-      return `${roleConfig.label} • ${subtypeLabel}`;
-    }
-    return roleConfig.label;
-  };
+  const roleLabel =
+    locale === "ro" ? roleConfig.labelRo || roleConfig.label : roleConfig.label;
+  const badgeLabel = isFormer
+    ? roleLabel
+    : getPersonSubtypeLabel(person, locale) || roleLabel;
 
   return (
     <>
@@ -266,10 +313,13 @@ export default async function PersonDetailPage({ params }) {
                 return (
                   <img
                     src={imageSrc}
+                    srcSet={person.imageSrcSet || undefined}
+                    sizes="160px"
                     alt={person.name}
                     width={160}
                     height={160}
                     loading="lazy"
+                    decoding="async"
                     className="w-full h-full rounded-full object-cover border-4 border-white/30 shadow-xl"
                   />
                 );
@@ -283,7 +333,7 @@ export default async function PersonDetailPage({ params }) {
                 <div className="flex justify-center md:justify-start mb-3">
                   <span className={`inline-flex items-center gap-2 text-sm px-3 py-1 rounded-full font-medium whitespace-nowrap ${roleConfig.color}`}>
                     <RoleIcon className="w-3.5 h-3.5 flex-shrink-0" />
-                    <span className="whitespace-nowrap">{getBadgeLabel()}</span>
+                    <span className="whitespace-nowrap">{badgeLabel}</span>
                   </span>
                 </div>
               )}
@@ -291,6 +341,14 @@ export default async function PersonDetailPage({ params }) {
               {person.title && (
                 <p className="text-xl text-blue-100 mb-3">{person.title}</p>
               )}
+              <VisitPeriod
+                startDate={person.visitStartDate}
+                endDate={person.visitEndDate}
+                locale={locale}
+                label={locale === "ro" ? "Perioada vizitei" : "Visit period"}
+                className="mb-3 block text-sm text-blue-100"
+                showLabel
+              />
               <div className="flex flex-wrap justify-center md:justify-start gap-4 text-sm">
                 {person.email && (
                   <a
@@ -339,13 +397,30 @@ export default async function PersonDetailPage({ params }) {
                   })}
                 </div>
               )}
+              {laboratories.length > 0 && (
+                <div className="flex flex-wrap justify-center md:justify-start gap-3 mt-4">
+                  {laboratories.map((lab) => (
+                    <Link
+                      key={lab.slug}
+                      href={`/research/laboratories/${encodeURIComponent(lab.slug)}`}
+                      className="inline-flex items-center gap-2 px-4 py-2 bg-white/15 backdrop-blur-sm rounded-full border border-white/20 text-sm hover:bg-white/25 transition-colors"
+                    >
+                      <FaFlask className="w-4 h-4" />
+                      <span className="truncate max-w-[200px]">
+                        {lab.title}
+                        {lab.roomNumber ? ` (${lab.roomNumber})` : ""}
+                      </span>
+                    </Link>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
         </div>
       </div>
 
       <div className="max-w-5xl mx-auto px-6 py-8">
-        <StaffDetailClient person={person} publications={publications} teams={teams} slug={slug} />
+        <StaffDetailClient person={person} publications={publications} teams={teams} news={news} slug={slug} />
       </div>
     </div>
     </>

@@ -35,8 +35,25 @@ before(async () => {
 
   await app.plugin('i18n').service('locales').create({ name: 'Romanian (ro)', code: 'ro' });
 
+  const image = await app.db.query('plugin::upload.file').create({
+    data: {
+      name: 'news-test.png', hash: 'news-test', ext: '.png',
+      mime: 'image/png', size: 1, url: '/uploads/news-test.png', provider: 'local',
+    },
+  });
   const person = await app.documents('api::person.person').create({
-    data: { firstName: 'Test', lastName: 'Author' }, status: 'published',
+    data: {
+      firstName: 'Test',
+      lastName: 'Author',
+      bio: 'Test author biography.',
+      portrait: image.id,
+      socialLinks: [{
+        label: 'Email',
+        url: 'mailto:test.author@example.com',
+        icon: 'mail',
+      }],
+    },
+    status: 'published',
   });
   const department = await app.documents('api::department.department').create({
     data: { name: 'Test Department' }, status: 'published', locale: 'en',
@@ -52,12 +69,6 @@ before(async () => {
   await app.documents('api::project.project').update({
     documentId: project.documentId, locale: 'ro', status: 'published',
     data: { title: 'Proiect de test', startDate: '2026-01-01' },
-  });
-  const image = await app.db.query('plugin::upload.file').create({
-    data: {
-      name: 'news-test.png', hash: 'news-test', ext: '.png',
-      mime: 'image/png', size: 1, url: '/uploads/news-test.png', provider: 'local',
-    },
   });
   fixtures = {
     summary: 'A complete news summary.', publishedDate: '2026-10-26',
@@ -244,6 +255,34 @@ test('validates the Romanian summary independently from the English version', as
   assert.ok(await app.documents(uid).findOne({
     documentId: article.documentId, locale: 'en', status: 'published',
   }));
+});
+
+test('news categories accept announcements and awards and reject retired values', async () => {
+  const news = app.documents(uid);
+  const defaultDraft = await news.create({ data: newsData(), locale: 'en' });
+  assert.equal(defaultDraft.category, 'announcement');
+
+  for (const category of ['announcement', 'award']) {
+    const article = await news.create({
+      data: { ...newsData(), category }, locale: 'en', status: 'published',
+    });
+    assert.equal(article.category, category);
+    assert.ok(article.publishedAt);
+  }
+
+  for (const category of ['construction', 'collaboration', 'press', 'other']) {
+    await assert.rejects(
+      news.create({ data: { ...newsData(), category }, locale: 'en' }),
+      missingField('category'),
+    );
+    await assert.rejects(
+      news.update({ documentId: defaultDraft.documentId, data: { category }, locale: 'en' }),
+      missingField('category'),
+    );
+  }
+
+  const draft = await news.findOne({ documentId: defaultDraft.documentId, locale: 'en' });
+  assert.equal(draft.category, 'announcement');
 });
 
 test('REST API permits incomplete drafts and returns 400 for blank published text', async () => {

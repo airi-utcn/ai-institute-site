@@ -8,7 +8,7 @@
     "description": "Content for News, Events, Seminars, Awards, Careers"
   },
   "options": {
-    "draftAndPublish": false
+    "draftAndPublish": true
   },
   "pluginOptions": {
     "i18n": {
@@ -32,6 +32,13 @@
           "localized": true
         }
       }
+    },
+    "heroImage": {
+      "type": "media",
+      "multiple": false,
+      "allowedTypes": [
+        "images"
+      ]
     },
     "newsLatest": {
       "type": "string",

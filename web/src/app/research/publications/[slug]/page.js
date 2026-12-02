@@ -1,3 +1,4 @@
+import { canonical } from "@/lib/metadata";
 import FallbackDisclaimer from "@/components/FallbackDisclaimer";
 import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
@@ -42,9 +43,7 @@ export async function generateMetadata({ params }) {
     return {
       title: publication.title || "Publication",
       description,
-      alternates: {
-        canonical: canonicalUrl,
-      },
+      alternates: canonical(canonicalUrl),
       openGraph: {
         title: `${publication.title} | AIRi @ UTCN`,
         description,
@@ -53,7 +52,7 @@ export async function generateMetadata({ params }) {
         siteName: "AIRi @ UTCN",
         images: [
           {
-            url: "/homepage/hero5.png",
+            url: "/homepage/hero5-og.jpg",
             width: 1200,
             height: 630,
             alt: `${publication.title} | AIRi @ UTCN`,
@@ -64,7 +63,7 @@ export async function generateMetadata({ params }) {
         card: "summary_large_image",
         title: `${publication.title} | AIRi @ UTCN`,
         description,
-        images: ["/homepage/hero5.png"],
+        images: ["/homepage/hero5-og.jpg"],
       },
     };
   } catch {

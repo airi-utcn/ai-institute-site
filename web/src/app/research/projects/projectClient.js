@@ -1,17 +1,31 @@
 "use client";
 
 import CatalogNotice from "@/components/CatalogNotice";
-import { useMemo, useState, useEffect } from "react";
+import { useMemo, useEffect } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
+import { usePageState } from "@/lib/usePageState";
 import { motion, AnimatePresence } from "framer-motion";
 import { FaSearch, FaTimes, FaFilter, FaChevronDown } from "react-icons/fa";
 import { slugify } from "@/lib/slug";
+import BackLink from "@/components/BackLink";
 import { containerVariants, itemVariants } from "@/lib/animations";
 
-const normalizeTeams = (proj) =>
+const DEFAULT_CARD_COLORS = "bg-slate-50 before:bg-slate-400 dark:bg-slate-900";
+const CARD_COLORS_BY_REGION = new Map([
+  ["local", "bg-emerald-50 before:bg-emerald-500 dark:bg-emerald-950/60"],
+  ["regional", "bg-amber-50 before:bg-amber-500 dark:bg-amber-950/60"],
+  ["national", "bg-sky-50 before:bg-sky-500 dark:bg-sky-950/60"],
+  ["international", "bg-violet-50 before:bg-violet-500 dark:bg-violet-950/60"],
+]);
+
+const normalizeTeamMembers = (proj) =>
   Array.isArray(proj?.teams)
-    ? proj.teams.map((t) => String(t?.name || "").trim()).filter(Boolean)
+    ? proj.teams.flatMap((team) =>
+        Array.isArray(team?.members)
+          ? team.members.map((member) => member?.person).filter(Boolean)
+          : []
+      )
     : [];
 
 const sortStrings = (values) =>
@@ -79,9 +93,11 @@ const normalizeProject = (p) => {
     .filter(Boolean);
 
   // Merge team members + contributors for filter purposes (de-duplicated by name)
-  const teamMemberNames = memberNames.length ? memberNames : normalizeTeams(p);
-  const allMemberNames = [...new Set([...teamMemberNames, ...contributorNames])];
-  const allMemberSlugs = [...new Set([...memberSlugs, ...contributorSlugs])];
+  const teamMemberObjs = normalizeTeamMembers(p);
+  const teamMemberNames = teamMemberObjs.map((m) => m?.name || m).filter(Boolean);
+  const teamMemberSlugs = teamMemberObjs.map((m) => m?.slug).filter(Boolean);
+  const allMemberNames = [...new Set([...memberNames, ...teamMemberNames, ...contributorNames])];
+  const allMemberSlugs = [...new Set([...memberSlugs, ...teamMemberSlugs, ...contributorSlugs])];
 
   const leadName = p?.leadName || p?.lead || "";
   const leadSlug = p?.leadSlug || p?.leadDetails?.slug || "";
@@ -134,13 +150,15 @@ export default function ProjectsClient({ projects: rawProjects = [], pageData, i
   };
   
   // ---- State filters ----
-  const [q, setQ] = useState("");
-  const [regionFilter, setRegionFilter] = useState("");
-  const [domainFilter, setDomainFilter] = useState("");
-  const [leadFilter, setLeadFilter] = useState("");
-  const [memberFilter, setMemberFilter] = useState("");
-  const [themeFilter, setThemeFilter] = useState("");
-  const [showFilters, setShowFilters] = useState(false);
+  // Persisted per history entry so browser Back/Forward restores the view,
+  // while a fresh visit to the page starts from the defaults.
+  const [q, setQ] = usePageState("q", "");
+  const [regionFilter, setRegionFilter] = usePageState("region", "");
+  const [domainFilter, setDomainFilter] = usePageState("domain", "");
+  const [leadFilter, setLeadFilter] = usePageState("lead", "");
+  const [memberFilter, setMemberFilter] = usePageState("member", "");
+  const [themeFilter, setThemeFilter] = usePageState("theme", "");
+  const [showFilters, setShowFilters] = usePageState("filtersOpen", false);
 
   // Read theme from URL params (from themes page)
   useEffect(() => {
@@ -149,7 +167,7 @@ export default function ProjectsClient({ projects: rawProjects = [], pageData, i
       setThemeFilter(themeParam);
       setShowFilters(true);
     }
-  }, [searchParams]);
+  }, [searchParams, setThemeFilter, setShowFilters]);
 
   const projects = useMemo(() => {
     const src = Array.isArray(rawProjects) ? rawProjects : [];
@@ -236,7 +254,7 @@ export default function ProjectsClient({ projects: rawProjects = [], pageData, i
                               <motion.div variants={itemVariants} className="page-header">
             {isArchive && (
               <div className="mb-4">
-                <Link
+                <BackLink
                   href="/research/projects"
                   className="inline-flex items-center gap-2 text-sm text-gray-500 hover:text-gray-900 dark:hover:text-gray-100 transition-colors font-medium"
                 >
@@ -244,7 +262,7 @@ export default function ProjectsClient({ projects: rawProjects = [], pageData, i
                     <path fill="currentColor" d="M12 4l-1.41 1.41L16.17 11H4v2h12.17l-5.58 5.59L12 20l8-8z" />
                   </svg>
                   {pageData?.backToProjects || "Back to Projects"}
-                </Link>
+                </BackLink>
               </div>
             )}
             <h1 className="page-header-title">{t("title")}</h1>
@@ -414,6 +432,7 @@ export default function ProjectsClient({ projects: rawProjects = [], pageData, i
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {filtered.map((p, i) => {
                   const projectSlug = p.slug;
+                  const cardColors = CARD_COLORS_BY_REGION.get(p.regions[0]) ?? DEFAULT_CARD_COLORS;
                   const content = (
                     <div>
                       <div className="text-lg font-semibold text-gray-900 dark:text-gray-100 group-hover:text-primary-600 dark:group-hover:text-accent-400 transition-colors">
@@ -422,13 +441,13 @@ export default function ProjectsClient({ projects: rawProjects = [], pageData, i
                       <div className="mt-3 text-sm text-muted space-y-1.5">
                         {p.lead && (
                           <div className="flex items-center gap-2">
-                            <span className="text-gray-500">{t("leadLabel")}</span>
+                            <span>{t("leadLabel")}</span>
                             <span className="font-medium text-gray-700 dark:text-gray-300">{p.lead}</span>
                           </div>
                         )}
                         {p.domains.length > 0 && (
                           <div className="flex items-start gap-2">
-                            <span className="text-gray-500">{t("dept")}</span>
+                            <span>{t("dept")}</span>
                             <div className="flex flex-wrap gap-1">
                               {p.domains.map((d, idx) => (
                                 <span
@@ -455,7 +474,7 @@ export default function ProjectsClient({ projects: rawProjects = [], pageData, i
                     <motion.div
                       key={`${p.title}-${i}`}
                       variants={itemVariants}
-                      className="card card-hover p-5"
+                      className={`card card-hover relative overflow-hidden p-5 before:pointer-events-none before:absolute before:inset-y-0 before:left-0 before:w-1 ${cardColors}`}
                     >
                       {projectSlug ? (
                         <Link

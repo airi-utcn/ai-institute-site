@@ -705,9 +705,14 @@ export default function PeopleClient({
           <p className="page-header-subtitle">{subtitle}</p>
           <div className="mt-8 flex flex-col sm:flex-row items-center justify-center gap-3">
             {/* Sub-option switcher: People vs Teams */}
-            <div className="inline-flex rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-100/80 dark:bg-gray-900/60 p-1 shadow-inner">
+            <div
+              className="inline-flex rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-100/80 dark:bg-gray-900/60 p-1 shadow-inner"
+              role="group"
+              aria-label={ui.sectionSwitcher}
+            >
               <button
                 onClick={() => handleSectionChange("people")}
+                aria-pressed={section === "people"}
                 className={`flex items-center gap-2 px-5 py-2 text-sm font-semibold rounded-lg transition-all duration-200 ${
                   section === "people"
                     ? "bg-white dark:bg-gray-800 text-primary-600 dark:text-primary-400 shadow-sm"
@@ -726,6 +731,7 @@ export default function PeopleClient({
               </button>
               <button
                 onClick={() => handleSectionChange("teams")}
+                aria-pressed={section === "teams"}
                 className={`flex items-center gap-2 px-5 py-2 text-sm font-semibold rounded-lg transition-all duration-200 ${
                   section === "teams"
                     ? "bg-white dark:bg-gray-800 text-primary-600 dark:text-primary-400 shadow-sm"
@@ -746,9 +752,14 @@ export default function PeopleClient({
 
             {/* View Mode switcher: Cards vs Graph (applicable to People section) */}
             {section === "people" && (
-              <div className="inline-flex rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-900/50 p-1">
+              <div
+                className="inline-flex rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-900/50 p-1"
+                role="group"
+                aria-label={ui.viewSwitcher}
+              >
                 <button
                   onClick={() => handleViewMode("cards")}
+                  aria-pressed={view === "cards"}
                   className={`px-4 py-2 text-sm font-medium rounded-lg transition-colors ${
                     view === "cards"
                       ? "bg-white dark:bg-gray-800 text-gray-900 dark:text-white shadow-sm"
@@ -759,6 +770,7 @@ export default function PeopleClient({
                 </button>
                 <button
                   onClick={() => handleViewMode("graph")}
+                  aria-pressed={view === "graph"}
                   className={`px-4 py-2 text-sm font-medium rounded-lg transition-colors ${
                     view === "graph"
                       ? "bg-white dark:bg-gray-800 text-gray-900 dark:text-white shadow-sm"

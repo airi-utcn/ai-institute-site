@@ -303,6 +303,7 @@ export default function PeopleClient({
   const [scrollAnchor, , writeScrollAnchor] = usePageState("scrollAnchor", null);
   const initialScrollAnchor = useRef(scrollAnchor);
   const visibleAnchorRef = useRef(null);
+  const activeTabRef = useRef(null);
 
   const captureVisibleAnchor = useCallback(() => {
     const anchor = getVisibleScrollAnchor();
@@ -337,6 +338,11 @@ export default function PeopleClient({
       }
     };
   }, [captureVisibleAnchor, writeScrollAnchor]);
+
+  // Keep the selected tab visible when the row scrolls horizontally on mobile.
+  useEffect(() => {
+    activeTabRef.current?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [tab, section]);
 
   useIsomorphicLayoutEffect(() => {
     const anchor = initialScrollAnchor.current;
@@ -770,6 +776,7 @@ export default function PeopleClient({
                     key={option.id}
                     type="button"
                     role="tab"
+                    ref={isActive ? activeTabRef : undefined}
                     aria-selected={isActive}
                     tabIndex={isActive ? 0 : -1}
                     onClick={() => handleTabChange(option.id)}
@@ -960,7 +967,7 @@ export default function PeopleClient({
                         id="people-sort"
                         value={effectiveSort}
                         onChange={handleSortChange}
-                        className="input cursor-pointer bg-white py-2 pl-9 pr-8 text-sm dark:bg-gray-800"
+                        className="input w-auto cursor-pointer bg-white py-2 pl-9 pr-8 text-sm dark:bg-gray-800"
                       >
                         {sortValues.map((value) => (
                           <option key={value} value={value}>

@@ -84,8 +84,16 @@ Macro/Meso**…) alone unless you know what they do. They are explained in the
 ## Results
 
 Open **Content Manager → Result**. A result (a dataset, prototype, report…) has a page at
-`/research/results/{slug}`. Fill in **Title**, **Description**, the **Body** blocks, an optional
-**Published Date** and **Attachments**, and link the **Projects** it came out of.
+`/research/results/{slug}`. Fill in **Title**, choose a **Category**, and link the **Projects** it
+came out of. Add a **Description**, **Body** blocks, and **Attachments** as needed.
+
+Choose AI model (`aiModel`), AI demo (`aiDemo`), `dataset`, `code`, `prototype`, `report`, `video`,
+press release (`pressRelease`), or `other`. The category is shared across languages.
+
+Published project results appear under **Research → AI Made at AIRi**, newest first. Set
+**Published Date** to the result's release date. If you leave it empty, the listing uses the Strapi
+publication date. Older entries without a category appear as **Uncategorized** until an editor
+chooses a category and republishes them.
 
 ## Research themes
 

@@ -46,6 +46,7 @@ const STATIC_ENTRIES = [
   { title: "Research Themes", route: "/research/themes", tags: ["research", "themes", "areas"], snippet: "Research themes and linked projects and publications." },
   { title: "Research Departments", route: "/research/departments", tags: ["research", "departments"], snippet: "Research departments and their members." },
   { title: "Laboratories", route: "/research/laboratories", tags: ["research", "laboratories", "labs", "facilities", "rooms", "sponsored"], snippet: "Research laboratories and sponsored spaces across AIRI." },
+  { title: "AI Made at AIRi", route: "/research/results", tags: ["research", "project results", "AI models", "demos", "datasets", "code"], snippet: "Published results from AIRi research projects." },
   { title: "Projects", route: "/research/projects", tags: ["research", "projects"], snippet: "Research projects across the institute." },
   { title: "Publications", route: "/research/publications", tags: ["research", "publications", "papers"], snippet: "Academic publications and papers." },
   { title: "Paper Graph", route: "/research/paper-graph", tags: ["research", "graph", "publications"], snippet: "Interactive publication graph and communities." },

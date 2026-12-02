@@ -167,6 +167,7 @@ export default function Navbar({ navbarData: customNavbarData }) {
     { href: '/research/themes', label: nav.menuThemes || 'Research Themes' },
     { href: '/research/projects', label: nav.menuProjects || 'Projects' },
     { href: '/research/laboratories', label: nav.menuLaboratories || 'Laboratories' },
+    { href: '/research/results', label: 'AI Made at AIRi' },
     { href: '/research/publications', label: nav.menuPublications || 'Publications' },
     { href: '/resources', label: nav.menuResources || 'Resources' },
   ];

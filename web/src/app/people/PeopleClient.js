@@ -971,6 +971,7 @@ export default function PeopleClient({
                       key={chip.value || "all-categories"}
                       type="button"
                       aria-pressed={isActive}
+                      title={chip.fullLabel || chip.label}
                       onClick={() => handleSubtypeChange(chip.value)}
                       className={`flex items-center gap-2 rounded-full px-3.5 py-1.5 text-sm font-medium transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-gray-900 ${
                         isActive

@@ -58,6 +58,13 @@ const UI = {
     graphLegendHint: "size = connections, glow = citations, ring = publications",
     showDepartments: "Show departments",
     hideDepartments: "Hide departments",
+    collaborators: "Collaborators",
+    publications: "Publications",
+    projects: "Projects",
+    teams: "Teams",
+    directCollaborators: "Direct collaborators ({count})",
+    viewFullProfile: "View full profile →",
+    close: "Close",
   },
   ro: {
     all: "Toate",
@@ -110,6 +117,13 @@ const UI = {
     graphLegendHint: "mărime = conexiuni, halou = citări, inel = publicații",
     showDepartments: "Arată departamentele",
     hideDepartments: "Ascunde departamentele",
+    collaborators: "Colaboratori",
+    publications: "Publicații",
+    projects: "Proiecte",
+    teams: "Echipe",
+    directCollaborators: "Colaboratori direcți ({count})",
+    viewFullProfile: "Vezi profilul complet →",
+    close: "Închide",
   },
 };
 

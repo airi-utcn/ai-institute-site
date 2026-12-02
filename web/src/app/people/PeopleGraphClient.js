@@ -87,6 +87,7 @@ export default function PeopleGraphClient({
   filterQuery = "",
   formerIds,
   ui,
+  locale = "en",
   onClearFilters,
 }) {
   const fgRef = useRef(null);
@@ -718,6 +719,8 @@ export default function PeopleGraphClient({
           neighbors={selectedNeighbors}
           onClose={() => setSelectedId(null)}
           onSelectNeighbor={(n) => focusNode(n)}
+          ui={ui}
+          locale={locale}
         />
       )}
     </main>

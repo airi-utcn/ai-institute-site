@@ -1137,6 +1137,7 @@ export default function PeopleClient({
               filterQuery={deferredQuery}
               formerIds={formerResearchIds}
               ui={ui}
+              locale={locale}
               onClearFilters={clearFilters}
             />
           </motion.div>

@@ -339,9 +339,27 @@ export default function PeopleClient({
     };
   }, [captureVisibleAnchor, writeScrollAnchor]);
 
-  // Keep the selected tab visible when the row scrolls horizontally on mobile.
+  // Keep the selected tab visible without scrolling the page vertically.
   useEffect(() => {
-    activeTabRef.current?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    const tabElement = activeTabRef.current;
+    const container = tabElement?.parentElement;
+    if (!tabElement || !container) return;
+
+    const containerRect = container.getBoundingClientRect();
+    const tabRect = tabElement.getBoundingClientRect();
+    const padding = 8;
+
+    if (tabRect.left < containerRect.left) {
+      container.scrollBy({
+        left: tabRect.left - containerRect.left - padding,
+        behavior: "smooth",
+      });
+    } else if (tabRect.right > containerRect.right) {
+      container.scrollBy({
+        left: tabRect.right - containerRect.right + padding,
+        behavior: "smooth",
+      });
+    }
   }, [tab, section]);
 
   useIsomorphicLayoutEffect(() => {

@@ -20,6 +20,9 @@ export default function PersonDetailPanel({ node, neighbors = [], onClose, onSel
           {node.title && (
             <p className="mt-1 text-sm text-white/60">{node.title}</p>
           )}
+          {node.subtypeLabel && (
+            <p className="mt-0.5 text-xs text-white/50">{node.subtypeLabel}</p>
+          )}
           {node.departmentName && (
             <p className="mt-0.5 text-xs text-white/40">{node.departmentName}</p>
           )}

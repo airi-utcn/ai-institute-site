@@ -132,6 +132,13 @@ export default function PeopleGraphClient({
     return m;
   }, [nodes]);
 
+  // Drop a selected person who is no longer visible after filtering.
+  useEffect(() => {
+    if (selectedId != null && !nodeById.has(selectedId)) {
+      setSelectedId(null);
+    }
+  }, [nodeById, selectedId, setSelectedId]);
+
   const neighborIds = useMemo(() => {
     const m = new Map();
     const add = (a, b) => {

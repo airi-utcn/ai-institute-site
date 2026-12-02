@@ -482,9 +482,14 @@ export default function PeopleClient({
   const activeTabOption = tabOptions.find((option) => option.id === tab) || tabOptions[0];
   const activeTabLabel = activeTabOption?.label || ui.all;
 
+  const peopleInActiveTab = useMemo(
+    () => filterPeople(allPeopleFlat, { tab, query: deferredQuery }),
+    [allPeopleFlat, tab, deferredQuery]
+  );
+
   const subtypeCounts = useMemo(
-    () => countBySubtype(allPeopleFlat, tab),
-    [allPeopleFlat, tab]
+    () => countBySubtype(peopleInActiveTab, tab),
+    [peopleInActiveTab, tab]
   );
 
   const subtypeOptions = useMemo(() => {
@@ -503,7 +508,7 @@ export default function PeopleClient({
   }, [tab, subtypeCounts, locale, subtype, ui.unspecified]);
 
   const showSubtypeRow = subtypeOptions.length > 1 || Boolean(subtype);
-  const subtypeTotal = tabCounts[tab] || 0;
+  const subtypeTotal = peopleInActiveTab.length;
   const subtypeChips = [
     { value: "", label: ui.allCategories, count: subtypeTotal },
     ...subtypeOptions,

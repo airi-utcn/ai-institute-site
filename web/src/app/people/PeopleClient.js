@@ -960,7 +960,7 @@ export default function PeopleClient({
           <>
             {showSubtypeRow && (
               <motion.div
-                className="mb-6 flex flex-wrap items-center justify-center gap-2"
+                className="mb-6 flex flex-nowrap items-center gap-2 overflow-x-auto pb-1 sm:flex-wrap sm:justify-center"
                 role="group"
                 aria-label={ui.category}
                 initial={{ opacity: 0, y: -6 }}
@@ -976,7 +976,7 @@ export default function PeopleClient({
                       aria-pressed={isActive}
                       title={chip.fullLabel || chip.label}
                       onClick={() => handleSubtypeChange(chip.value)}
-                      className={`flex items-center gap-2 rounded-full px-3.5 py-1.5 text-sm font-medium transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-gray-900 ${
+                      className={`flex shrink-0 items-center gap-2 rounded-full px-3.5 py-1.5 text-sm font-medium transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-gray-900 ${
                         isActive
                           ? "bg-primary-600 text-white shadow"
                           : "border border-gray-200 bg-white text-gray-700 hover:bg-gray-100 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700"

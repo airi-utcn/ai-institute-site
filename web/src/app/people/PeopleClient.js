@@ -979,28 +979,40 @@ export default function PeopleClient({
                   {resultSummary}
                 </p>
 
-                {sortValues.length > 1 && (
-                  <div className="flex items-center gap-2">
-                    <label htmlFor="people-sort" className="text-sm font-medium text-muted">
-                      {ui.sortBy}
-                    </label>
-                    <div className="relative">
-                      <FaSortAmountDown className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-primary-600 dark:text-accent-400" />
-                      <select
-                        id="people-sort"
-                        value={effectiveSort}
-                        onChange={handleSortChange}
-                        className="input w-auto cursor-pointer bg-white py-2 pl-9 pr-8 text-sm dark:bg-gray-800"
-                      >
-                        {sortValues.map((value) => (
-                          <option key={value} value={value}>
-                            {sortLabels[value]}
-                          </option>
-                        ))}
-                      </select>
+                <div className="flex items-center gap-3">
+                  {hasPeopleFilters && (
+                    <button
+                      type="button"
+                      onClick={clearFilters}
+                      className="text-xs font-medium text-primary-600 underline hover:text-primary-700 dark:text-primary-400 dark:hover:text-primary-300"
+                    >
+                      {ui.clearAllFilters}
+                    </button>
+                  )}
+
+                  {sortValues.length > 1 && (
+                    <div className="flex items-center gap-2">
+                      <label htmlFor="people-sort" className="text-sm font-medium text-muted">
+                        {ui.sortBy}
+                      </label>
+                      <div className="relative">
+                        <FaSortAmountDown className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-primary-600 dark:text-accent-400" />
+                        <select
+                          id="people-sort"
+                          value={effectiveSort}
+                          onChange={handleSortChange}
+                          className="input w-auto cursor-pointer bg-white py-2 pl-9 pr-8 text-sm dark:bg-gray-800"
+                        >
+                          {sortValues.map((value) => (
+                            <option key={value} value={value}>
+                              {sortLabels[value]}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
                     </div>
-                  </div>
-                )}
+                  )}
+                </div>
               </motion.div>
             )}
 
@@ -1091,6 +1103,7 @@ export default function PeopleClient({
               filterQuery={deferredQuery}
               formerIds={formerResearchIds}
               ui={ui}
+              onClearFilters={clearFilters}
             />
           </motion.div>
         )}

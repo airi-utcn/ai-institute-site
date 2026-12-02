@@ -87,6 +87,7 @@ export default function PeopleGraphClient({
   filterQuery = "",
   formerIds,
   ui,
+  onClearFilters,
 }) {
   const fgRef = useRef(null);
   const containerRef = useRef(null);
@@ -681,8 +682,17 @@ export default function PeopleGraphClient({
 
       {nodes.length === 0 && (
         <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center p-6">
-          <div className="max-w-sm rounded-lg border border-white/10 bg-[#0e1320]/90 px-4 py-3 text-center text-sm text-white/70">
-            {ui?.noGraphMatches || "No people match the current filters."}
+          <div className="pointer-events-auto max-w-sm rounded-lg border border-white/10 bg-[#0e1320]/90 px-4 py-3 text-center text-sm text-white/70">
+            <p>{ui?.noGraphMatches || "No people match the current filters."}</p>
+            {onClearFilters && (
+              <button
+                type="button"
+                onClick={onClearFilters}
+                className="mt-3 rounded-md border border-white/15 px-3 py-1.5 text-xs font-medium text-white/80 hover:bg-white/10 hover:text-white"
+              >
+                {ui?.clearAllFilters || "Clear all filters"}
+              </button>
+            )}
           </div>
         </div>
       )}

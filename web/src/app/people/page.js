@@ -24,6 +24,7 @@ import {
 } from "@/lib/strapi";
 import { attachScholarCitationCounts } from "@/lib/googleScholar";
 import { buildGraph } from "./graphModel";
+import { parsePeopleState } from "./peopleUrlState";
 import PeopleClient from "./PeopleClient";
 
 function normalizeTeams(rawTeams) {
@@ -71,9 +72,11 @@ export async function generateMetadata() {
   };
 }
 
-export default async function PeoplePage() {
+export default async function PeoplePage({ searchParams }) {
   const cookieStore = await cookies();
   const locale = cookieStore.get("NEXT_LOCALE")?.value || "en";
+  const params = await searchParams;
+  const initialFilters = parsePeopleState(params);
 
   try {
     const [
@@ -174,6 +177,7 @@ export default async function PeoplePage() {
         graphNodes={nodes}
         graphLinks={links}
         departmentColors={departmentColors}
+        initialFilters={initialFilters}
       />
     </>
     );

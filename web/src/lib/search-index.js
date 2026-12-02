@@ -22,7 +22,7 @@ import {
   transformLaboratoryData,
 } from "@/lib/strapi";
 import { toPublicationSlug } from "@/lib/slug";
-import { getResearcherCategory } from "@/lib/people";
+import { getPersonSubtypeLabel } from "@/lib/people";
 
 const STATIC_ENTRIES = [
   { title: "Home", route: "/", tags: ["home", "landing"], snippet: "Artificial Intelligence Research Institute homepage." },
@@ -142,7 +142,8 @@ function buildPersonEntries(people) {
       tags: [
         "person",
         person.type,
-        getResearcherCategory(person)?.label,
+        getPersonSubtypeLabel(person, "en"),
+        getPersonSubtypeLabel(person, "ro"),
         person.firstName,
         person.lastName,
         person.title,

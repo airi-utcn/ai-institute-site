@@ -60,13 +60,32 @@ and **Visit End Date** before publishing. The two dates can match for a one-day 
 shown in the directory and on the person's profile. Previously published profiles remain visible
 while editors add these dates.
 
-Use the **Researcher category** filter on `/people` to find people in these categories.
+Use the **Researchers** or **Former Researchers** tab on `/people` and the category chips below the
+tabs to find people in these categories. The **Visiting** and **External** tabs have their own
+category chips for their subtypes.
 
 ### Former researchers
 
 Researchers move to **Former Researchers** on their own: when every project they are linked to
 (directly or through a team) has an end date in the past, the site lists them as former. You don't
 need to change their type.
+
+### How the directory is organized
+
+The directory has one primary row of tabs: **All**, **Researchers**, **Former Researchers**,
+**Staff**, **Students**, **Visiting**, **External** and **Alumni**. Each tab has a count and the
+counts always match the list you see.
+
+When a tab has subtypes, a second row of category chips appears below it. For example, the
+**Researchers** and **Former Researchers** tabs show Resident and Affiliated, **Visiting** shows the
+visiting subtypes, and **External** shows Mentor and Industrial Research Fellow. The **All** and
+**Staff** tabs have no category row. Categories with no people are hidden, and an **Unspecified**
+chip appears only when older records have no subtype yet.
+
+Search is scoped to the active tab and category. If a search has no matches in the current tab but
+matches in another tab, the empty state offers links to those tabs. The filter state is stored in
+the URL, so a filtered view can be bookmarked or shared (for example
+`/people?tab=researcher&category=resident_researcher&q=vision`).
 
 ### Other fields
 

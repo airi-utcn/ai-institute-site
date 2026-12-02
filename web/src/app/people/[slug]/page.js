@@ -33,7 +33,7 @@ import {
   isFormerResearcher,
 } from "@/lib/strapi";
 import { normalizePublicationSourceKind } from "@/lib/publication";
-import { getResearcherCategory } from "@/lib/people";
+import { getPersonSubtypeLabel } from "@/lib/people";
 import { getProjectPhase } from "@/lib/projectPhase";
 import StaffDetailClient from "./StaffDetailClient";
 import { JsonLd, personJsonLd } from "@/lib/jsonld";
@@ -284,28 +284,11 @@ export default async function PersonDetailPage({ params }) {
     return configs[type] || configs.researcher;
   };
 
-  // Format subtype labels for display (same as PeopleClient.js)
-  const formatSubtypeLabel = (subtype) => {
-    if (!subtype) return null;
-    
-    // Smart formatting: convert snake_case/camelCase to Title Case
-    const formatted = subtype
-      .replace(/_/g, ' ')
-      .replace(/([A-Z])/g, ' $1')
-      .trim()
-      .split(' ')
-      .map(word => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
-      .join(' ');
-    
-    return formatted;
-  };
-
-  const subtypeLabel = formatSubtypeLabel(person.subtype);
   const roleConfig = getRoleConfig(isFormer ? "former" : person.type);
   const RoleIcon = roleConfig.icon;
   const badgeLabel = isFormer
     ? roleConfig.label
-    : getResearcherCategory(person)?.label || [roleConfig.label, subtypeLabel].filter(Boolean).join(" • ");
+    : getPersonSubtypeLabel(person, locale) || roleConfig.label;
 
   return (
     <>
@@ -353,6 +336,7 @@ export default async function PersonDetailPage({ params }) {
                 startDate={person.visitStartDate}
                 endDate={person.visitEndDate}
                 locale={locale}
+                label={locale === "ro" ? "Perioada vizitei" : "Visit period"}
                 className="mb-3 block text-sm text-blue-100"
                 showLabel
               />

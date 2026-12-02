@@ -117,7 +117,6 @@ export default async function PeoplePage({ searchParams }) {
 
     const allTeams = transformTeamData(allTeamsRaw);
     const activeTeams = allTeams.filter((t) => !t.isArchived);
-    const archivedTeams = allTeams.filter((t) => t.isArchived);
     const projects = normalizeProjects(rawProjects);
 
     // A researcher is "former" when they are linked to at least one project and
@@ -172,7 +171,6 @@ export default async function PeoplePage({ searchParams }) {
         external={external}
         alumni={alumni}
         teams={activeTeams}
-        archivedTeams={archivedTeams}
         pageData={pageData}
         graphNodes={nodes}
         graphLinks={links}

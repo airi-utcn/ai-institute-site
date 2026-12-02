@@ -284,7 +284,6 @@ export default function PeopleClient({
   external = [],
   alumni = [],
   teams = [],
-  archivedTeams = [],
   pageData,
   graphNodes = [],
   graphLinks = [],
@@ -620,7 +619,8 @@ export default function PeopleClient({
         })
       : formatUi(ui.noPeopleInTab, { label: activeTabPlural });
 
-  const hasPeopleFilters = tab !== "all" || Boolean(subtype) || Boolean(query);
+  const hasPeopleFilters =
+    tab !== "all" || Boolean(subtype) || query.trim().length > 0;
 
   const searchPlaceholder =
     section === "teams"

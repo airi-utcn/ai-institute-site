@@ -604,7 +604,9 @@ export default function PeopleClient({
   const searchAriaLabel =
     section === "teams"
       ? ui.searchTeams
-      : formatUi(ui.searchIn, { tab: activeTabLabel });
+      : tab === "all"
+        ? ui.searchAll
+        : formatUi(ui.searchIn, { tab: activeTabLabel });
 
   const handleSectionChange = (nextSection) => {
     if (nextSection === section) return;

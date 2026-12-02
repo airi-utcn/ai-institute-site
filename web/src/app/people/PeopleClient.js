@@ -118,6 +118,7 @@ const getRoleConfig = (type) => {
     all: {
       label: "All",
       singularLabel: "People",
+      singularLabelRo: "Oameni",
       icon: null,
       color: "bg-primary-100 text-primary-800 dark:bg-primary-900/40 dark:text-primary-300 border-primary-200 dark:border-primary-800",
       chipColor: "bg-primary-600 hover:bg-primary-700",
@@ -125,6 +126,7 @@ const getRoleConfig = (type) => {
     researcher: {
       label: "Researchers",
       singularLabel: "Researcher",
+      singularLabelRo: "Cercetător",
       icon: FaFlask,
       color: "bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300 border-blue-200 dark:border-blue-800",
       chipColor: "bg-blue-600 hover:bg-blue-700",
@@ -132,6 +134,7 @@ const getRoleConfig = (type) => {
     staff: {
       label: "Staff",
       singularLabel: "Staff",
+      singularLabelRo: "Personal",
       icon: FaUserTie,
       color: "bg-purple-100 text-purple-800 dark:bg-purple-900/40 dark:text-purple-300 border-purple-200 dark:border-purple-800",
       chipColor: "bg-purple-600 hover:bg-purple-700",
@@ -139,13 +142,15 @@ const getRoleConfig = (type) => {
     student: {
       label: "Students",
       singularLabel: "Student",
+      singularLabelRo: "Student",
       icon: FaGraduationCap,
       color: "bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300 border-amber-200 dark:border-amber-800",
       chipColor: "bg-amber-600 hover:bg-amber-700",
     },
     visiting: {
-      label: "Visiting",
+      label: "Visitors",
       singularLabel: "Visitor",
+      singularLabelRo: "Vizitator",
       icon: FaGlobe,
       color: "bg-teal-100 text-teal-800 dark:bg-teal-900/40 dark:text-teal-300 border-teal-200 dark:border-teal-800",
       chipColor: "bg-teal-600 hover:bg-teal-700",
@@ -153,6 +158,7 @@ const getRoleConfig = (type) => {
     external: {
       label: "External",
       singularLabel: "External collaborator",
+      singularLabelRo: "Colaborator extern",
       icon: FaHandshake,
       color: "bg-rose-100 text-rose-800 dark:bg-rose-900/40 dark:text-rose-300 border-rose-200 dark:border-rose-800",
       chipColor: "bg-rose-600 hover:bg-rose-700",
@@ -160,6 +166,7 @@ const getRoleConfig = (type) => {
     alumni: {
       label: "Alumni",
       singularLabel: "Alumnus",
+      singularLabelRo: "Absolvent",
       icon: FaTrophy,
       color: "bg-indigo-100 text-indigo-800 dark:bg-indigo-900/40 dark:text-indigo-300 border-indigo-200 dark:border-indigo-800",
       chipColor: "bg-indigo-600 hover:bg-indigo-700",
@@ -167,6 +174,7 @@ const getRoleConfig = (type) => {
     former: {
       label: "Former Researchers",
       singularLabel: "Former Researcher",
+      singularLabelRo: "Cercetător fost",
       icon: FaUserClock,
       color: "bg-slate-100 text-slate-700 dark:bg-slate-800/60 dark:text-slate-300 border-slate-200 dark:border-slate-700",
       chipColor: "bg-slate-600 hover:bg-slate-700",
@@ -174,6 +182,7 @@ const getRoleConfig = (type) => {
     team: {
       label: "Teams",
       singularLabel: "Team",
+      singularLabelRo: "Echipă",
       icon: FaUsers,
       color: "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800",
       chipColor: "bg-emerald-600 hover:bg-emerald-700",
@@ -186,10 +195,15 @@ function PersonCard({ person, basePath = "/people", showRoleBadge = true, locale
   const roleConfig = getRoleConfig(person.isFormerResearcher ? "former" : person.type);
   const scrollKey = getPersonKey(person);
 
+  const roleFallback =
+    locale === "ro"
+      ? roleConfig.singularLabelRo || roleConfig.singularLabel
+      : roleConfig.singularLabel;
+
   const displayRole = person.isFormerResearcher
     ? ui.formerResearcher
     : getPersonSubtypeLabel(person, locale) ||
-      roleConfig.singularLabel ||
+      roleFallback ||
       roleConfig.label;
 
   const initials = (person.name || "?")

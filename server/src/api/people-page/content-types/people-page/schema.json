@@ -117,7 +117,7 @@
     },
     "tabVisiting": {
       "type": "string",
-      "default": "Visiting Researchers",
+      "default": "Visiting",
       "pluginOptions": {
         "i18n": {
           "localized": true

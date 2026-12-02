@@ -40,7 +40,7 @@ the slug of a published person, because links to their page will break.
 | `researcher` (default) | Researchers | **Type Researcher**: `resident_researcher` or `affiliated_researcher` |
 | `staff` | Staff | — |
 | `student` | Students | **Type Student**: `highschool` or `university` |
-| `visiting` | Visiting Scholars | **Type Visiting**: visiting researcher, scholar, student, industry partner, guest speaker… |
+| `visiting` | Visiting | **Type Visiting**: visiting researcher, scholar, student, industry partner, guest speaker… |
 | `external` | External Collaborators | **Type External**: `mentor` or `industrial_research_fellow` |
 | `alumni` | Alumni | **Type Alumni**: `alumni_AIRI` or `alumni_UTCN` |
 

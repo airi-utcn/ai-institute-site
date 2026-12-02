@@ -1009,7 +1009,7 @@ export default function PeopleClient({
                   {resultSummary}
                 </p>
 
-                <div className="flex items-center gap-3">
+                <div className="flex flex-wrap items-center gap-3">
                   {hasPeopleFilters && (
                     <button
                       type="button"

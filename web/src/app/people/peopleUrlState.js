@@ -7,10 +7,10 @@
 
 import { PERSON_SUBTYPE_GROUPS } from "../../lib/people.js";
 import {
-  SORT_IDS,
   TAB_IDS,
   UNSET_SUBTYPE,
   getDefaultSort,
+  getSortValues,
 } from "./peopleFilters.js";
 
 export const DEFAULT_PEOPLE_STATE = {
@@ -61,7 +61,7 @@ export function normalizePeopleState(state = {}) {
     subtype: isValidSubtype(tab, merged.subtype) ? merged.subtype : "",
     query: merged.query || "",
     view: VIEW_IDS.includes(merged.view) ? merged.view : "cards",
-    sort: SORT_IDS.includes(merged.sort) ? merged.sort : "",
+    sort: getSortValues(tab).includes(merged.sort) ? merged.sort : "",
   };
 }
 

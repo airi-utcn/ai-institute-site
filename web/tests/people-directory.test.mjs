@@ -299,6 +299,17 @@ test("URL state parses valid values and falls back for invalid ones", () => {
     parsePeopleState("?tab=researcher&category=__unspecified__"),
     { ...DEFAULT_PEOPLE_STATE, tab: "researcher", subtype: "__unspecified__" }
   );
+
+  // A sort that does not apply to the active tab is ignored.
+  assert.deepEqual(parsePeopleState("?tab=staff&sort=most-citations"), {
+    ...DEFAULT_PEOPLE_STATE,
+    tab: "staff",
+  });
+  assert.deepEqual(parsePeopleState("?tab=researcher&sort=most-citations"), {
+    ...DEFAULT_PEOPLE_STATE,
+    tab: "researcher",
+    sort: "most-citations",
+  });
 });
 
 test("URL state omits defaults and round-trips non-default filters", () => {

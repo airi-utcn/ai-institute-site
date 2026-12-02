@@ -673,7 +673,19 @@ export async function getStaffMember(slug, _locale = null) {
 export async function getPeopleGraphData() {
   try {
     return await fetchAllEntries('/people', {
-      fields: ['firstName', 'lastName', 'slug', 'type', 'title', 'scholarId'],
+      fields: [
+        'firstName',
+        'lastName',
+        'slug',
+        'type',
+        'title',
+        'scholarId',
+        'type_researcher',
+        'type_visiting',
+        'type_external',
+        'type_student',
+        'type_alumni',
+      ],
       sort: 'lastName:asc,firstName:asc',
       populate: PEOPLE_GRAPH_POPULATE,
     });

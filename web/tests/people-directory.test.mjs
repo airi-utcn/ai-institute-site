@@ -7,6 +7,7 @@ import {
   countBySubtype,
   countByTab,
   filterPeople,
+  filterGraphData,
   getDefaultSort,
   getMatchesByTab,
   getPersonTab,
@@ -21,6 +22,11 @@ import {
   getResearcherCategory,
   resolvePersonSubtype,
 } from "../src/lib/people.js";
+import {
+  DEFAULT_PEOPLE_STATE,
+  parsePeopleState,
+  serializePeopleState,
+} from "../src/app/people/peopleUrlState.js";
 
 const people = [
   {
@@ -240,4 +246,189 @@ test("subtype metadata covers every enum and resolves raw Strapi records", () =>
   assert.equal(getPersonSubtypeLabel(people[0], "ro"), "Cercetător rezident AIRi");
   assert.equal(getPersonSubtypeLabel(people[3], "en"), "");
   assert.equal(getResearcherCategory(people[0])?.subtype, "resident_researcher");
+});
+
+test("URL state parses valid values and falls back for invalid ones", () => {
+  assert.deepEqual(parsePeopleState(""), DEFAULT_PEOPLE_STATE);
+
+  assert.deepEqual(
+    parsePeopleState(
+      "?section=teams&tab=former&category=affiliated_researcher&q=ana&view=graph&sort=name-asc"
+    ),
+    {
+      section: "teams",
+      tab: "former",
+      subtype: "affiliated_researcher",
+      query: "ana",
+      view: "graph",
+      sort: "name-asc",
+    }
+  );
+
+  assert.deepEqual(parsePeopleState("?tab=nope&view=nope&sort=nope"), {
+    ...DEFAULT_PEOPLE_STATE,
+  });
+
+  assert.deepEqual(parsePeopleState({ tab: ["researcher", "staff"], q: "ana" }), {
+    ...DEFAULT_PEOPLE_STATE,
+    tab: "researcher",
+    query: "ana",
+  });
+
+  // A category that does not belong to the active tab is ignored.
+  assert.deepEqual(parsePeopleState("?tab=all&category=resident_researcher"), {
+    ...DEFAULT_PEOPLE_STATE,
+  });
+  assert.deepEqual(parsePeopleState("?tab=staff&category=resident_researcher"), {
+    ...DEFAULT_PEOPLE_STATE,
+    tab: "staff",
+  });
+  assert.deepEqual(parsePeopleState("?tab=researcher&category=visiting_scholar"), {
+    ...DEFAULT_PEOPLE_STATE,
+    tab: "researcher",
+  });
+  assert.deepEqual(
+    parsePeopleState("?tab=visiting&category=visiting_scholar"),
+    { ...DEFAULT_PEOPLE_STATE, tab: "visiting", subtype: "visiting_scholar" }
+  );
+  assert.deepEqual(
+    parsePeopleState("?tab=researcher&category=__unspecified__"),
+    { ...DEFAULT_PEOPLE_STATE, tab: "researcher", subtype: "__unspecified__" }
+  );
+});
+
+test("URL state omits defaults and round-trips non-default filters", () => {
+  assert.equal(serializePeopleState(DEFAULT_PEOPLE_STATE).toString(), "");
+
+  const serialized = serializePeopleState({
+    section: "teams",
+    tab: "researcher",
+    subtype: "resident_researcher",
+    query: "ana pop",
+    view: "graph",
+    sort: "name-desc",
+  });
+  assert.equal(
+    serialized.toString(),
+    "section=teams&tab=researcher&category=resident_researcher&q=ana+pop&view=graph&sort=name-desc"
+  );
+
+  assert.deepEqual(
+    parsePeopleState(serialized.toString()),
+    {
+      section: "teams",
+      tab: "researcher",
+      subtype: "resident_researcher",
+      query: "ana pop",
+      view: "graph",
+      sort: "name-desc",
+    }
+  );
+
+  // The tab's default sort is omitted.
+  assert.equal(
+    serializePeopleState({ ...DEFAULT_PEOPLE_STATE, tab: "researcher", sort: "most-citations" }).toString(),
+    "tab=researcher"
+  );
+});
+
+test("graph filters respect tabs, categories, search and link endpoints", () => {
+  const graphNodes = [
+    {
+      id: 1,
+      name: "Ana Pop",
+      type: "researcher",
+      subtype: "resident_researcher",
+      title: "AI",
+      departmentName: "Computer Science",
+      subtypeLabel: "AIRi Resident Researcher",
+      subtypeLabelRo: "Cercetător rezident AIRi",
+    },
+    {
+      id: 2,
+      name: "Carla Former",
+      type: "researcher",
+      subtype: "affiliated_researcher",
+      title: "ML",
+      departmentName: "Informatics",
+      subtypeLabel: "AIRi Affiliated Researcher",
+      subtypeLabelRo: "Cercetător afiliat AIRi",
+    },
+    {
+      id: 3,
+      name: "Dan Staff",
+      type: "staff",
+      subtype: null,
+      title: "Admin",
+      departmentName: "Admin",
+    },
+    {
+      id: 4,
+      name: "Elena Visitor",
+      type: "visiting",
+      subtype: "visiting_scholar",
+      title: "Physics",
+      departmentName: "Physics",
+      subtypeLabel: "Visiting Scholar",
+      subtypeLabelRo: "Savant vizitator",
+    },
+  ];
+
+  const graphLinks = [
+    { source: 1, target: 2, weight: 1 },
+    { source: 1, target: 3, weight: 1 },
+    { source: { id: 4 }, target: { id: 1 }, weight: 1 },
+  ];
+
+  assert.deepEqual(
+    filterGraphData(graphNodes, graphLinks, {
+      tab: "researcher",
+      formerIds: new Set([2]),
+    }).nodes.map((node) => node.id),
+    [1]
+  );
+
+  assert.deepEqual(
+    filterGraphData(graphNodes, graphLinks, {
+      tab: "former",
+      formerIds: new Set([2]),
+    }).nodes.map((node) => node.id),
+    [2]
+  );
+
+  assert.deepEqual(
+    filterGraphData(graphNodes, graphLinks, { tab: "staff" }).nodes.map((node) => node.id),
+    [3]
+  );
+
+  assert.deepEqual(
+    filterGraphData(graphNodes, graphLinks, { subtype: "visiting_scholar" }).nodes.map(
+      (node) => node.id
+    ),
+    [4]
+  );
+
+  assert.deepEqual(
+    filterGraphData(graphNodes, graphLinks, { query: "visiting scholar" }).nodes.map(
+      (node) => node.id
+    ),
+    [4]
+  );
+
+  assert.deepEqual(
+    filterGraphData(graphNodes, graphLinks, { subtype: UNSET_SUBTYPE }).nodes.map(
+      (node) => node.id
+    ),
+    [3]
+  );
+
+  const all = filterGraphData(graphNodes, graphLinks);
+  assert.equal(all.nodes.length, 4);
+  assert.equal(all.links.length, 3);
+
+  const researcher = filterGraphData(graphNodes, graphLinks, {
+    tab: "researcher",
+    formerIds: new Set([2]),
+  });
+  assert.equal(researcher.links.length, 0);
 });

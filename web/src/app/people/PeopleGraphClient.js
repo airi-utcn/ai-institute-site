@@ -5,6 +5,8 @@ import dynamic from "next/dynamic";
 import { forceCollide } from "d3-force";
 import PersonDetailPanel from "./PersonDetailPanel";
 import { usePageState } from "@/lib/usePageState";
+import { formatUi } from "@/lib/peopleUi";
+import { filterGraphData } from "./peopleFilters";
 
 // Canvas renderer touches `window`, so it must not be server-rendered.
 const ForceGraph2D = dynamic(() => import("react-force-graph-2d"), {
@@ -77,7 +79,16 @@ const escapeHtml = (s) =>
     (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c],
   );
 
-export default function PeopleGraphClient({ nodes, links, departmentColors }) {
+export default function PeopleGraphClient({
+  nodes: allNodes = [],
+  links: allLinks = [],
+  departmentColors = {},
+  activeTab = "all",
+  activeSubtype = "",
+  filterQuery = "",
+  formerIds,
+  ui,
+}) {
   const fgRef = useRef(null);
   const containerRef = useRef(null);
   const didFitRef = useRef(false);
@@ -91,6 +102,27 @@ export default function PeopleGraphClient({ nodes, links, departmentColors }) {
   const [query, setQuery] = usePageState("graphQuery", "");
   const [searchFocused, setSearchFocused] = useState(false);
   const [showLegend, setShowLegend] = usePageState("graphLegend", false);
+
+  const formerIdSet = useMemo(() => {
+    if (formerIds instanceof Set) return formerIds;
+    return new Set(formerIds || []);
+  }, [formerIds]);
+
+  const { nodes, links } = useMemo(
+    () =>
+      filterGraphData(allNodes, allLinks, {
+        tab: activeTab,
+        subtype: activeSubtype,
+        query: filterQuery,
+        formerIds: formerIdSet,
+      }),
+    [allNodes, allLinks, activeTab, activeSubtype, filterQuery, formerIdSet]
+  );
+
+  // Re-fit the view when the filtered subset changes.
+  useEffect(() => {
+    didFitRef.current = false;
+  }, [nodes, links]);
 
   const graphData = useMemo(() => ({ nodes, links }), [nodes, links]);
 
@@ -449,10 +481,15 @@ export default function PeopleGraphClient({ nodes, links, departmentColors }) {
     >
       {/* Title + hint */}
       <div className="pointer-events-none absolute left-5 top-4 z-10 hidden max-w-[calc(100vw-23rem)] text-white sm:block">
-        <h1 className="text-lg font-semibold">AIRI People Graph</h1>
+        <h1 className="text-lg font-semibold">{ui?.graphTitle || "AIRI People Graph"}</h1>
         <p className="text-xs text-white/50">
-          {nodes.length} people · {links.length} collaborations · size =
-          connections, glow = citations, ring = publications
+          {nodes.length === allNodes.length
+            ? `${nodes.length} people · ${links.length} collaborations`
+            : formatUi(ui?.graphShowing || "Showing {count} of {total} people", {
+                count: nodes.length,
+                total: allNodes.length,
+              })}{" "}
+          · size = connections, glow = citations, ring = publications
         </p>
       </div>
 
@@ -463,7 +500,8 @@ export default function PeopleGraphClient({ nodes, links, departmentColors }) {
           onChange={(e) => setQuery(e.target.value)}
           onFocus={() => setSearchFocused(true)}
           onBlur={() => setTimeout(() => setSearchFocused(false), 150)}
-          placeholder="Search person, department or project…"
+          placeholder={ui?.graphSearch || "Jump to person, department or project…"}
+          aria-label={ui?.graphSearch || "Jump to person, department or project"}
           className="w-full rounded-md border border-white/15 bg-[#0e1320]/90 px-3 py-2 text-sm text-white placeholder-white/40 outline-none focus:border-white/40"
         />
         {searchFocused && hasMatches > 0 && (
@@ -639,6 +677,14 @@ export default function PeopleGraphClient({ nodes, links, departmentColors }) {
           />
         )}
       </div>
+
+      {nodes.length === 0 && (
+        <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center p-6">
+          <div className="max-w-sm rounded-lg border border-white/10 bg-[#0e1320]/90 px-4 py-3 text-center text-sm text-white/70">
+            {ui?.noGraphMatches || "No people match the current filters."}
+          </div>
+        </div>
+      )}
 
       {selectedNode && (
         <PersonDetailPanel

@@ -205,6 +205,64 @@ export function getMatchesByTab(people = [], query = "") {
   return counts;
 }
 
+const getEndpointId = (value) =>
+  value && typeof value === "object" ? value.id : value;
+
+/**
+ * Apply the directory filters to graph nodes/links. Links whose endpoints are
+ * filtered out are removed so the graph never points at invisible nodes.
+ */
+export function filterGraphData(
+  nodes = [],
+  links = [],
+  { tab = "all", subtype = "", query = "", formerIds } = {}
+) {
+  const formerSet = formerIds instanceof Set ? formerIds : new Set(formerIds || []);
+  const terms = parseSearchTerms(query);
+
+  const visibleNodes = nodes.filter((node) => {
+    if (tab === "former") {
+      if (!formerSet.has(node.id)) return false;
+    } else if (tab === "researcher") {
+      if (node.type !== "researcher" || formerSet.has(node.id)) return false;
+    } else if (tab !== "all") {
+      if (node.type !== tab) return false;
+    }
+
+    if (subtype === UNSET_SUBTYPE) {
+      if (node.subtype) return false;
+    } else if (subtype && node.subtype !== subtype) {
+      return false;
+    }
+
+    if (terms.length) {
+      const haystack = normalizeSearchText(
+        [
+          node.name,
+          node.title,
+          node.departmentName,
+          node.subtypeLabel,
+          node.subtypeLabelRo,
+        ]
+          .filter(Boolean)
+          .join(" ")
+      );
+      if (!terms.every((term) => haystack.includes(term))) return false;
+    }
+
+    return true;
+  });
+
+  const visibleIds = new Set(visibleNodes.map((node) => node.id));
+  const visibleLinks = links.filter(
+    (link) =>
+      visibleIds.has(getEndpointId(link.source)) &&
+      visibleIds.has(getEndpointId(link.target))
+  );
+
+  return { nodes: visibleNodes, links: visibleLinks };
+}
+
 const compareNames = (a, b) =>
   normalizeSortName(a.name).localeCompare(normalizeSortName(b.name), undefined, {
     sensitivity: "base",

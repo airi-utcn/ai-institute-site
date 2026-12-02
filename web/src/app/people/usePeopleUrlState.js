@@ -16,8 +16,9 @@ const normalizeState = (state) => normalizePeopleState(state);
  * Keeps the People directory filters in the URL.
  *
  * Uses the native history API instead of router navigation so changing a tab
- * does not trigger a server round trip. `window.history.state` is preserved so
- * Next's own router state is not overwritten.
+ * does not trigger a server round trip. Next 16 patches pushState/replaceState
+ * to copy its internal router state and sync useSearchParams when given a
+ * plain state object.
  */
 export function usePeopleUrlState(initialState) {
   const [state, setState] = useState(() => normalizeState(initialState));
@@ -63,7 +64,11 @@ export function usePeopleUrlState(initialState) {
     if (current === url) return;
 
     const method = push ? "pushState" : "replaceState";
-    window.history[method](window.history.state, "", url);
+    // Next 16 patches history.pushState/replaceState: passing a plain object
+    // makes it copy its internal router state and sync useSearchParams with the
+    // new URL. Passing window.history.state would look like an internal call
+    // and skip that sync.
+    window.history[method]({}, "", url);
   }, []);
 
   // Canonicalize the initial URL once (drop invalid/empty filter params).
@@ -86,7 +91,7 @@ export function usePeopleUrlState(initialState) {
     const url = `${window.location.pathname}${next ? `?${next}` : ""}${
       window.location.hash
     }`;
-    window.history.replaceState(window.history.state, "", url);
+    window.history.replaceState({}, "", url);
   }, []);
 
   // Keep the client state in sync when the user traverses history entries

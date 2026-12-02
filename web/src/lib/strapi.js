@@ -277,6 +277,7 @@ const createParams = ({
 };
 
 const PERSON_FIELDS = ['firstName', 'lastName', 'slug', 'title', 'email', 'phone', 'type', 'scholarId', 'type_alumni', 'type_student', 'type_external', 'type_visiting'];
+const PERSON_DIRECTORY_FIELDS = [...PERSON_FIELDS, 'type_researcher', 'visitStartDate', 'visitEndDate'];
 
 const DEPARTMENT_POPULATE = {
   fields: ['name', 'slug', 'summary', 'description'],
@@ -598,7 +599,7 @@ export async function getStaff(options = {}) {
       filters.department = { slug: { $eq: departmentSlug } };
     }
 
-    const fields = includeBio ? [...PERSON_FIELDS, 'bio'] : PERSON_FIELDS;
+    const fields = includeBio ? [...PERSON_DIRECTORY_FIELDS, 'bio'] : PERSON_DIRECTORY_FIELDS;
 
     const baseOptions = {
       fields,
@@ -2381,6 +2382,9 @@ export function transformStaffData(strapiStaff) {
 
     const getValidSubtype = () => {
       // Only include subtype if it matches the parent type
+      if (typeKey === 'researcher' && attributes.type_researcher) {
+        return attributes.type_researcher;
+      }
       if (typeKey === 'visiting' && attributes.type_visiting) {
         return attributes.type_visiting;
       }
@@ -2397,6 +2401,9 @@ export function transformStaffData(strapiStaff) {
       return null;
     };
 
+    const subtype = getValidSubtype();
+    const isVisitingResearcher = typeKey === 'visiting' && subtype === 'visiting_researcher';
+
     return {
       id: person?.id ?? null,
       slug: attributes.slug || '',
@@ -2412,11 +2419,13 @@ export function transformStaffData(strapiStaff) {
       role: typeKey || attributes.role || '',
       category: typeLabel || typeKey || '',
       // Include only validated subtypes that match the parent type (see QUICKFIX above)
-      subtype: getValidSubtype(),
+      subtype,
       type_alumni: typeKey === 'alumni' ? attributes.type_alumni || null : null,
       type_student: typeKey === 'student' ? attributes.type_student || null : null,
       type_external: typeKey === 'external' ? attributes.type_external || null : null,
       type_visiting: typeKey === 'visiting' ? attributes.type_visiting || null : null,
+      visitStartDate: isVisitingResearcher ? attributes.visitStartDate || null : null,
+      visitEndDate: isVisitingResearcher ? attributes.visitEndDate || null : null,
       department: department?.name || '',
       departmentInfo: department,
       image,

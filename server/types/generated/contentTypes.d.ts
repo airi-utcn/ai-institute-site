@@ -4168,7 +4168,12 @@ export interface ApiPersonPerson extends Struct.CollectionTypeSchema {
     > &
       Schema.Attribute.DefaultTo<'researcher'>;
     type_alumni: Schema.Attribute.Enumeration<['alumni_AIRI', 'alumni_UTCN']>;
-    type_external: Schema.Attribute.Enumeration<['mentor']>;
+    type_external: Schema.Attribute.Enumeration<
+      ['mentor', 'industrial_research_fellow']
+    >;
+    type_researcher: Schema.Attribute.Enumeration<
+      ['resident_researcher', 'affiliated_researcher']
+    >;
     type_student: Schema.Attribute.Enumeration<['highschool', 'university']>;
     type_visiting: Schema.Attribute.Enumeration<
       [
@@ -4184,6 +4189,8 @@ export interface ApiPersonPerson extends Struct.CollectionTypeSchema {
     updatedAt: Schema.Attribute.DateTime;
     updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
+    visitEndDate: Schema.Attribute.Date;
+    visitStartDate: Schema.Attribute.Date;
   };
 }
 

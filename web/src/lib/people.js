@@ -42,3 +42,16 @@ export function getPeopleOutsideTeams(people = [], teams = []) {
 export function getPeopleCount(people = [], teams = []) {
   return getPeopleOutsideTeams(people, teams).length + buildTeamMemberKeys(teams).size;
 }
+
+export const RESEARCHER_CATEGORIES = [
+  { type: "researcher", subtype: "resident_researcher", label: "AIRi Resident Researcher" },
+  { type: "researcher", subtype: "affiliated_researcher", label: "AIRi Affiliated Researcher" },
+  { type: "visiting", subtype: "visiting_researcher", label: "Visiting Researcher" },
+  { type: "external", subtype: "industrial_research_fellow", label: "Industrial Research Fellow" },
+];
+
+export function getResearcherCategory(person) {
+  return RESEARCHER_CATEGORIES.find(
+    ({ type, subtype }) => type === person.type && subtype === person.subtype,
+  );
+}

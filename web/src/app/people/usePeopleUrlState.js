@@ -66,6 +66,29 @@ export function usePeopleUrlState(initialState) {
     window.history[method](window.history.state, "", url);
   }, []);
 
+  // Canonicalize the initial URL once (drop invalid/empty filter params).
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    if (!PEOPLE_PATH.test(window.location.pathname)) return;
+
+    const params = new URLSearchParams(window.location.search);
+    const current = params.toString();
+    ["section", "tab", "category", "q", "view", "sort"].forEach((key) =>
+      params.delete(key)
+    );
+    serializePeopleState(stateRef.current).forEach((value, key) =>
+      params.set(key, value)
+    );
+
+    const next = params.toString();
+    if (next === current) return;
+
+    const url = `${window.location.pathname}${next ? `?${next}` : ""}${
+      window.location.hash
+    }`;
+    window.history.replaceState(window.history.state, "", url);
+  }, []);
+
   // Keep the client state in sync when the user traverses history entries
   // created by `push`.
   useEffect(() => {

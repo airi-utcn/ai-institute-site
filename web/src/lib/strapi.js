@@ -1,6 +1,12 @@
+import { unstable_cache } from 'next/cache';
 import { getEnv, normalizeBaseUrl, requireEnv } from './env';
 import { buildSrcSetFromFormats } from './media';
 import { AIRI_AFFILIATION, mergePublicationAuthors, normalizePublicationSourceKind, publicationExternalUrl } from './publication';
+import {
+  PUBLICATION_PAGE_SIZE,
+  PUBLICATION_SORT_OPTIONS,
+  PUBLICATION_SOURCE_VALUES,
+} from './publicationQuery';
 import { getPreviewSession } from './preview-session';
 import { toPublicationSlug } from './slug';
 
@@ -338,6 +344,7 @@ const PUBLICATION_LIST_FIELDS = [
   'sourceKind',
   'openAlexId',
   'doi',
+  'cited_by',
 ];
 
 // The detail page also renders the citation, PDF/BibTeX and video links.
@@ -347,6 +354,15 @@ const PUBLICATION_DETAIL_FIELDS = [
   'codeUrl',
   'videoUrl',
 ];
+
+const PUBLICATION_LIST_POPULATE = {
+  authors: PUBLICATION_AUTHOR_LIST_POPULATE,
+  authorCredits: { populate: { person: PUBLICATION_AUTHOR_LIST_POPULATE } },
+  projects: { fields: ['title', 'slug'] },
+  domain: DEPARTMENT_POPULATE,
+  themes: { fields: ['name', 'slug'] },
+  pdfFile: { fields: ['name', 'url', 'mime', 'ext', 'size'] },
+};
 
 const PERSON_WITH_IMAGE_POPULATE = {
   fields: PERSON_FIELDS,
@@ -1905,14 +1921,7 @@ export async function getPublications(options = {}) {
       filters: Object.keys(filters).length ? filters : null,
       locale,
       fields: PUBLICATION_LIST_FIELDS,
-      populate: {
-        authors: PUBLICATION_AUTHOR_LIST_POPULATE,
-        authorCredits: { populate: { person: PUBLICATION_AUTHOR_LIST_POPULATE } },
-        projects: { fields: ['title', 'slug'] },
-        domain: DEPARTMENT_POPULATE,
-        themes: { fields: ['name', 'slug'] },
-        pdfFile: { fields: ['name', 'url', 'mime', 'ext', 'size'] },
-      }
+      populate: PUBLICATION_LIST_POPULATE,
     };
     // Each page of 100 listing records stays well under the 2 MB Data Cache
     // entry limit once the unused publication columns are excluded.
@@ -1921,6 +1930,221 @@ export async function getPublications(options = {}) {
     console.error('Failed to fetch publications:', error);
     return [];
   }
+}
+
+/**
+ * Build the Strapi filter object for the publication listing. Multi-term
+ * search is an AND of OR clauses so each term can match any searchable field.
+ */
+function buildPublicationSearchFilters(filters = {}) {
+  const result = {};
+
+  if (filters.year) result.year = { $eq: Number(filters.year) };
+  if (filters.author) result.authors = { slug: { $eq: filters.author } };
+  if (filters.domain) result.domain = { slug: { $eq: filters.domain } };
+  if (filters.kind) result.kind = { $eq: filters.kind };
+  if (filters.source) result.sourceKind = { $eq: filters.source };
+  if (filters.project) result.projects = { slug: { $eq: filters.project } };
+  if (filters.theme) result.themes = { slug: { $eq: filters.theme } };
+
+  const terms = String(filters.q || '')
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 4)
+    .map((term) => term.slice(0, 60));
+
+  if (terms.length) {
+    result.$and = terms.map((term) => ({
+      $or: [
+        { title: { $containsi: term } },
+        { abstract: { $containsi: term } },
+        { description: { $containsi: term } },
+        { authors: { firstName: { $containsi: term } } },
+        { authors: { lastName: { $containsi: term } } },
+        { projects: { title: { $containsi: term } } },
+        { themes: { name: { $containsi: term } } },
+      ],
+    }));
+  }
+
+  return Object.keys(result).length ? result : null;
+}
+
+/**
+ * Fetch one page of publications for the listing page. The caller gets only
+ * the compact list shape; the full collection never reaches the browser.
+ */
+export async function getPublicationPage(options = {}) {
+  const {
+    locale = null,
+    page = 1,
+    pageSize = PUBLICATION_PAGE_SIZE,
+    sort = 'year-desc',
+    filters = {},
+  } = options;
+  const sortOption =
+    PUBLICATION_SORT_OPTIONS.find((option) => option.value === sort) ||
+    PUBLICATION_SORT_OPTIONS[0];
+  const safePage = Math.max(1, Number(page) || 1);
+  const safePageSize = Math.max(1, Math.min(Number(pageSize) || PUBLICATION_PAGE_SIZE, 100));
+  const strapiFilters = buildPublicationSearchFilters(filters);
+
+  const fetchPage = async (pageNumber) => {
+    const params = createParams({
+      locale,
+      fields: PUBLICATION_LIST_FIELDS,
+      populate: PUBLICATION_LIST_POPULATE,
+      sort: sortOption.strapi,
+      pagination: { page: pageNumber, pageSize: safePageSize },
+      filters: strapiFilters,
+    });
+    const data = await fetchAPI(`/publications?${params.toString()}`);
+    const total = Number(data?.meta?.pagination?.total) || 0;
+    return {
+      data,
+      rows: Array.isArray(data?.data) ? data.data : [],
+      total,
+      pageCount: Math.max(1, Math.ceil(total / safePageSize)),
+    };
+  };
+
+  const first = await fetchPage(safePage);
+  const resolvedPage = Math.min(safePage, first.pageCount);
+  const result = resolvedPage === safePage ? first : await fetchPage(resolvedPage);
+
+  return {
+    items: transformPublicationListData(result.rows),
+    total: result.total,
+    page: resolvedPage,
+    pageCount: result.pageCount,
+    pageSize: safePageSize,
+    errorStatus: result.data?.errorStatus || null,
+  };
+}
+
+async function fetchLocalizedRows(endpoint, options, locale) {
+  const rows = await fetchAllEntries(
+    endpoint,
+    { ...options, locale },
+    100,
+    { preview: false },
+  );
+
+  if (rows.length || !locale || locale === 'en') return rows;
+
+  return fetchAllEntries(
+    endpoint,
+    { ...options, locale: 'en' },
+    100,
+    { preview: false },
+  );
+}
+
+async function buildPublicationFacets(locale) {
+  const [publicationRows, peopleRows, departmentRows, projectRows, themeRows] =
+    await Promise.all([
+      fetchLocalizedRows(
+        '/publications',
+        { fields: ['year', 'kind', 'sourceKind'], sort: 'year:desc' },
+        locale,
+      ),
+      fetchAllEntries(
+        '/people',
+        { fields: ['firstName', 'lastName', 'slug'], sort: 'lastName:asc,firstName:asc' },
+        100,
+        { preview: false },
+      ),
+      fetchLocalizedRows(
+        '/departments',
+        { fields: ['name', 'slug'], sort: 'name:asc' },
+        locale,
+      ),
+      fetchLocalizedRows(
+        '/projects',
+        { fields: ['title', 'slug'], sort: 'title:asc' },
+        locale,
+      ),
+      fetchLocalizedRows(
+        '/research-themes',
+        { fields: ['name', 'slug'], sort: 'name:asc' },
+        locale,
+      ),
+    ]);
+
+  const years = Array.from(
+    new Set(publicationRows.map((row) => row.year).filter((year) => Number.isFinite(year))),
+  )
+    .sort((a, b) => b - a)
+    .map(String);
+
+  const kinds = Array.from(
+    new Set(publicationRows.map((row) => row.kind).filter(Boolean)),
+  ).sort((a, b) => a.localeCompare(b));
+
+  const sourceSet = new Set(
+    publicationRows.map((row) => row.sourceKind).filter(Boolean),
+  );
+  if (!sourceSet.size) PUBLICATION_SOURCE_VALUES.forEach((source) => sourceSet.add(source));
+  const sources = Array.from(sourceSet).sort((a, b) => a.localeCompare(b));
+
+  const authors = peopleRows
+    .map((person) => ({
+      slug: person.slug || '',
+      name: `${person.firstName || ''} ${person.lastName || ''}`.trim(),
+    }))
+    .filter((person) => person.slug && person.name)
+    .sort((a, b) => a.name.localeCompare(b.name));
+
+  const domains = departmentRows
+    .map((department) => ({
+      slug: department.slug || '',
+      name: department.name || '',
+    }))
+    .filter((department) => department.slug && department.name)
+    .sort((a, b) => a.name.localeCompare(b.name));
+
+  const projects = projectRows
+    .map((project) => ({
+      slug: project.slug || '',
+      title: project.title || '',
+    }))
+    .filter((project) => project.slug && project.title)
+    .sort((a, b) => a.title.localeCompare(b.title));
+
+  const themes = themeRows
+    .map((theme) => ({
+      slug: theme.slug || '',
+      name: theme.name || '',
+    }))
+    .filter((theme) => theme.slug && theme.name)
+    .sort((a, b) => a.name.localeCompare(b.name));
+
+  return { years, authors, domains, kinds, sources, projects, themes };
+}
+
+const cachedPublicationFacets = unstable_cache(
+  buildPublicationFacets,
+  ['publication-facets'],
+  {
+    revalidate: 3600,
+    tags: [
+      'strapi:publications',
+      'strapi:people',
+      'strapi:departments',
+      'strapi:projects',
+      'strapi:research-themes',
+    ],
+  },
+);
+
+/**
+ * Filter options for the publication page. This is intentionally public-only:
+ * previews still get the full publication query, but the option lists are
+ * served from the published catalog and cached for an hour.
+ */
+export async function getPublicationFacets(locale = 'en') {
+  return cachedPublicationFacets(locale || 'en');
 }
 
 /**
@@ -2591,6 +2815,8 @@ export function transformPublicationListData(strapiPubs) {
     kind: publication.kind,
     sourceKind: publication.sourceKind,
     openAlexId: publication.openAlexId,
+    doi: publication.doi,
+    cited_by: publication.cited_by,
     domain: publication.domain,
     description:
       publication.description.length > PUBLICATION_LIST_DESCRIPTION_LIMIT

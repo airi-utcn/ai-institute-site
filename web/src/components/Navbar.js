@@ -186,6 +186,7 @@ export default function Navbar({ navbarData: customNavbarData }) {
     { href: '/about#mission', label: nav.menuMission || 'Mission' },
     { href: '/about/leadership', label: nav.menuLeadership || 'Leadership' },
     { href: '/about/sitemap', label: nav.menuSitemap || 'Sitemap' },
+    { href: '/search/knowledge-graph', label: nav.knowledgeGraphLabel || 'Knowledge Graph' },
     { href: '/about/reports', label: nav.menuReports || 'Reports' },
     { href: '/about/procedures-regulations', label: nav.menuRegulations || 'Regulations' },
     { href: '/about/guidelines', label: nav.menuGuidelines || 'Guidelines' },

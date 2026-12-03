@@ -469,6 +469,7 @@ export async function fetchAPI(endpoint, options = {}) {
     cache = 'force-cache',
     revalidate,
     next,
+    tags: explicitTags = [],
     ...rest
   } = options;
 
@@ -509,7 +510,22 @@ export async function fetchAPI(endpoint, options = {}) {
   }
 
   if (shouldUseNext) {
-    fetchInit.next = next || { revalidate: typeof revalidate === 'number' ? revalidate : DEFAULT_REVALIDATE_SECONDS };
+    const nextConfig = next
+      ? { ...next }
+      : { revalidate: typeof revalidate === 'number' ? revalidate : DEFAULT_REVALIDATE_SECONDS };
+
+    // Tag every cached collection so the Strapi webhook can invalidate data
+    // across every route that uses it, not just the one that happened to
+    // populate the cache entry first.
+    const resource = endpoint.split('?')[0].split('/').filter(Boolean)[0];
+    const tags = new Set([
+      ...(Array.isArray(nextConfig.tags) ? nextConfig.tags : []),
+      ...(Array.isArray(explicitTags) ? explicitTags : []),
+      ...(resource ? [`strapi:${resource}`] : []),
+    ]);
+    if (tags.size) nextConfig.tags = [...tags];
+
+    fetchInit.next = nextConfig;
   }
 
   try {

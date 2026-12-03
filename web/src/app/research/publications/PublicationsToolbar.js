@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState, useTransition } from "react";
+import { memo, useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { FaChevronDown, FaFilter, FaSearch, FaTimes } from "react-icons/fa";
 import {
@@ -22,10 +22,97 @@ const EMPTY_FILTERS = {
   theme: "",
 };
 
+const SEARCH_DEBOUNCE_MS = 600;
+
+const normalizeSearch = (value) => String(value ?? "").trim().slice(0, 200);
+
+/**
+ * Isolated so typing only re-renders the input. Keeping the draft state in the
+ * toolbar would re-render every filter <select> (including hundreds of author
+ * options) on each keystroke, which made typing lag and drop characters.
+ */
+const PublicationsSearch = memo(function PublicationsSearch({
+  value,
+  onCommit,
+  clearSignal,
+  placeholder,
+  label,
+  clearLabel,
+}) {
+  const [draft, setDraft] = useState(value);
+  const committedRef = useRef(normalizeSearch(value));
+  const onCommitRef = useRef(onCommit);
+  onCommitRef.current = onCommit;
+
+  // Adopt URL changes that did not come from this input (back/forward, chips).
+  useEffect(() => {
+    const normalized = normalizeSearch(value);
+    if (normalized === committedRef.current) return;
+    committedRef.current = normalized;
+    setDraft(value);
+  }, [value]);
+
+  // Wait for a typing pause before navigating; any newer keystroke cancels it.
+  useEffect(() => {
+    const normalized = normalizeSearch(draft);
+    if (normalized === committedRef.current) return undefined;
+    const timer = window.setTimeout(() => {
+      committedRef.current = normalized;
+      onCommitRef.current(draft);
+    }, SEARCH_DEBOUNCE_MS);
+    return () => window.clearTimeout(timer);
+  }, [draft]);
+
+  useEffect(() => {
+    if (!clearSignal) return;
+    committedRef.current = "";
+    setDraft("");
+  }, [clearSignal]);
+
+  const commitNow = () => {
+    committedRef.current = normalizeSearch(draft);
+    onCommit(draft);
+  };
+
+  return (
+    <form
+      role="search"
+      className="relative min-w-0 flex-1"
+      onSubmit={(event) => {
+        event.preventDefault();
+        commitNow();
+      }}
+    >
+      <FaSearch className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" />
+      <input
+        value={draft}
+        onChange={(event) => setDraft(event.target.value)}
+        placeholder={placeholder}
+        className="input w-full pl-11 pr-10"
+        aria-label={label}
+      />
+      {draft && (
+        <button
+          type="button"
+          onClick={() => {
+            committedRef.current = "";
+            setDraft("");
+            onCommit("");
+          }}
+          className="absolute right-3 top-1/2 -translate-y-1/2 rounded p-1 text-gray-400 transition-colors hover:text-gray-700 dark:hover:text-gray-200"
+          aria-label={clearLabel}
+        >
+          <FaTimes />
+        </button>
+      )}
+    </form>
+  );
+});
+
 export default function PublicationsToolbar({ filters, facets, pageData }) {
   const router = useRouter();
-  const [search, setSearch] = useState(filters.q);
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [searchClearSignal, setSearchClearSignal] = useState(0);
   const [isPending, startTransition] = useTransition();
 
   const text = useCallback(
@@ -44,15 +131,11 @@ export default function PublicationsToolbar({ filters, facets, pageData }) {
     [filters, router]
   );
 
-  useEffect(() => {
-    setSearch(filters.q);
-  }, [filters.q]);
+  const clearSearchDraft = useCallback(() => {
+    setSearchClearSignal((signal) => signal + 1);
+  }, []);
 
-  useEffect(() => {
-    if (search === filters.q) return undefined;
-    const timer = window.setTimeout(() => applyFilters({ q: search }), 350);
-    return () => window.clearTimeout(timer);
-  }, [search, filters.q, applyFilters]);
+  const commitSearch = useCallback((q) => applyFilters({ q }), [applyFilters]);
 
   const activeCount = countPublicationFilters(filters);
 
@@ -108,7 +191,7 @@ export default function PublicationsToolbar({ filters, facets, pageData }) {
   }
 
   const clearAll = () => {
-    setSearch("");
+    clearSearchDraft();
     applyFilters(EMPTY_FILTERS);
   };
 
@@ -118,39 +201,17 @@ export default function PublicationsToolbar({ filters, facets, pageData }) {
   return (
     <section className="mb-8" aria-busy={isPending}>
       <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
-        <form
-          role="search"
-          className="relative min-w-0 flex-1"
-          onSubmit={(event) => {
-            event.preventDefault();
-            applyFilters({ q: search });
-          }}
-        >
-          <FaSearch className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" />
-          <input
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            placeholder={text(
-              "publicationsSearchPlaceholder",
-              "Search publications by title, author, type..."
-            )}
-            className="input w-full pl-11 pr-10"
-            aria-label={text("publicationsSearch", "Search")}
-          />
-          {search && (
-            <button
-              type="button"
-              onClick={() => {
-                setSearch("");
-                applyFilters({ q: "" });
-              }}
-              className="absolute right-3 top-1/2 -translate-y-1/2 rounded p-1 text-gray-400 transition-colors hover:text-gray-700 dark:hover:text-gray-200"
-              aria-label={text("publicationsClearFilters", "Clear search")}
-            >
-              <FaTimes />
-            </button>
+        <PublicationsSearch
+          value={filters.q}
+          onCommit={commitSearch}
+          clearSignal={searchClearSignal}
+          placeholder={text(
+            "publicationsSearchPlaceholder",
+            "Search publications by title, author, type..."
           )}
-        </form>
+          label={text("publicationsSearch", "Search")}
+          clearLabel={text("publicationsClearFilters", "Clear search")}
+        />
 
         <div className="flex items-center gap-2">
           <label className="sr-only" htmlFor="publication-sort">
@@ -203,7 +264,10 @@ export default function PublicationsToolbar({ filters, facets, pageData }) {
             <button
               key={chip.key}
               type="button"
-              onClick={() => applyFilters({ [chip.key]: "" })}
+              onClick={() => {
+                if (chip.key === "q") clearSearchDraft();
+                applyFilters({ [chip.key]: "" });
+              }}
               className="inline-flex items-center gap-2 rounded-full border border-primary-200 bg-primary-50 px-3 py-1 text-xs font-medium text-primary-700 transition-colors hover:bg-primary-100 dark:border-primary-800 dark:bg-primary-950/40 dark:text-primary-300 dark:hover:bg-primary-900/50"
             >
               <span>{chip.label}</span>

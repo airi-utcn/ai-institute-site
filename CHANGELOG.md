@@ -54,6 +54,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Publications listing rework**:
   - The publications page now uses server-side pagination (25 per page), search, filtering and sorting through shareable URL query parameters.
   - Only the current page is fetched and serialized; the filter sidebar, result counts, empty/error states and pagination were rebuilt.
+  - The search field keeps its own debounced draft state, so typing no longer re-renders the filter lists or gets overwritten by in-flight navigations.
   - Added `research-page` Strapi fields and i18n migration mappings for all publication listing labels.
 - **Publication and department page performance**:
   - Publication listings now request only the columns they render, dropping embedding vectors, raw import metadata and other unused fields from Strapi responses.

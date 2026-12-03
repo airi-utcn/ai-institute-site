@@ -59,20 +59,35 @@ export default async function PublicationPage({ searchParams }) {
     <div className="page-container">
       <div className="content-wrapper content-padding">
         <header className="page-header">
-          <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
-            <div>
-              <h1 className="page-header-title">{title}</h1>
-              <p className="page-header-subtitle">{subtitle}</p>
-            </div>
-            <Link
-              href="/research/paper-graph"
-              className="inline-flex w-fit items-center gap-2 rounded-full border border-primary-200 bg-primary-50 px-4 py-2 text-sm font-semibold text-primary-700 transition-colors hover:bg-primary-100 dark:border-primary-800 dark:bg-primary-950/40 dark:text-primary-300 dark:hover:bg-primary-900/50"
-            >
-              {pageData?.publicationsGraphButton || "Explore Output Graph"}
-              <span aria-hidden="true">→</span>
-            </Link>
-          </div>
+          <h1 className="page-header-title">{title}</h1>
+          <p className="page-header-subtitle">{subtitle}</p>
         </header>
+
+        <div className="mb-8 flex justify-center">
+          <Link
+            href="/research/paper-graph"
+            className="inline-flex items-center gap-3 rounded-full px-6 py-3 text-sm font-medium text-white shadow-lg shadow-primary-900/20 transition-all hover:-translate-y-0.5 hover:shadow-primary-900/40"
+            style={{
+              background: "linear-gradient(135deg, #1e3a8a 0%, #312e81 100%)",
+              border: "1px solid rgba(255,255,255,0.1)",
+            }}
+          >
+            <svg
+              className="h-5 w-5 text-indigo-300"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M14 10l-2 1m0 0l-2-1m2 1v2.5M20 7l-2 1m2-1l-2-1m2 1v2.5M14 4l-2-1-2 1M4 7l2-1M4 7l2 1M4 7v2.5M12 21l-2-1m2 1l2-1m-2 1v-2.5M6 18l-2-1v-2.5M18 18l2-1v-2.5"
+              />
+            </svg>
+            <span>{pageData?.publicationsGraphButton || "Explore Output Graph"}</span>
+          </Link>
+        </div>
 
         <CatalogNotice className="mb-6" />
 

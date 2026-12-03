@@ -91,6 +91,28 @@ into **Partner Institutions Text**.
 **Contact Person** links a Person, or use **Contact Name** and **Contact Email** for someone outside
 the institute.
 
+### Scientific events and project meetings
+
+The [Scientific Events page](https://airi.utcluj.ro/news&events/seminars) lists published seminars,
+workshops, conferences, invited lectures, research presentations and meetings linked to AIRi projects.
+Existing Seminar entries remain available on the same page.
+
+Select the event category and add the related **Projects**. Use **Agenda** to list workshop or
+conference sessions with their start and end times in Bucharest local time, speakers, and optional
+descriptions. Add each agenda in the event's language. A **Project Meeting** needs a published
+project in the same language before an editor can publish it.
+
+For director access, a Strapi administrator creates a **Project Director** admin role with
+Event create access and Event read/update permissions limited to entries the user created.
+Grant read access to Projects and to any other collections the director can link in the form.
+Assign the role to the director's Strapi admin account. Set `PROJECT_DIRECTOR_PROJECTS` on Strapi
+and restart it after changing assignments. The map uses numeric admin account IDs as keys and
+project document IDs as values. For example, `{"42":["project-document-id"]}` assigns one project
+to admin account 42. Directors can save their own meeting drafts for the projects assigned to
+them. An editor reviews and publishes them.
+
+Deploy the Strapi agenda schema before the frontend that reads it.
+
 ## Shared and per-language fields
 
 News items and events are translated. In the edit view, fields fall into two groups:

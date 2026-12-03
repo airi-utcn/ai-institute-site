@@ -1,4 +1,5 @@
 // import type { Core } from "@strapi/strapi";
+import { registerProjectMeetingWorkflow } from "./api/event/document-middleware";
 import { registerReservationWorkflow } from "./api/reservation/document-middleware";
 import { registerPublicationAuthorSync } from "./api/publication/document-middleware";
 import { registerDoiLookupRoute } from "./api/publication/doi-route";
@@ -32,6 +33,7 @@ export default {
 
     registerDraftAccessGuard(strapi);
     registerReservationWorkflow(strapi);
+    registerProjectMeetingWorkflow(strapi);
     registerPublicationAuthorSync(strapi);
 
     // Document Service middleware: Auto-generate fullName for Person

@@ -54,7 +54,7 @@ export default async function EventSlugPage({ params }) {
   return (
     <>
       <FallbackDisclaimer isFallback={event._isFallback} />
-      <EventSlugClient event={event} pageData={pageData} />
+      <EventSlugClient event={event} pageData={pageData} locale={locale} />
     </>
   );
 }

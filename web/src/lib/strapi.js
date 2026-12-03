@@ -2217,6 +2217,8 @@ export async function getEventBySlug(slug, locale) {
         },
         contactPerson: PERSON_FULL_POPULATE,
         speakers: PERSON_FULL_POPULATE,
+        projects: { fields: ['title', 'slug'] },
+        agenda: { populate: { speakers: PERSON_FLAT_POPULATE } },
         organizers: DEPARTMENT_POPULATE,
         partners: { fields: ['name', 'slug', 'website'] },
         body: {
@@ -2270,6 +2272,24 @@ export async function getEvents(options = {}) {
     console.error('Failed to fetch events:', error);
     return [];
   }
+}
+
+export async function getScientificEvents(locale) {
+  return fetchAllEntries('/events', {
+    fields: EVENT_FIELDS,
+    populate: {
+      ...EVENT_POPULATE,
+      projects: { fields: ['title', 'slug'] },
+      speakers: PERSON_FLAT_POPULATE,
+      agenda: { populate: { speakers: PERSON_FLAT_POPULATE } },
+    },
+    filters: {
+      category: { $in: ['conference', 'workshop', 'project_meeting', 'airi_invited_lecture', 'seminar', 'research_presentation'] },
+      projects: { id: { $notNull: true } },
+    },
+    sort: ['startDate:desc', 'id:asc'],
+    locale,
+  });
 }
 
 export async function getSeminars(options = {}) {
@@ -3566,6 +3586,35 @@ export function transformEventData(strapiEvents) {
       };
     });
 
+    const projects = toArray(attributes.projects?.data ?? attributes.projects).map((project) => {
+      const projectData = project?.attributes ?? project ?? {};
+      return {
+        id: project?.id ?? null,
+        title: projectData.title || '',
+        slug: projectData.slug || '',
+      };
+    }).filter((project) => project.title || project.slug);
+
+    const agenda = toArray(attributes.agenda).map((item) => {
+      const itemData = item?.attributes ?? item ?? {};
+      const agendaSpeakers = toArray(itemData.speakers?.data ?? itemData.speakers).map((speaker) => {
+        const speakerData = speaker?.attributes ?? speaker ?? {};
+        return {
+          id: speaker?.id ?? null,
+          name: `${speakerData.firstName || ''} ${speakerData.lastName || ''}`.trim(),
+          slug: speakerData.slug || '',
+        };
+      }).filter((speaker) => speaker.name || speaker.slug);
+      return {
+        id: item?.id ?? null,
+        title: itemData.title || '',
+        startTime: itemData.startTime || '',
+        endTime: itemData.endTime || '',
+        description: itemData.description || '',
+        speakers: agendaSpeakers,
+      };
+    }).filter((item) => item.title);
+
     return {
       id: evt?.id ?? null,
       title: attributes.title || '',
@@ -3600,8 +3649,15 @@ export function transformEventData(strapiEvents) {
       registrationDeadline: attributes.registrationDeadline || null,
       accessConditions: attributes.accessConditions || '',
       participants: allParticipants,
+      speakerNames: [...new Set(
+        [...speakers, ...participants.filter((person) => ['speaker', 'keynote_speaker'].includes(person.role))]
+          .map((person) => person.name)
+          .filter(Boolean)
+      )],
       organizers,
       partners,
+      projects,
+      agenda,
       startDate: attributes.startDate || null,
       endDate: attributes.endDate || null,
       date: attributes.startDate || null,

@@ -70,9 +70,27 @@
         }
       }
     },
+    "tabAll": {
+      "type": "string",
+      "default": "All",
+      "pluginOptions": {
+        "i18n": {
+          "localized": true
+        }
+      }
+    },
     "tabResearchers": {
       "type": "string",
       "default": "Researchers",
+      "pluginOptions": {
+        "i18n": {
+          "localized": true
+        }
+      }
+    },
+    "tabFormerResearchers": {
+      "type": "string",
+      "default": "Former Researchers",
       "pluginOptions": {
         "i18n": {
           "localized": true
@@ -99,7 +117,7 @@
     },
     "tabVisiting": {
       "type": "string",
-      "default": "Visiting Researchers",
+      "default": "Visitors",
       "pluginOptions": {
         "i18n": {
           "localized": true

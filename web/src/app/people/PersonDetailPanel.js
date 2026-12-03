@@ -1,10 +1,21 @@
 "use client";
 
 import Link from "next/link";
+import { formatUi } from "@/lib/peopleUi";
 
 // Side panel shown when a person node is clicked. Pure presentational.
-export default function PersonDetailPanel({ node, neighbors = [], onClose, onSelectNeighbor }) {
+export default function PersonDetailPanel({
+  node,
+  neighbors = [],
+  onClose,
+  onSelectNeighbor,
+  ui,
+  locale = "en",
+}) {
   if (!node) return null;
+
+  const subtypeLabel =
+    locale === "ro" ? node.subtypeLabelRo || node.subtypeLabel : node.subtypeLabel;
 
   return (
     <aside className="absolute top-0 right-0 z-20 h-full w-full overflow-y-auto border-l border-white/10 bg-[#0e1320]/95 backdrop-blur-sm text-white shadow-2xl sm:max-w-sm">
@@ -20,6 +31,9 @@ export default function PersonDetailPanel({ node, neighbors = [], onClose, onSel
           {node.title && (
             <p className="mt-1 text-sm text-white/60">{node.title}</p>
           )}
+          {subtypeLabel && (
+            <p className="mt-0.5 text-xs text-white/50">{subtypeLabel}</p>
+          )}
           {node.departmentName && (
             <p className="mt-0.5 text-xs text-white/40">{node.departmentName}</p>
           )}
@@ -27,21 +41,21 @@ export default function PersonDetailPanel({ node, neighbors = [], onClose, onSel
         <button
           onClick={onClose}
           className="rounded px-2 py-1 text-white/50 hover:bg-white/10 hover:text-white"
-          aria-label="Close"
+          aria-label={ui?.close || "Close"}
         >
           ✕
         </button>
       </div>
 
       <div className="grid grid-cols-2 gap-2 p-5 text-center">
-        <Stat label="Collaborators" value={node.degree} />
-        <Stat label="Publications" value={node.publicationCount} />
-        <Stat label="Projects" value={node.projectCount} />
-        <Stat label="Teams" value={node.teamCount} />
+        <Stat label={ui?.collaborators || "Collaborators"} value={node.degree} />
+        <Stat label={ui?.publications || "Publications"} value={node.publicationCount} />
+        <Stat label={ui?.projects || "Projects"} value={node.projectCount} />
+        <Stat label={ui?.teams || "Teams"} value={node.teamCount} />
       </div>
 
       {node.projects?.length > 0 && (
-        <Section title="Projects">
+        <Section title={ui?.projects || "Projects"}>
           <ul className="space-y-1">
             {node.projects.map((p) => (
               <li key={p.id} className="text-sm text-white/70">
@@ -53,7 +67,7 @@ export default function PersonDetailPanel({ node, neighbors = [], onClose, onSel
       )}
 
       {node.teams?.length > 0 && (
-        <Section title="Teams">
+        <Section title={ui?.teams || "Teams"}>
           <ul className="space-y-1">
             {node.teams.map((t) => (
               <li key={t.id} className="text-sm text-white/70">
@@ -65,7 +79,11 @@ export default function PersonDetailPanel({ node, neighbors = [], onClose, onSel
       )}
 
       {neighbors.length > 0 && (
-        <Section title={`Direct collaborators (${neighbors.length})`}>
+        <Section
+          title={formatUi(ui?.directCollaborators || "Direct collaborators ({count})", {
+            count: neighbors.length,
+          })}
+        >
           <ul className="space-y-1">
             {neighbors.map((n) => (
               <li key={n.id}>
@@ -91,7 +109,7 @@ export default function PersonDetailPanel({ node, neighbors = [], onClose, onSel
             href={`/people/${node.slug}`}
             className="inline-block rounded-md bg-white/10 px-4 py-2 text-sm font-medium hover:bg-white/20"
           >
-            View full profile →
+            {ui?.viewFullProfile || "View full profile →"}
           </Link>
         </div>
       )}

@@ -37,18 +37,55 @@ the slug of a published person, because links to their page will break.
 
 | Type | Tab | Extra field |
 | --- | --- | --- |
-| `researcher` (default) | Researchers | — |
+| `researcher` (default) | Researchers | **Type Researcher**: `resident_researcher` or `affiliated_researcher` |
 | `staff` | Staff | — |
 | `student` | Students | **Type Student**: `highschool` or `university` |
-| `visiting` | Visiting Scholars | **Type Visiting**: visiting researcher, scholar, student, industry partner, guest speaker… |
-| `external` | External Collaborators | **Type External**: `mentor` |
+| `visiting` | Visitors | **Type Visiting**: visiting researcher, scholar, student, industry partner, guest speaker… |
+| `external` | External Collaborators | **Type External**: `mentor` or `industrial_research_fellow` |
 | `alumni` | Alumni | **Type Alumni**: `alumni_AIRI` or `alumni_UTCN` |
 
 Fill in the extra field only for the matching type. It's ignored for the others.
 
+### Researcher categories
+
+| Category | When to use it |
+| --- | --- |
+| **AIRi Resident Researcher** | A researcher physically based at AIRi |
+| **AIRi Affiliated Researcher** | A researcher collaborating with AIRi from UTCN or another institution |
+| **Visiting Researcher** | An international scientist hosted at AIRi for a defined period |
+| **Industrial Research Fellow** | An industry researcher contributing to joint projects |
+
+For **Visiting Researcher**, select `visiting` and `visiting_researcher`. Enter **Visit Start Date**
+and **Visit End Date** before publishing. The two dates can match for a one-day visit. The period is
+shown in the directory and on the person's profile. Previously published profiles remain visible
+while editors add these dates.
+
+Use the **Researchers** or **Former Researchers** tab on `/people` and the category chips below the
+tabs to find people in these categories. The **Visitors** and **External** tabs have their own
+category chips for their subtypes.
+
+### Former researchers
+
 Researchers move to **Former Researchers** on their own: when every project they are linked to
 (directly or through a team) has an end date in the past, the site lists them as former. You don't
 need to change their type.
+
+### How the directory is organized
+
+The directory has one primary row of tabs: **All**, **Researchers**, **Former Researchers**,
+**Staff**, **Students**, **Visitors**, **External** and **Alumni**. Each tab has a count and the
+counts always match the list you see.
+
+When a tab has subtypes, a second row of category chips appears below it. For example, the
+**Researchers** and **Former Researchers** tabs show Resident and Affiliated, **Visitors** shows the
+visiting subtypes, and **External** shows Mentor and Industrial Research Fellow. The **All** and
+**Staff** tabs have no category row. Categories with no people are hidden, and an **Unspecified**
+chip appears only when older records have no subtype yet.
+
+Search is scoped to the active tab and category. If a search has no matches in the current tab but
+matches in another tab, the empty state offers links to those tabs. The filter state is stored in
+the URL, so a filtered view can be bookmarked or shared (for example
+`/people?tab=researcher&category=resident_researcher&q=vision`).
 
 ### Other fields
 

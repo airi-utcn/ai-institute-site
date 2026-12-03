@@ -5,11 +5,13 @@ import { FaArrowLeft, FaCalendarAlt, FaFolderOpen } from 'react-icons/fa';
 import DynamicZone from '@/components/shared/DynamicZone';
 import MediaAttachment from '@/components/shared/MediaAttachment';
 import BackLink from '@/components/BackLink';
+import { getResultCategoryLabel } from '@/lib/result';
 
 import { useLocale } from '@/context/LocaleContext';
 
 export default function ResultDetailsClient({ result }) {
   const locale = useLocale();
+  const date = result.publishedDate || result.publishedAt;
   const projects = Array.isArray(result?.projects) ? result.projects : [];
   const laboratories = result.laboratories || [];
   const attachments = (result.attachments || []).filter((file) => file.url);
@@ -54,20 +56,20 @@ export default function ResultDetailsClient({ result }) {
             <div className="sticky top-24">
               {/* Title */}
               <div className="space-y-4 mb-8">
+                <span className="badge-primary">{getResultCategoryLabel(result.category)}</span>
                 <h1 className="text-3xl md:text-5xl font-bold tracking-tight text-gray-900 dark:text-white leading-[1.1]">
                   {result.title}
                 </h1>
                 
-                {result.publishedDate && (
+                {date && (
                   <div className="flex items-center gap-2 text-gray-500 dark:text-gray-400 font-medium">
-                    <FaCalendarAlt className="w-4 h-4" />
-                    <span>
-                      {new Date(result.publishedDate).toLocaleDateString(locale === 'ro' ? 'ro-RO' : 'en-US', { 
-                        year: 'numeric', 
-                        month: 'long', 
-                        day: 'numeric' 
+                    <FaCalendarAlt aria-hidden="true" className="w-4 h-4" />
+                    <time dateTime={date.slice(0, 10)}>
+                      {new Date(date).toLocaleDateString(locale === 'ro' ? 'ro-RO' : 'en-US', {
+                        dateStyle: 'long',
+                        timeZone: 'UTC',
                       })}
-                    </span>
+                    </time>
                   </div>
                 )}
               </div>

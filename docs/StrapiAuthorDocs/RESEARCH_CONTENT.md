@@ -84,12 +84,24 @@ Macro/Meso**…) alone unless you know what they do. They are explained in the
 ## Results
 
 Open **Content Manager → Result**. A result (a dataset, prototype, report…) has a page at
-`/research/results/{slug}`. Fill in **Title**, **Description**, the **Body** blocks, an optional
-**Published Date** and **Attachments**, and link the **Projects** it came out of.
+`/research/results/{slug}`. Fill in **Title**, choose a **Category**, and link the **Projects** it
+came out of. Add a **Description**, **Body** blocks, and **Attachments** as needed.
+
+Choose AI model (`aiModel`), AI demo (`aiDemo`), `dataset`, `code`, `prototype`, `report`, `video`,
+press release (`pressRelease`), or `other`. The category is shared across languages.
+
+Published project results appear under **Research → AI Made at AIRi**, newest first. Set
+**Published Date** to the result's release date. If you leave it empty, the listing uses the Strapi
+publication date. Older entries without a category appear as **Uncategorized** until an editor
+chooses a category and republishes them.
 
 ## Research themes
 
 Open **Content Manager → Research Theme**. Themes are listed on `/research/themes` and used to group
-projects and publications. Each theme has a **Name**, a **Summary**, a **Color** and links to
-**Projects** and **Publications**. Linking a theme from a project or publication is enough. You
-don't need to link it from both sides.
+projects and publications. Set **Category** to Basic Research (`basicResearch`) or Applied
+Research (`appliedResearch`) to place the theme in the corresponding section. The category is
+shared across languages. Published themes with an empty category appear under **Themes awaiting
+categorization** until an editor assigns a category and republishes them.
+
+Each theme has a **Name**, a **Summary**, a **Color** and links to **Projects** and
+**Publications**. Linking a theme from a project or publication is enough.

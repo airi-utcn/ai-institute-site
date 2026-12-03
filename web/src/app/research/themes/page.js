@@ -26,6 +26,7 @@ export default async function ThemesPage() {
           slug: attributes.slug || "",
           summary: attributes.summary || "",
           color: attributes.color || "",
+          category: attributes.category || "",
         };
       })
     : [];

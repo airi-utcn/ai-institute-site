@@ -277,6 +277,7 @@ const createParams = ({
 };
 
 const PERSON_FIELDS = ['firstName', 'lastName', 'slug', 'title', 'email', 'phone', 'type', 'scholarId', 'type_alumni', 'type_student', 'type_external', 'type_visiting'];
+const PERSON_DIRECTORY_FIELDS = [...PERSON_FIELDS, 'type_researcher', 'visitStartDate', 'visitEndDate'];
 
 const DEPARTMENT_POPULATE = {
   fields: ['name', 'slug', 'summary', 'description'],
@@ -598,7 +599,7 @@ export async function getStaff(options = {}) {
       filters.department = { slug: { $eq: departmentSlug } };
     }
 
-    const fields = includeBio ? [...PERSON_FIELDS, 'bio'] : PERSON_FIELDS;
+    const fields = includeBio ? [...PERSON_DIRECTORY_FIELDS, 'bio'] : PERSON_DIRECTORY_FIELDS;
 
     const baseOptions = {
       fields,
@@ -672,7 +673,19 @@ export async function getStaffMember(slug, _locale = null) {
 export async function getPeopleGraphData() {
   try {
     return await fetchAllEntries('/people', {
-      fields: ['firstName', 'lastName', 'slug', 'type', 'title', 'scholarId'],
+      fields: [
+        'firstName',
+        'lastName',
+        'slug',
+        'type',
+        'title',
+        'scholarId',
+        'type_researcher',
+        'type_visiting',
+        'type_external',
+        'type_student',
+        'type_alumni',
+      ],
       sort: 'lastName:asc,firstName:asc',
       populate: PEOPLE_GRAPH_POPULATE,
     });
@@ -1166,9 +1179,10 @@ export async function getPartnerBySlug(slug, locale = null) {
 }
 
 const RESULT_FIELDS = ['title', 'slug', 'description', 'publishedDate'];
+const RESULT_PAGE_FIELDS = [...RESULT_FIELDS, 'category', 'publishedAt'];
 
 const RESULT_DETAIL_POPULATE = {
-  fields: RESULT_FIELDS,
+  fields: RESULT_PAGE_FIELDS,
   populate: {
     attachments: { fields: ['url', 'name', 'mime', 'ext', 'size', 'formats', 'alternativeText', 'caption'] },
     body: {
@@ -2095,17 +2109,25 @@ export async function getNewsArticleBySlug(slug, locale = null) {
 export async function getResults(options = {}) {
   try {
     const { locale } = options;
-    const params = createParams({
-      sort: 'publishedDate:desc',
+    const query = {
+      sort: ['publishedDate:desc', 'id:desc'],
       locale,
-      fields: RESULT_FIELDS,
+      fields: RESULT_PAGE_FIELDS,
       populate: {
-        attachments: { fields: ['url', 'name', 'mime', 'ext', 'size', 'formats'] },
         projects: { fields: ['title', 'slug'] },
       },
-    });
-    const data = await fetchAPI(`/results?${params.toString()}`);
-    return data.data || [];
+    };
+
+    if (!locale || locale === 'en') return await fetchAllEntries('/results', query);
+
+    const [english, localized] = await Promise.all([
+      fetchAllEntries('/results', { ...query, locale: 'en' }),
+      fetchAllEntries('/results', query),
+    ]);
+    const byDocument = new Map(
+      [...english, ...localized].map((result) => [result.documentId ?? result.id, result]),
+    );
+    return [...byDocument.values()];
   } catch (error) {
     console.error('Failed to fetch results:', error);
     return [];
@@ -2302,13 +2324,11 @@ export async function getDepartments(options = {}) {
 export async function getResearchThemes(options = {}) {
   try {
     const locale = typeof options === 'string' ? options : options?.locale;
-    const params = createParams({
-      sort: 'name:asc',
-      fields: ['name', 'slug', 'summary', 'color'],
+    return await fetchAllEntries('/research-themes', {
+      sort: ['name:asc', 'id:asc'],
+      fields: ['name', 'slug', 'summary', 'color', 'category'],
       locale,
     });
-    const data = await fetchAPI(`/research-themes?${params.toString()}`);
-    return data.data || [];
   } catch (error) {
     console.error('Failed to fetch research themes:', error);
     return [];
@@ -2517,6 +2537,9 @@ export function transformStaffData(strapiStaff) {
 
     const getValidSubtype = () => {
       // Only include subtype if it matches the parent type
+      if (typeKey === 'researcher' && attributes.type_researcher) {
+        return attributes.type_researcher;
+      }
       if (typeKey === 'visiting' && attributes.type_visiting) {
         return attributes.type_visiting;
       }
@@ -2533,6 +2556,9 @@ export function transformStaffData(strapiStaff) {
       return null;
     };
 
+    const subtype = getValidSubtype();
+    const isVisitingResearcher = typeKey === 'visiting' && subtype === 'visiting_researcher';
+
     return {
       id: person?.id ?? null,
       slug: attributes.slug || '',
@@ -2548,11 +2574,13 @@ export function transformStaffData(strapiStaff) {
       role: typeKey || attributes.role || '',
       category: typeLabel || typeKey || '',
       // Include only validated subtypes that match the parent type (see QUICKFIX above)
-      subtype: getValidSubtype(),
+      subtype,
       type_alumni: typeKey === 'alumni' ? attributes.type_alumni || null : null,
       type_student: typeKey === 'student' ? attributes.type_student || null : null,
       type_external: typeKey === 'external' ? attributes.type_external || null : null,
       type_visiting: typeKey === 'visiting' ? attributes.type_visiting || null : null,
+      visitStartDate: isVisitingResearcher ? attributes.visitStartDate || null : null,
+      visitEndDate: isVisitingResearcher ? attributes.visitEndDate || null : null,
       department: department?.name || '',
       departmentInfo: department,
       image,
@@ -2810,7 +2838,9 @@ export function transformResultData(strapiResults) {
       slug: attributes.slug || '',
       title: attributes.title || '',
       description: attributes.description || '',
+      category: attributes.category || '',
       publishedDate: normalizeDate(attributes.publishedDate),
+      publishedAt: normalizeDate(attributes.publishedAt),
       projects,
       laboratories,
       attachments,

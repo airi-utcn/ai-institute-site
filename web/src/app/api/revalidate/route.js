@@ -15,6 +15,7 @@ const GLOBAL_PATHS = [
   "/research/themes",
   "/research/projects",
   "/research/laboratories",
+  "/research/results",
   "/research/publications",
   "/engagement",
   "/people",
@@ -39,7 +40,8 @@ const MODEL_PATH_MAP = {
     "/research/departments",
   ],
   // To add here more, to be updated on webook receive. 
-  "api::project.project": ["/research/projects", "/research/departments", "/engagement/industry"],
+  "api::project.project": ["/research/projects", "/research/departments", "/research/results", "/engagement/industry"],
+  "api::result.result": ["/research/results"],
   "api::department.department": ["/research/departments"],
   "api::research-theme.research-theme": ["/research/themes"],
   "api::news-article.news-article": ["/news&events/news"],
@@ -118,13 +120,8 @@ function isSafePath(value) {
 
 function derivePathsFromPayload(payload) {
   if (!payload || typeof payload !== "object") return [];
-  const model = payload.model || payload?.data?.model;
-  const entry = payload.entry || payload?.data?.entry || payload?.data;
-
-  const paths = MODEL_PATH_MAP[model] ? [...MODEL_PATH_MAP[model]] : [];
-
-  // If we ever add slug-based detail pages, append them here using entry?.slug.
-  return paths;
+  const model = payload.uid || payload.data?.uid || payload.model || payload.data?.model;
+  return Object.hasOwn(MODEL_PATH_MAP, model) ? MODEL_PATH_MAP[model] : [];
 }
 
 async function revalidateItems({ paths = [], tags = [] }) {

@@ -51,6 +51,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Updated [`SETUP.md`](./SETUP.md) with i18n migration instructions for local and Docker development.
 
 ### Changed
+- **Publications listing rework**:
+  - The publications page now uses server-side pagination (25 per page), search, filtering and sorting through shareable URL query parameters.
+  - Only the current page is fetched and serialized; the filter sidebar, result counts, empty/error states and pagination were rebuilt.
+  - The search field keeps its own debounced draft state, so typing no longer re-renders the filter lists or gets overwritten by in-flight navigations.
+  - Added `research-page` Strapi fields and i18n migration mappings for all publication listing labels.
+- **Publication and department page performance**:
+  - Publication listings now request only the columns they render, dropping embedding vectors, raw import metadata and other unused fields from Strapi responses.
+  - Raw Strapi records are no longer serialized into the browser payload for transformed content.
+  - Publication collections use the Next.js Data Cache again instead of bypassing it, and cold renders fetch known pages in small parallel batches.
+  - Cached Strapi fetches carry resource tags so the revalidation webhook can invalidate every route that uses a changed collection.
+  - The generated sitemap is revalidated hourly instead of on every crawler request.
 - **Frontend Architecture**:
   - Replaced static file-based localization across all routes with dynamic server-side and client-side Strapi CMS data fetching.
   - `RootLayout` (`web/src/app/layout.js`) dynamically reads `NEXT_LOCALE` cookie and passes localized `global` navigation and footer data to all child components.

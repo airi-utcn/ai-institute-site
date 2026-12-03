@@ -114,6 +114,321 @@
         }
       }
     },
+    "publicationsFilters": {
+      "type": "string",
+      "default": "Filters",
+      "pluginOptions": {
+        "i18n": {
+          "localized": true
+        }
+      }
+    },
+    "publicationsYear": {
+      "type": "string",
+      "default": "Year",
+      "pluginOptions": {
+        "i18n": {
+          "localized": true
+        }
+      }
+    },
+    "publicationsAuthor": {
+      "type": "string",
+      "default": "Author",
+      "pluginOptions": {
+        "i18n": {
+          "localized": true
+        }
+      }
+    },
+    "publicationsDepartment": {
+      "type": "string",
+      "default": "Department",
+      "pluginOptions": {
+        "i18n": {
+          "localized": true
+        }
+      }
+    },
+    "publicationsType": {
+      "type": "string",
+      "default": "Type",
+      "pluginOptions": {
+        "i18n": {
+          "localized": true
+        }
+      }
+    },
+    "publicationsTheme": {
+      "type": "string",
+      "default": "Theme",
+      "pluginOptions": {
+        "i18n": {
+          "localized": true
+        }
+      }
+    },
+    "publicationsSource": {
+      "type": "string",
+      "default": "Source",
+      "pluginOptions": {
+        "i18n": {
+          "localized": true
+        }
+      }
+    },
+    "publicationsProject": {
+      "type": "string",
+      "default": "Project",
+      "pluginOptions": {
+        "i18n": {
+          "localized": true
+        }
+      }
+    },
+    "publicationsAllDepartments": {
+      "type": "string",
+      "default": "All departments",
+      "pluginOptions": {
+        "i18n": {
+          "localized": true
+        }
+      }
+    },
+    "publicationsAllSources": {
+      "type": "string",
+      "default": "All sources",
+      "pluginOptions": {
+        "i18n": {
+          "localized": true
+        }
+      }
+    },
+    "publicationsAllProjects": {
+      "type": "string",
+      "default": "All projects",
+      "pluginOptions": {
+        "i18n": {
+          "localized": true
+        }
+      }
+    },
+    "publicationsClearAllFilters": {
+      "type": "string",
+      "default": "Clear all filters",
+      "pluginOptions": {
+        "i18n": {
+          "localized": true
+        }
+      }
+    },
+    "publicationsClearFilters": {
+      "type": "string",
+      "default": "Clear filters",
+      "pluginOptions": {
+        "i18n": {
+          "localized": true
+        }
+      }
+    },
+    "publicationsAuthorsLabel": {
+      "type": "string",
+      "default": "Authors:",
+      "pluginOptions": {
+        "i18n": {
+          "localized": true
+        }
+      }
+    },
+    "publicationsProjectsLabel": {
+      "type": "string",
+      "default": "Projects:",
+      "pluginOptions": {
+        "i18n": {
+          "localized": true
+        }
+      }
+    },
+    "publicationsViewDetails": {
+      "type": "string",
+      "default": "View details",
+      "pluginOptions": {
+        "i18n": {
+          "localized": true
+        }
+      }
+    },
+    "publicationsOpenPdf": {
+      "type": "string",
+      "default": "Open PDF",
+      "pluginOptions": {
+        "i18n": {
+          "localized": true
+        }
+      }
+    },
+    "publicationsSort": {
+      "type": "string",
+      "default": "Sort by",
+      "pluginOptions": {
+        "i18n": {
+          "localized": true
+        }
+      }
+    },
+    "publicationsSortYearDesc": {
+      "type": "string",
+      "default": "Newest first",
+      "pluginOptions": {
+        "i18n": {
+          "localized": true
+        }
+      }
+    },
+    "publicationsSortYearAsc": {
+      "type": "string",
+      "default": "Oldest first",
+      "pluginOptions": {
+        "i18n": {
+          "localized": true
+        }
+      }
+    },
+    "publicationsSortTitleAsc": {
+      "type": "string",
+      "default": "Title A–Z",
+      "pluginOptions": {
+        "i18n": {
+          "localized": true
+        }
+      }
+    },
+    "publicationsSortCitedDesc": {
+      "type": "string",
+      "default": "Most cited",
+      "pluginOptions": {
+        "i18n": {
+          "localized": true
+        }
+      }
+    },
+    "publicationsShowing": {
+      "type": "string",
+      "default": "Showing {start}–{end} of {total} publications",
+      "pluginOptions": {
+        "i18n": {
+          "localized": true
+        }
+      }
+    },
+    "publicationsPage": {
+      "type": "string",
+      "default": "Page",
+      "pluginOptions": {
+        "i18n": {
+          "localized": true
+        }
+      }
+    },
+    "publicationsPrevious": {
+      "type": "string",
+      "default": "Previous",
+      "pluginOptions": {
+        "i18n": {
+          "localized": true
+        }
+      }
+    },
+    "publicationsNext": {
+      "type": "string",
+      "default": "Next",
+      "pluginOptions": {
+        "i18n": {
+          "localized": true
+        }
+      }
+    },
+    "publicationsPageOf": {
+      "type": "string",
+      "default": "Page {page} of {pageCount}",
+      "pluginOptions": {
+        "i18n": {
+          "localized": true
+        }
+      }
+    },
+    "publicationsActiveFilters": {
+      "type": "string",
+      "default": "Active filters",
+      "pluginOptions": {
+        "i18n": {
+          "localized": true
+        }
+      }
+    },
+    "publicationsNoResultsTitle": {
+      "type": "string",
+      "default": "No publications found",
+      "pluginOptions": {
+        "i18n": {
+          "localized": true
+        }
+      }
+    },
+    "publicationsLoadError": {
+      "type": "string",
+      "default": "Could not load publications right now. Please try again.",
+      "pluginOptions": {
+        "i18n": {
+          "localized": true
+        }
+      }
+    },
+    "publicationsRetry": {
+      "type": "string",
+      "default": "Try again",
+      "pluginOptions": {
+        "i18n": {
+          "localized": true
+        }
+      }
+    },
+    "publicationsCitations": {
+      "type": "string",
+      "default": "{count} citations",
+      "pluginOptions": {
+        "i18n": {
+          "localized": true
+        }
+      }
+    },
+    "publicationsSearch": {
+      "type": "string",
+      "default": "Search",
+      "pluginOptions": {
+        "i18n": {
+          "localized": true
+        }
+      }
+    },
+    "publicationsSourceManual": {
+      "type": "string",
+      "default": "Manual",
+      "pluginOptions": {
+        "i18n": {
+          "localized": true
+        }
+      }
+    },
+    "publicationsSourceOpenAlex": {
+      "type": "string",
+      "default": "OpenAlex automated",
+      "pluginOptions": {
+        "i18n": {
+          "localized": true
+        }
+      }
+    },
     "themesTitle": {
       "type": "string",
       "default": "Research Themes",

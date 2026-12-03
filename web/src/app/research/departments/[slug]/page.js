@@ -9,7 +9,7 @@ import {
   getSingleType, 
   transformDepartmentData, 
   transformProjectData, 
-  transformPublicationData, 
+  transformPublicationListData, 
   transformStaffData,
   transformTeamData,
 } from "@/lib/strapi";
@@ -68,7 +68,7 @@ export default async function DepartmentPage({ params }) {
   if (!department) notFound();
 
   const projects = transformProjectData(projectsData);
-  const publications = transformPublicationData(publicationsData);
+  const publications = transformPublicationListData(publicationsData);
   const staff = transformStaffData(staffData);
   const teams = transformTeamData(rawTeams).filter((team) => !team.isArchived);
 

@@ -10,7 +10,6 @@ export default function DepartmentsClient({
   staffData = [],
   departments = [],
   projects = [],
-  publications = [],
   pageData,
 }) {
   const departmentList = Array.isArray(departments) ? departments : [];

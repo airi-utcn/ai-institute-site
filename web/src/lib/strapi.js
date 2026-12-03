@@ -324,6 +324,30 @@ const PUBLICATION_AUTHOR_LIST_POPULATE = {
   fields: ['firstName', 'lastName', 'fullName', 'slug', 'type'],
 };
 
+// Listing surfaces only need the fields they render. Without an explicit root
+// `fields` list Strapi returns every column, including the 384-dimension
+// embedding vector and raw import metadata. Those columns are large enough to
+// dominate the response and push cached entries toward the Data Cache limit.
+const PUBLICATION_LIST_FIELDS = [
+  'title',
+  'slug',
+  'year',
+  'kind',
+  'description',
+  'abstract',
+  'sourceKind',
+  'openAlexId',
+  'doi',
+];
+
+// The detail page also renders the citation, PDF/BibTeX and video links.
+const PUBLICATION_DETAIL_FIELDS = [
+  ...PUBLICATION_LIST_FIELDS,
+  'bibtex',
+  'codeUrl',
+  'videoUrl',
+];
+
 const PERSON_WITH_IMAGE_POPULATE = {
   fields: PERSON_FIELDS,
   populate: {
@@ -524,17 +548,15 @@ async function fetchAllEntries(endpoint, baseOptions = {}, pageSize = 100, fetch
   const safePageSize = Math.max(1, Math.min(Number(pageSize) || 100, 100));
   const results = [];
   const seen = new Set();
-  let page = 1;
   let expectedTotal = 0;
   let emptyRetries = 0;
   const maxPages = 10000;
+  // A cold render needs every page. Fetching the known pages in small parallel
+  // batches turns a long chain of round trips into a few; the cache then keeps
+  // the normal request path off Strapi entirely.
+  const concurrency = 4;
 
-  // Pagination metadata is not a safe stopping condition on its own. A graph
-  // rebuild replaces links while a page is being rendered, so a page can come
-  // back short or empty even though later pages still have rows. Keep the
-  // largest total we have seen and only stop on an empty page that we cannot
-  // explain (or after we have collected that many unique rows).
-  while (page <= maxPages) {
+  const fetchPage = async (page) => {
     const params = createParams({
       ...baseOptions,
       pagination: { page, pageSize: safePageSize },
@@ -542,13 +564,62 @@ async function fetchAllEntries(endpoint, baseOptions = {}, pageSize = 100, fetch
 
     const data = await fetchAPI(`${endpoint}?${params.toString()}`, fetchOptions);
     const rows = Array.isArray(data?.data) ? data.data : [];
-
     const total = Number(data?.meta?.pagination?.total);
-    if (Number.isFinite(total) && total > expectedTotal) {
-      expectedTotal = total;
+    return { rows, total: Number.isFinite(total) ? total : null };
+  };
+
+  const collect = (batch) => {
+    if (batch.total !== null && batch.total > expectedTotal) {
+      expectedTotal = batch.total;
     }
 
-    if (rows.length === 0) {
+    for (const row of batch.rows) {
+      const key = row?.documentId ?? row?.id;
+      if (key != null) {
+        if (seen.has(key)) continue;
+        seen.add(key);
+      }
+      results.push(row);
+    }
+  };
+
+  const first = await fetchPage(1);
+  collect(first);
+  if (first.rows.length === 0) return results;
+  if (expectedTotal > 0 && results.length >= expectedTotal) return results;
+
+  let page = 2;
+  if (expectedTotal > 0) {
+    const lastPage = Math.min(Math.ceil(expectedTotal / safePageSize), maxPages);
+    for (let start = 2; start <= lastPage; start += concurrency) {
+      const pages = [];
+      for (let next = start; next <= Math.min(start + concurrency - 1, lastPage); next += 1) {
+        pages.push(next);
+      }
+      const batches = await Promise.all(pages.map(fetchPage));
+      batches.forEach(collect);
+    }
+    page = lastPage + 1;
+
+    // A page can come back empty or short while content is being replaced.
+    // Fall back to the original sequential sweep (the seen set deduplicates
+    // any pages already collected) rather than leaving a hole in the list.
+    if (results.length < expectedTotal) {
+      page = 2;
+    }
+  }
+
+  if (expectedTotal > 0 && results.length >= expectedTotal) return results;
+
+  // Pagination metadata is not a safe stopping condition on its own. A graph
+  // rebuild replaces links while a page is being rendered, so a page can come
+  // back short or empty even though later pages still have rows. Keep the
+  // largest total we have seen and only stop on an empty page that we cannot
+  // explain (or after we have collected that many unique rows).
+  while (page <= maxPages) {
+    const batch = await fetchPage(page);
+
+    if (batch.rows.length === 0) {
       if (expectedTotal > results.length && emptyRetries < 3) {
         emptyRetries += 1;
         await new Promise((resolve) => setTimeout(resolve, 150 * emptyRetries));
@@ -558,14 +629,7 @@ async function fetchAllEntries(endpoint, baseOptions = {}, pageSize = 100, fetch
     }
 
     emptyRetries = 0;
-    for (const row of rows) {
-      const key = row?.documentId ?? row?.id;
-      if (key != null) {
-        if (seen.has(key)) continue;
-        seen.add(key);
-      }
-      results.push(row);
-    }
+    collect(batch);
 
     if (expectedTotal > 0 && results.length >= expectedTotal) {
       break;
@@ -1707,7 +1771,6 @@ export function transformGraphPublicationData(strapiPublications) {
         graphMacroTags,
         graphMesoPrimary,
         graphMesoTags,
-        _strapi: publication,
       };
     })
     .filter((publication) => publication.id !== null && publication.title);
@@ -1801,6 +1864,7 @@ export async function getPublications(options = {}) {
       sort: 'year:desc',
       filters: Object.keys(filters).length ? filters : null,
       locale,
+      fields: PUBLICATION_LIST_FIELDS,
       populate: {
         authors: PUBLICATION_AUTHOR_LIST_POPULATE,
         authorCredits: { populate: { person: PUBLICATION_AUTHOR_LIST_POPULATE } },
@@ -1808,13 +1872,11 @@ export async function getPublications(options = {}) {
         domain: DEPARTMENT_POPULATE,
         themes: { fields: ['name', 'slug'] },
         pdfFile: { fields: ['name', 'url', 'mime', 'ext', 'size'] },
-        bibFile: { fields: ['name', 'url', 'mime', 'ext', 'size'] },
-        attachments: { fields: ['name', 'url', 'mime', 'ext', 'size'] }
       }
     };
-    // The complete publication collection can exceed Next.js's 2 MB Data Cache
-    // entry limit because it includes authors, relations, and media metadata.
-    return await fetchAllEntries('/publications', baseOptions, 100, { cache: 'no-store' });
+    // Each page of 100 listing records stays well under the 2 MB Data Cache
+    // entry limit once the unused publication columns are excluded.
+    return await fetchAllEntries('/publications', baseOptions, 100);
   } catch (error) {
     console.error('Failed to fetch publications:', error);
     return [];
@@ -1833,6 +1895,7 @@ export async function getPublicationBySlug(slug, locale = null) {
     if (locale) params.set('locale', locale);
     params.set('filters[slug][$eq]', slug);
     params.set('sort', 'year:desc');
+    appendFields(params, PUBLICATION_DETAIL_FIELDS);
     setPopulate(params, 'populate[authors]', PUBLICATION_AUTHOR_POPULATE);
     setPopulate(params, 'populate[authorCredits]', { populate: { person: PUBLICATION_AUTHOR_POPULATE } });
     setPopulate(params, 'populate[videoFile]', { fields: ['name', 'url', 'mime', 'ext', 'size'] });
@@ -2453,7 +2516,6 @@ export function transformStaffData(strapiStaff) {
       bioMarkdown: typeof attributes.bio === 'string' ? attributes.bio : '',
       socialLinks,
       publications,
-      _strapi: person,
       _isFallback: person._isFallback || false,
     };
   });
@@ -2472,6 +2534,36 @@ export function groupStaffByType(staffList) {
     acc[bucket].push(person);
     return acc;
   }, {});
+}
+
+const PUBLICATION_LIST_DESCRIPTION_LIMIT = 320;
+
+/**
+ * Trim the publication shape down to what listing surfaces render. Detail
+ * pages keep the full transform so citations, attachments and media still work.
+ */
+export function transformPublicationListData(strapiPubs) {
+  return transformPublicationData(strapiPubs).map((publication) => ({
+    id: publication.id,
+    slug: publication.slug,
+    title: publication.title,
+    year: publication.year,
+    kind: publication.kind,
+    sourceKind: publication.sourceKind,
+    openAlexId: publication.openAlexId,
+    domain: publication.domain,
+    description:
+      publication.description.length > PUBLICATION_LIST_DESCRIPTION_LIMIT
+        ? `${publication.description.slice(0, PUBLICATION_LIST_DESCRIPTION_LIMIT).trimEnd()}…`
+        : publication.description,
+    // Listing cards only render author names; portraits and affiliations are
+    // fetched by the detail page.
+    authors: publication.authors.map(({ slug, name }) => ({ slug, name })),
+    pdfFile: publication.pdfFile?.url ? { url: publication.pdfFile.url } : null,
+    projects: publication.projects.map(({ slug, title }) => ({ slug, title })),
+    themes: publication.themes.map(({ slug, name }) => ({ slug, name })),
+    _isFallback: publication._isFallback,
+  }));
 }
 
 /**
@@ -2611,7 +2703,6 @@ export function transformPublicationData(strapiPubs) {
       resources,
       attachments,
       projects,
-      _strapi: pub,
       _isFallback: pub._isFallback || false,
     };
   });
@@ -2709,7 +2800,6 @@ export function transformResultData(strapiResults) {
       laboratories,
       attachments,
       body,
-      _strapi: result,
       _isFallback: result._isFallback || false,
     };
   });
@@ -2812,7 +2902,7 @@ export function transformNewsData(strapiNews) {
           };
         }),
         featuredPeople: toArray(rawPeople).map(normalizePerson).filter(Boolean),
-        _strapi: item,      _isFallback: item._isFallback || false,
+        _isFallback: item._isFallback || false,
       };
     });
 }
@@ -3190,7 +3280,6 @@ export function transformProjectData(strapiProjects) {
       resources,
       news,
       events,
-      _strapi: project,
       _isFallback: project._isFallback || false,
     };
   });
@@ -3359,7 +3448,6 @@ export function transformTeamData(strapiTeams) {
       members,
       projects,
       isArchived,
-      _strapi: team,
     };
   });
 }
@@ -3462,7 +3550,6 @@ export function transformDepartmentData(strapiDepartments) {
       coCoordinator,
       coCoordinatorSlug: coCoordinatorData.slug || '',
       coordinatorSlug: coordinatorData.slug || '',
-      _strapi: department,
       _isFallback: department._isFallback || false,
     };
   });
@@ -3614,7 +3701,6 @@ export function transformEventData(strapiEvents) {
       imageHeight: resolveMediaData(attributes.heroImage)?.height || null,
       focalPoint: attributes.heroImage?.data?.attributes?.focalPoint ?? attributes.heroImage?.focalPoint ?? null,
       body: attributes.body || [],
-      _strapi: evt,
       _isFallback: evt._isFallback || false,
     };
   });
@@ -3633,7 +3719,6 @@ export function transformSeminarData(strapiSeminars) {
       about: attributes.summary ? [attributes.summary] : [],
       modules,
       url: attributes.ctaUrl || '',
-      _strapi: sem,
       _isFallback: sem._isFallback || false,
     };
   });
@@ -3730,7 +3815,7 @@ export function transformResourceData(strapiResources) {
       featured: attributes.featured || false,
       maintainers,
       department,
-      _strapi: res,      _isFallback: res._isFallback || false,
+      _isFallback: res._isFallback || false,
     };
   });
 }
@@ -3844,7 +3929,6 @@ export function transformPartnerData(strapiPartners) {
       isCurrentPartner: isCurrent,
       isFormer,
       isArchived: isFormer,
-      _strapi: partner,
       _isFallback: partner._isFallback || false,
     };
   });
@@ -3961,7 +4045,6 @@ export function transformLaboratoryData(strapiLaboratories) {
       contactEmail: attributes.contactEmail || '',
       bookingUrl: attributes.bookingUrl || '',
       openHours: attributes.openHours || '',
-      _strapi: lab,
       _isFallback: lab._isFallback || false,
     };
   });

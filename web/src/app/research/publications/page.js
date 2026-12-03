@@ -6,7 +6,7 @@ export const metadata = {
 };
 
 import { cookies } from "next/headers";
-import { getPublications, getStaff, getSingleType, transformPublicationData, transformStaffData } from "@/lib/strapi";
+import { getPublications, getStaff, getSingleType, transformPublicationListData, transformStaffData } from "@/lib/strapi";
 import PublicationsClient from "./publicationsClient";
 
 export default async function PublicationPage() {
@@ -19,8 +19,9 @@ export default async function PublicationPage() {
     getSingleType("research-page", locale),
   ]);
 
-  const publications = transformPublicationData(pubsData);
-  const staff = transformStaffData(staffData);
+  const publications = transformPublicationListData(pubsData);
+  // The listing only needs slug→display-name lookups for its author filter.
+  const staff = transformStaffData(staffData).map(({ slug, name }) => ({ slug, name }));
 
   return <PublicationsClient publications={publications} staff={staff} pageData={pageData} />;
 }

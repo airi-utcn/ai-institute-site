@@ -19,6 +19,10 @@ import {
 
 const SITE_URL = "https://airi.utcluj.ro";
 
+// Crawlers request the sitemap frequently. Rebuild it hourly instead of on
+// every request; the underlying collection fetches still use the data cache.
+export const revalidate = 3600;
+
 const escapeXml = (value) =>
   String(value ?? "")
     .replace(/&/g, "&amp;")

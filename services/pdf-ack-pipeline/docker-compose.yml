@@ -13,6 +13,7 @@ services:
                CREATE TABLE IF NOT EXISTS processed_papers (
                  paper_id TEXT PRIMARY KEY,
                  pdf_path TEXT NOT NULL DEFAULT \"\",
+                 attachment_version TEXT NOT NULL DEFAULT \"\",
                  file_hash TEXT NOT NULL,
                  status TEXT NOT NULL,
                  acknowledgment_text TEXT,

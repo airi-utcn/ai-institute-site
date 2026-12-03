@@ -21,14 +21,24 @@ def apply_result_message(
     result: ResultMessage,
     tracker: StateTracker,
     strapi_client: Optional[StrapiAckClient] = None,
-) -> None:
+) -> bool:
     """
-    Applies a single ResultMessage from Queue 2 (`results_queue`):
-    1. First saves the outcome in SQLite3 (`processed_papers.db`) with status='COMPLETED' (or 'FAILED').
-    2. If `acknowledgment_text` is present and `strapi_client` is provided, matches the publication
-       in Strapi by its PDF link (`pdf_path`) and sends `PUT /api/publications/{documentId}`.
-    3. Once Strapi confirms, updates the SQLite3 record status to 'SYNCED_TO_STRAPI'.
+    Validates and applies a single ResultMessage from Queue 2 (`results_queue`):
+    1. Verifies `result.paper_id`, `result.file_hash`, and `result.attachment_version`
+       against the active SQLite3 record BEFORE persisting anything. Late/stale or
+       unmatched results are discarded and return False.
+    2. Saves the outcome in SQLite3 (`processed_papers.db`) with status='COMPLETED' (or 'FAILED').
+    3. If `acknowledgment_text` is present and `strapi_client` is provided, syncs the
+       extracted acknowledgment to Strapi and promotes SQLite3 status to 'SYNCED_TO_STRAPI'
+       only if `file_hash` still matches.
     """
+    if not tracker.validate_result_identity(
+        paper_id=result.paper_id,
+        file_hash=result.file_hash,
+        attachment_version=result.attachment_version,
+    ):
+        return False
+
     if result.status == TaskStatus.SUCCESS:
         tracker.mark_as_completed(
             paper_id=result.paper_id,
@@ -36,6 +46,7 @@ def apply_result_message(
             ack_text=result.acknowledgment_text,
             score=result.confidence_score,
             pdf_path=result.pdf_path,
+            attachment_version=result.attachment_version,
         )
 
         ack_text = (result.acknowledgment_text or "").strip()
@@ -49,16 +60,23 @@ def apply_result_message(
                 synced_doc_id = strapi_client.sync_acknowledgment_by_pdf_url(
                     pdf_path=resolved_pdf_path,
                     acknowledgment_text=ack_text,
+                    fallback_document_id=result.paper_id,
                 )
                 if synced_doc_id:
-                    tracker.mark_as_synced_to_strapi(result.paper_id)
+                    tracker.mark_as_synced_to_strapi(
+                        result.paper_id,
+                        expected_file_hash=result.file_hash,
+                    )
     else:
         tracker.mark_as_failed(
             paper_id=result.paper_id,
             file_hash=result.file_hash,
             error_message=result.error_message,
             pdf_path=result.pdf_path,
+            attachment_version=result.attachment_version,
         )
+
+    return True
 
 
 def drain_results_queue(
@@ -68,17 +86,17 @@ def drain_results_queue(
 ) -> int:
     """
     Drains all currently available messages in `results_queue` without blocking,
-    saves them into SQLite3, and syncs extracted acknowledgments to Strapi.
-    Returns the number of results processed.
+    validating identity before saving into SQLite3 and syncing to Strapi.
+    Returns the number of valid results applied.
     """
-    processed_count = 0
+    applied_count = 0
     while True:
         result = queue.pop_result()
         if result is None:
             break
-        apply_result_message(result=result, tracker=tracker, strapi_client=strapi_client)
-        processed_count += 1
-    return processed_count
+        if apply_result_message(result=result, tracker=tracker, strapi_client=strapi_client):
+            applied_count += 1
+    return applied_count
 
 
 def wait_for_paper_result(
@@ -88,11 +106,14 @@ def wait_for_paper_result(
     timeout_seconds: Optional[int] = None,
     poll_interval: Optional[float] = None,
     strapi_client: Optional[StrapiAckClient] = None,
+    expected_file_hash: Optional[str] = None,
+    expected_attachment_version: Optional[str] = None,
 ) -> Optional[ResultMessage]:
     """
-    Waits for `expected_paper_id` to arrive on `results_queue` (Queue 2) within `timeout_seconds`,
-    persists the outcome in SQLite3 first, and syncs to Strapi if an acknowledgment was extracted.
-    Returns the `ResultMessage` if received in time, or `None` on timeout.
+    Waits for a valid `ResultMessage` matching `(expected_paper_id, expected_file_hash,
+    expected_attachment_version)` to arrive on `results_queue` (Queue 2) within `timeout_seconds`.
+    Late/stale results for older hashes are safely discarded while continuing to wait.
+    Returns the matching `ResultMessage` if received in time, or `None` on timeout.
     """
     timeout = timeout_seconds if timeout_seconds is not None else settings.task_retry_timeout_seconds
     interval = poll_interval if poll_interval is not None else settings.coordinator_result_poll_seconds
@@ -104,8 +125,23 @@ def wait_for_paper_result(
             time.sleep(interval)
             continue
 
-        apply_result_message(result=result, tracker=tracker, strapi_client=strapi_client)
-        if result.paper_id == expected_paper_id:
-            return result
+        applied = apply_result_message(result=result, tracker=tracker, strapi_client=strapi_client)
+        if not applied:
+            continue
+
+        if result.paper_id != expected_paper_id:
+            continue
+
+        if expected_file_hash is not None and result.file_hash != expected_file_hash:
+            continue
+
+        if (
+            expected_attachment_version
+            and result.attachment_version
+            and result.attachment_version != expected_attachment_version
+        ):
+            continue
+
+        return result
 
     return None

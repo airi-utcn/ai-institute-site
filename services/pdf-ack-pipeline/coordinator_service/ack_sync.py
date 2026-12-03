@@ -41,9 +41,8 @@ def sync_pending_completed_to_strapi(
 ) -> int:
     """
     Finds any records in SQLite that have `status = 'COMPLETED'` and a non-empty
-    `acknowledgment_text`, looks up their publication in Strapi by `pdf_path` link,
-    updates the `acknowledgment` field in Strapi, and promotes their SQLite status
-    to `SYNCED_TO_STRAPI`.
+    `acknowledgment_text`, looks up their publication in Strapi, updates the
+    `acknowledgment` field, and promotes their SQLite status to `SYNCED_TO_STRAPI`.
     """
     if strapi_client is None:
         return 0
@@ -62,14 +61,17 @@ def sync_pending_completed_to_strapi(
             fallback_document_id=row.get("paper_id"),
         )
         if synced_doc_id:
-            tracker.mark_as_synced_to_strapi(row["paper_id"])
-            synced_count += 1
-            logger.info(
-                "[SYNCED_TO_STRAPI] paper_id='%s' -> Strapi documentId='%s' (pdf='%s').",
+            if tracker.mark_as_synced_to_strapi(
                 row["paper_id"],
-                synced_doc_id,
-                pdf_path,
-            )
+                expected_file_hash=row.get("file_hash"),
+            ):
+                synced_count += 1
+                logger.info(
+                    "[SYNCED_TO_STRAPI] paper_id='%s' -> Strapi documentId='%s' (pdf='%s').",
+                    row["paper_id"],
+                    synced_doc_id,
+                    pdf_path,
+                )
         else:
             logger.warning(
                 "Could not sync acknowledgment for paper_id='%s' (pdf='%s') to Strapi.",
@@ -86,7 +88,7 @@ def iter_candidate_papers(
     override_pdf_urls: Optional[List[str]] = None,
 ) -> Iterator[Dict[str, Any]]:
     """
-    Yields publication dictionaries `{paper_id, title, pdf_path, strapi_hash}` to process.
+    Yields publication dictionaries `{paper_id, title, pdf_path, strapi_hash, attachment_version}` to process.
     Precedence:
     1. `override_pdf_urls` (CLI `--pdf-url`)
     2. `config.ack_test_pdf_urls` (if non-empty)
@@ -106,6 +108,7 @@ def iter_candidate_papers(
                 "title": url.split("/")[-1] or synthetic_id,
                 "pdf_path": url,
                 "strapi_hash": None,
+                "attachment_version": "",
             }
         return
 
@@ -119,6 +122,7 @@ def iter_candidate_papers(
                     "title": pdf_file.name,
                     "pdf_path": str(pdf_file.resolve()),
                     "strapi_hash": None,
+                    "attachment_version": "",
                 }
             return
 
@@ -130,6 +134,32 @@ def iter_candidate_papers(
         logger.warning("Could not fetch publications from Strapi (%s).", exc)
 
 
+def _sync_unsynced_existing_record_if_needed(
+    paper_id: str,
+    pdf_path: str,
+    tracker: StateTracker,
+    strapi_client: Optional[StrapiAckClient],
+) -> None:
+    existing = tracker.get_record(paper_id)
+    if (
+        existing
+        and existing.get("status") == PaperStatus.COMPLETED
+        and existing.get("acknowledgment_text")
+        and strapi_client is not None
+        and is_http_url(pdf_path)
+    ):
+        synced_doc_id = strapi_client.sync_acknowledgment_by_pdf_url(
+            pdf_path=pdf_path,
+            acknowledgment_text=existing["acknowledgment_text"],
+            fallback_document_id=paper_id,
+        )
+        if synced_doc_id:
+            tracker.mark_as_synced_to_strapi(
+                paper_id,
+                expected_file_hash=existing.get("file_hash"),
+            )
+
+
 def process_single_paper_with_retry(
     paper: Dict[str, Any],
     tracker: StateTracker,
@@ -139,23 +169,44 @@ def process_single_paper_with_retry(
 ) -> str:
     """
     Processes a single paper end-to-end (1-by-1):
-    1. Computes the PDF SHA-256 fingerprint without saving the PDF to disk.
-    2. Checks `tracker.is_already_processed(paper_id, file_hash, pdf_path=pdf_path)`.
-       If already `COMPLETED` with an acknowledgment that hasn't been synced to Strapi yet,
-       syncs it to Strapi via `pdf_path` and marks `SYNCED_TO_STRAPI`.
-    3. Pushes `TaskMessage` to Queue 1 (`tasks_queue`) and marks it as `QUEUED`.
-    4. Waits for the worker's response on Queue 2 (`results_queue`), saves first to SQLite3
-       (`COMPLETED`), then sends `acknowledgment` to Strapi by `pdf_path` and updates SQLite3
-       to `SYNCED_TO_STRAPI`.
-    5. Automatically retries up to `max_task_retries` if the worker crashes or times out.
+    1. Checks `tracker.should_skip_before_download(...)` using Strapi's media identity
+       (`attachment_version`) BEFORE downloading or streaming any PDF bytes.
+    2. Computes the PDF SHA-256 fingerprint without saving the PDF to disk.
+    3. Checks `tracker.is_already_processed(paper_id, file_hash, pdf_path, attachment_version)`.
+    4. Pushes `TaskMessage` to Queue 1 (`tasks_queue`) and marks it as `QUEUED`.
+    5. Waits for the matching `(paper_id, file_hash, attachment_version)` response on
+       Queue 2 (`results_queue`), persists to SQLite3 (`COMPLETED`), syncs to Strapi,
+       and updates SQLite3 to `SYNCED_TO_STRAPI`.
+    6. Automatically retries up to `max_task_retries` if the worker crashes or times out.
 
     Returns one of: 'skipped', 'completed', 'failed'.
     """
     paper_id = paper["paper_id"]
     pdf_path = paper["pdf_path"]
     title = paper.get("title") or paper_id
+    attachment_version = paper.get("attachment_version") or ""
 
     logger.info("[FILE DISCOVERED] paper_id='%s' | title='%s' | file='%s'", paper_id, title[:70], pdf_path)
+
+    # Fast path: check stored Strapi media identity BEFORE downloading/streaming the PDF
+    if attachment_version and tracker.should_skip_before_download(
+        paper_id=paper_id,
+        attachment_version=attachment_version,
+        pdf_path=pdf_path,
+    ):
+        _sync_unsynced_existing_record_if_needed(
+            paper_id=paper_id,
+            pdf_path=pdf_path,
+            tracker=tracker,
+            strapi_client=strapi_client,
+        )
+        logger.info(
+            "[SKIP] paper_id='%s' | file='%s' unchanged by media identity (%s); skipped without downloading PDF.",
+            paper_id,
+            pdf_path,
+            attachment_version[:64],
+        )
+        return "skipped"
 
     try:
         file_hash = resolve_pdf_hash(
@@ -176,6 +227,7 @@ def process_single_paper_with_retry(
             file_hash="",
             error_message=f"Fingerprint failed: {exc}",
             pdf_path=pdf_path,
+            attachment_version=attachment_version,
         )
         return "failed"
 
@@ -186,22 +238,18 @@ def process_single_paper_with_retry(
         file_hash,
     )
 
-    if tracker.is_already_processed(paper_id, file_hash, pdf_path=pdf_path):
-        existing = tracker.get_record(paper_id)
-        if (
-            existing
-            and existing.get("status") == PaperStatus.COMPLETED
-            and existing.get("acknowledgment_text")
-            and strapi_client is not None
-            and is_http_url(pdf_path)
-        ):
-            synced_doc_id = strapi_client.sync_acknowledgment_by_pdf_url(
-                pdf_path=pdf_path,
-                acknowledgment_text=existing["acknowledgment_text"],
-            )
-            if synced_doc_id:
-                tracker.mark_as_synced_to_strapi(paper_id)
-
+    if tracker.is_already_processed(
+        paper_id,
+        file_hash,
+        pdf_path=pdf_path,
+        attachment_version=attachment_version,
+    ):
+        _sync_unsynced_existing_record_if_needed(
+            paper_id=paper_id,
+            pdf_path=pdf_path,
+            tracker=tracker,
+            strapi_client=strapi_client,
+        )
         logger.info(
             "[SKIP] paper_id='%s' | file='%s' is already processed (hash=%s...).",
             paper_id,
@@ -211,8 +259,18 @@ def process_single_paper_with_retry(
         return "skipped"
 
     while True:
-        attempt = tracker.mark_as_queued(paper_id=paper_id, file_hash=file_hash, pdf_path=pdf_path)
-        task_msg = TaskMessage(paper_id=paper_id, pdf_path=pdf_path, file_hash=file_hash)
+        attempt = tracker.mark_as_queued(
+            paper_id=paper_id,
+            file_hash=file_hash,
+            pdf_path=pdf_path,
+            attachment_version=attachment_version,
+        )
+        task_msg = TaskMessage(
+            paper_id=paper_id,
+            pdf_path=pdf_path,
+            file_hash=file_hash,
+            attachment_version=attachment_version,
+        )
 
         logger.info(
             "[DISPATCHING TASK] paper_id='%s' | file='%s' | attempt=%d/%d -> queue='%s'",
@@ -238,6 +296,8 @@ def process_single_paper_with_retry(
             timeout_seconds=config.task_retry_timeout_seconds,
             poll_interval=config.coordinator_result_poll_seconds,
             strapi_client=strapi_client,
+            expected_file_hash=file_hash,
+            expected_attachment_version=attachment_version,
         )
 
         if result is not None and result.status.value == "success":
@@ -261,6 +321,7 @@ def process_single_paper_with_retry(
                     file_hash=file_hash,
                     error_message=f"Worker timed out after {config.task_retry_timeout_seconds}s (attempt {attempt}/{config.max_task_retries})",
                     pdf_path=pdf_path,
+                    attachment_version=attachment_version,
                 )
             logger.error(
                 "Paper '%s' (file='%s') failed after %d/%d attempts.",
@@ -345,6 +406,7 @@ def run_ack_sync(
                     "title": stale["paper_id"],
                     "pdf_path": stale["pdf_path"],
                     "strapi_hash": None,
+                    "attachment_version": stale.get("attachment_version") or "",
                 },
                 tracker=active_tracker,
                 queue=active_queue,

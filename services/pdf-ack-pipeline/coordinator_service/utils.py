@@ -1,7 +1,7 @@
 ﻿import hashlib
 import logging
 from pathlib import Path
-from typing import Any, Dict, Iterator, List, Optional, Union
+from typing import Any, Dict, Iterator, List, Optional, Tuple, Union
 from urllib.parse import urlparse
 
 import httpx
@@ -98,6 +98,21 @@ def resolve_pdf_hash(
     return compute_text_sha256(url)
 
 
+def _unwrap_media_dict(media: Any) -> Tuple[Optional[Dict[str, Any]], Optional[Dict[str, Any]]]:
+    """Unwraps Strapi v4 (`data.attributes`) or v5 flat media objects into `(data, attrs)`."""
+    if isinstance(media, list):
+        return _unwrap_media_dict(media[0]) if media else (None, None)
+    if not isinstance(media, dict):
+        return None, None
+    data = media.get("data") if "data" in media else media
+    if isinstance(data, list):
+        data = data[0] if data else None
+    if not isinstance(data, dict):
+        return None, None
+    attrs = data.get("attributes") if isinstance(data.get("attributes"), dict) else data
+    return data, attrs
+
+
 def resolve_media_url(media: Any, base_url: str) -> Optional[str]:
     """
     Extracts and normalizes a media file URL from Strapi v4 or v5 response payloads
@@ -116,13 +131,10 @@ def resolve_media_url(media: Any, base_url: str) -> Optional[str]:
             return raw_url
         return f"{clean_base}{raw_url if raw_url.startswith('/') else f'/{raw_url}'}"
 
-    data = media.get("data") if isinstance(media, dict) and "data" in media else media
-    if isinstance(data, list):
-        data = data[0] if data else None
-    if not isinstance(data, dict):
+    _, attrs = _unwrap_media_dict(media)
+    if not isinstance(attrs, dict):
         return None
 
-    attrs = data.get("attributes") if isinstance(data.get("attributes"), dict) else data
     url = attrs.get("url")
     if not url or not isinstance(url, str):
         return None
@@ -135,16 +147,25 @@ def resolve_media_url(media: Any, base_url: str) -> Optional[str]:
 
 def extract_media_hash(media: Any) -> Optional[str]:
     """Extracts the Strapi media `hash` field if present on `pdfFile`."""
-    if not isinstance(media, dict):
+    _, attrs = _unwrap_media_dict(media)
+    if not isinstance(attrs, dict):
         return None
-    data = media.get("data") if "data" in media else media
-    if isinstance(data, list):
-        data = data[0] if data else None
-    if not isinstance(data, dict):
-        return None
-    attrs = data.get("attributes") if isinstance(data.get("attributes"), dict) else data
     raw_hash = attrs.get("hash")
     return str(raw_hash).strip() if raw_hash else None
+
+
+def extract_media_size_kb(media: Any) -> Optional[float]:
+    """Extracts the Strapi media `size` (in KB) if present on `pdfFile`."""
+    _, attrs = _unwrap_media_dict(media)
+    if not isinstance(attrs, dict):
+        return None
+    raw_size = attrs.get("size")
+    if raw_size is None:
+        return None
+    try:
+        return float(raw_size)
+    except (TypeError, ValueError):
+        return None
 
 
 def extract_pdf_url_suffix(pdf_path: str) -> Optional[str]:
@@ -163,6 +184,39 @@ def extract_pdf_url_suffix(pdf_path: str) -> Optional[str]:
     if path_part.endswith(".pdf"):
         return "/" + path_part.lstrip("/")
     return None
+
+
+def extract_media_identity(media: Any, pdf_url: Optional[str] = None) -> str:
+    """
+    Builds a deterministic Strapi attachment identity string from media metadata
+    (`documentId`/`id`, `hash`, `updatedAt`, and canonical `/uploads/...` URL suffix)
+    without downloading the PDF bytes.
+    """
+    data, attrs = _unwrap_media_dict(media)
+    if data is None or attrs is None:
+        return ""
+
+    media_doc_id = str(data.get("documentId") or attrs.get("documentId") or "").strip()
+    media_id = str(data.get("id") or attrs.get("id") or "").strip()
+    media_hash = str(attrs.get("hash") or "").strip()
+    updated_at = str(attrs.get("updatedAt") or "").strip()
+    raw_url = str(attrs.get("url") or "").strip()
+    url_source = raw_url or (pdf_url or "")
+    url_key = extract_pdf_url_suffix(url_source) or url_source.strip()
+
+    parts: List[str] = []
+    if media_doc_id:
+        parts.append(f"doc_id={media_doc_id}")
+    elif media_id:
+        parts.append(f"id={media_id}")
+    if media_hash:
+        parts.append(f"hash={media_hash}")
+    if updated_at:
+        parts.append(f"updated={updated_at}")
+    if url_key:
+        parts.append(f"url={url_key}")
+
+    return "|".join(parts)
 
 
 class StrapiAckClient:
@@ -243,6 +297,7 @@ class StrapiAckClient:
                     "populate[pdfFile][fields][2]": "hash",
                     "populate[pdfFile][fields][3]": "mime",
                     "populate[pdfFile][fields][4]": "size",
+                    "populate[pdfFile][fields][5]": "updatedAt",
                 }
                 response = client.get(
                     f"{self.api_url}/publications",
@@ -272,6 +327,8 @@ class StrapiAckClient:
                         "title": attrs.get("title") or document_id,
                         "pdf_path": pdf_url,
                         "strapi_hash": extract_media_hash(pdf_media),
+                        "attachment_version": extract_media_identity(pdf_media, pdf_url),
+                        "pdf_size_kb": extract_media_size_kb(pdf_media),
                     }
 
                 meta = payload.get("meta", {}).get("pagination", {})

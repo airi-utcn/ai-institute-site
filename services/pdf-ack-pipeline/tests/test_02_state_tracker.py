@@ -3,7 +3,9 @@ Unit tests for SQLite3 StateTracker (state_tracker.py).
 Verifies:
 - State transitions (QUEUED -> timeout retry -> COMPLETED -> SYNCED_TO_STRAPI / FAILED)
 - Retry limits
-- SHA-256 changes triggering reprocessing
+- SHA-256 and attachment_version changes triggering reprocessing
+- Pre-download skip check (`should_skip_before_download`)
+- Strict result identity validation (`validate_result_identity`)
 - Stale recovery, unsynced completed lookup, and listing
 - WAL journal mode and persistent reads across connections
 """
@@ -25,29 +27,44 @@ class TestStateTracker(unittest.TestCase):
 
             paper_id = "paper-100"
             file_hash = compute_text_sha256("content-v1")
+            att_v1 = "id=10|hash=h1|url=/uploads/p100.pdf"
 
             # Initially unprocessed
+            self.assertFalse(tracker.should_skip_before_download(paper_id, att_v1))
             self.assertFalse(tracker.is_already_processed(paper_id, file_hash))
             self.assertIsNone(tracker.get_record(paper_id))
 
             # Mark as QUEUED (attempt 1)
-            attempt = tracker.mark_as_queued(paper_id, file_hash, "http://strapi/uploads/p100.pdf")
+            attempt = tracker.mark_as_queued(
+                paper_id,
+                file_hash,
+                "http://strapi/uploads/p100.pdf",
+                attachment_version=att_v1,
+            )
             self.assertEqual(attempt, 1)
-            # Immediately considered in progress
+            # Immediately considered in progress (both by hash and pre-download check)
             self.assertTrue(tracker.is_already_processed(paper_id, file_hash))
+            self.assertTrue(tracker.should_skip_before_download(paper_id, att_v1))
 
             # Let it time out
             time.sleep(1.1)
-            # Should become eligible for retry (is_already_processed returns False)
+            # Should become eligible for retry (returns False)
+            self.assertFalse(tracker.should_skip_before_download(paper_id, att_v1))
             self.assertFalse(tracker.is_already_processed(paper_id, file_hash))
 
             # Attempt 2
-            attempt = tracker.mark_as_queued(paper_id, file_hash, "http://strapi/uploads/p100.pdf")
+            attempt = tracker.mark_as_queued(
+                paper_id,
+                file_hash,
+                "http://strapi/uploads/p100.pdf",
+                attachment_version=att_v1,
+            )
             self.assertEqual(attempt, 2)
 
             # Let it time out again -> max_retries (2) reached, no more retries
             time.sleep(1.1)
             self.assertTrue(tracker.is_already_processed(paper_id, file_hash))
+            self.assertTrue(tracker.should_skip_before_download(paper_id, att_v1))
 
             # Complete paper (Step 1: saved in SQLite)
             tracker.mark_as_completed(
@@ -55,14 +72,17 @@ class TestStateTracker(unittest.TestCase):
                 file_hash=file_hash,
                 ack_text="Funded by Horizon 2020 grant 12345.",
                 score=0.954,
+                attachment_version=att_v1,
             )
             rec = tracker.get_record(paper_id)
             self.assertIsNotNone(rec)
             self.assertEqual(rec["status"], PaperStatus.COMPLETED)
             self.assertEqual(rec["pdf_path"], "http://strapi/uploads/p100.pdf")
+            self.assertEqual(rec["attachment_version"], att_v1)
             self.assertAlmostEqual(rec["confidence_score"], 0.954, places=3)
             self.assertIn("12345", rec["acknowledgment_text"])
             self.assertTrue(tracker.is_already_processed(paper_id, file_hash))
+            self.assertTrue(tracker.should_skip_before_download(paper_id, att_v1))
 
             # Appears in unsynced completed papers before Strapi confirmation
             unsynced = tracker.get_unsynced_completed_papers()
@@ -70,15 +90,36 @@ class TestStateTracker(unittest.TestCase):
             self.assertEqual(unsynced[0]["paper_id"], paper_id)
 
             # Confirm synced to Strapi (Step 3: status becomes SYNCED_TO_STRAPI)
-            tracker.mark_as_synced_to_strapi(paper_id)
+            self.assertTrue(tracker.mark_as_synced_to_strapi(paper_id, expected_file_hash=file_hash))
             rec_synced = tracker.get_record(paper_id)
             self.assertEqual(rec_synced["status"], PaperStatus.SYNCED_TO_STRAPI)
             self.assertTrue(tracker.is_already_processed(paper_id, file_hash))
+            self.assertTrue(tracker.should_skip_before_download(paper_id, att_v1))
             self.assertEqual(len(tracker.get_unsynced_completed_papers()), 0)
 
-            # If hash changes (PDF was edited on Strapi), it is NOT considered processed!
+            # If hash or attachment_version changes (PDF was replaced on Strapi), NOT skipped!
             new_hash = compute_text_sha256("content-v2-updated")
+            att_v2 = "id=11|hash=h2|url=/uploads/p100_v2.pdf"
+            self.assertFalse(tracker.should_skip_before_download(paper_id, att_v2))
             self.assertFalse(tracker.is_already_processed(paper_id, new_hash))
+
+    def test_validate_result_identity_rejects_stale_and_unqueued(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            db_path = Path(tmp_dir) / "processed_papers.db"
+            tracker = StateTracker(db_path=db_path)
+
+            # Unqueued paper rejected
+            self.assertFalse(tracker.validate_result_identity("unknown-doc", "hash-1"))
+
+            # Queue v1, then replace with v2
+            tracker.mark_as_queued("doc-1", "hash-v1", "http://strapi/v1.pdf", attachment_version="v1")
+            tracker.mark_as_queued("doc-1", "hash-v2", "http://strapi/v2.pdf", attachment_version="v2")
+
+            # Stale v1 result must be rejected
+            self.assertFalse(tracker.validate_result_identity("doc-1", "hash-v1", "v1"))
+            self.assertFalse(tracker.validate_result_identity("doc-1", "hash-v2", "v1"))
+            # Active v2 result is accepted
+            self.assertTrue(tracker.validate_result_identity("doc-1", "hash-v2", "v2"))
 
     def test_failed_state_and_stale_recovery(self) -> None:
         with tempfile.TemporaryDirectory() as tmp_dir:
@@ -120,13 +161,23 @@ class TestStateTracker(unittest.TestCase):
             self.assertEqual(records[0]["paper_id"], "p1")
             self.assertEqual(records[0]["status"], PaperStatus.COMPLETED)
 
-            # Verify pdf_path is backfilled if previously empty
+            # Verify pdf_path and attachment_version are backfilled if previously empty
             self.assertTrue(
-                tracker2.is_already_processed("p1", "h1", pdf_path="https://airi.utcluj.ro/strapi/uploads/p1.pdf")
+                tracker2.is_already_processed(
+                    "p1",
+                    "h1",
+                    pdf_path="https://airi.utcluj.ro/strapi/uploads/p1.pdf",
+                    attachment_version="hash=h1|url=/uploads/p1.pdf",
+                )
+            )
+            updated_rec = tracker2.get_record("p1")
+            self.assertEqual(
+                updated_rec["pdf_path"],
+                "https://airi.utcluj.ro/strapi/uploads/p1.pdf",
             )
             self.assertEqual(
-                tracker2.get_record("p1")["pdf_path"],
-                "https://airi.utcluj.ro/strapi/uploads/p1.pdf",
+                updated_rec["attachment_version"],
+                "hash=h1|url=/uploads/p1.pdf",
             )
 
 

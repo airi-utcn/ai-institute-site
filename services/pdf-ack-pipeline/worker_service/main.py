@@ -136,6 +136,7 @@ def process_task(
             paper_id=task.paper_id,
             pdf_path=task.pdf_path,
             file_hash=task.file_hash,
+            attachment_version=task.attachment_version,
             status=TaskStatus.SUCCESS,
             acknowledgment_text=ack_text,
             confidence_score=best_confidence,
@@ -147,6 +148,7 @@ def process_task(
             paper_id=task.paper_id,
             pdf_path=task.pdf_path,
             file_hash=task.file_hash,
+            attachment_version=task.attachment_version,
             status=TaskStatus.FAILED,
             acknowledgment_text=None,
             confidence_score=None,
@@ -164,8 +166,11 @@ def run_worker(
     cleanly once the batch limit is reached or the queue has been empty for
     `idle_exit_seconds` so the container returns to lightweight `cron -f` mode.
     """
-    signal.signal(signal.SIGINT, _handle_shutdown)
+    global _running
+    _running = True
+
     signal.signal(signal.SIGTERM, _handle_shutdown)
+    signal.signal(signal.SIGINT, _handle_shutdown)
 
     effective_limit = (
         max_papers if max_papers is not None else settings.ack_max_papers_per_run

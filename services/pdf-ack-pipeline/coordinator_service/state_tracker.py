@@ -23,7 +23,9 @@ def _utc_iso_now() -> str:
 class StateTracker:
     """
     Manages the SQLite3 state database (`processed_papers.db`) shared with the `sqlite_db` container.
-    Prevents duplicate processing, tracks Strapi synchronization (`SYNCED_TO_STRAPI`),
+    Prevents duplicate processing, tracks Strapi attachment versions (`attachment_version`) so
+    unchanged PDFs are skipped before downloading, enforces strict `(paper_id, file_hash)`
+    matching for incoming worker results, tracks Strapi synchronization (`SYNCED_TO_STRAPI`),
     and handles automatic retry eligibility when tasks time out or fail.
     """
 
@@ -66,6 +68,7 @@ class StateTracker:
                 CREATE TABLE IF NOT EXISTS processed_papers (
                     paper_id TEXT PRIMARY KEY,
                     pdf_path TEXT NOT NULL DEFAULT '',
+                    attachment_version TEXT NOT NULL DEFAULT '',
                     file_hash TEXT NOT NULL,
                     status TEXT NOT NULL,
                     acknowledgment_text TEXT,
@@ -82,6 +85,10 @@ class StateTracker:
                 conn.execute(
                     "ALTER TABLE processed_papers ADD COLUMN pdf_path TEXT NOT NULL DEFAULT '';"
                 )
+            if existing_cols and "attachment_version" not in existing_cols:
+                conn.execute(
+                    "ALTER TABLE processed_papers ADD COLUMN attachment_version TEXT NOT NULL DEFAULT '';"
+                )
             conn.execute(
                 "CREATE INDEX IF NOT EXISTS idx_processed_papers_status ON processed_papers(status);"
             )
@@ -96,30 +103,42 @@ class StateTracker:
             ).fetchone()
             return dict(row) if row is not None else None
 
-    def is_already_processed(self, paper_id: str, file_hash: str, pdf_path: str = "") -> bool:
-        """
-        Returns True if the paper with `file_hash` should be skipped:
-        - COMPLETED or SYNCED_TO_STRAPI with the same `file_hash` -> True (already done)
-        - QUEUED with the same `file_hash` and within `retry_timeout_seconds` -> True (currently in progress)
-        - QUEUED past `retry_timeout_seconds` or FAILED -> False if `retry_count < max_retries` (triggers retry!),
-          otherwise True (exhausted max retries).
-        """
-        record = self.get_record(paper_id)
-        if record is None:
-            return False
+    def _backfill_metadata_if_missing(
+        self,
+        record: Dict[str, Any],
+        pdf_path: str = "",
+        attachment_version: str = "",
+    ) -> None:
+        paper_id = record["paper_id"]
+        new_pdf_path = pdf_path if (pdf_path and not record.get("pdf_path")) else None
+        new_version = (
+            attachment_version
+            if (attachment_version and record.get("attachment_version") != attachment_version)
+            else None
+        )
+        if not new_pdf_path and not new_version:
+            return
 
-        if pdf_path and not record.get("pdf_path"):
-            with closing(self._connect()) as conn:
+        with closing(self._connect()) as conn:
+            if new_pdf_path and new_version:
+                conn.execute(
+                    "UPDATE processed_papers SET pdf_path = ?, attachment_version = ? WHERE paper_id = ?;",
+                    (new_pdf_path, new_version, paper_id),
+                )
+            elif new_pdf_path:
                 conn.execute(
                     "UPDATE processed_papers SET pdf_path = ? WHERE paper_id = ?;",
-                    (pdf_path, paper_id),
+                    (new_pdf_path, paper_id),
                 )
-                conn.commit()
+            elif new_version:
+                conn.execute(
+                    "UPDATE processed_papers SET attachment_version = ? WHERE paper_id = ?;",
+                    (new_version, paper_id),
+                )
+            conn.commit()
 
-        # If the PDF file itself changed (different SHA-256), re-process it from scratch
-        if record["file_hash"] != file_hash:
-            return False
-
+    def _evaluate_record_skip_status(self, record: Dict[str, Any]) -> bool:
+        paper_id = record["paper_id"]
         status = record["status"]
         retry_count = int(record.get("retry_count") or 0)
 
@@ -162,7 +181,118 @@ class StateTracker:
 
         return False
 
-    def mark_as_queued(self, paper_id: str, file_hash: str, pdf_path: str = "") -> int:
+    def should_skip_before_download(
+        self,
+        paper_id: str,
+        attachment_version: str,
+        pdf_path: str = "",
+    ) -> bool:
+        """
+        Checks stored Strapi attachment identity (`attachment_version`) BEFORE downloading
+        or streaming the PDF over HTTP. Returns True if the paper's attachment has not
+        changed in Strapi and does not require (re-)processing.
+        """
+        if not attachment_version:
+            return False
+
+        record = self.get_record(paper_id)
+        if record is None:
+            return False
+
+        stored_version = record.get("attachment_version") or ""
+        if not stored_version or stored_version != attachment_version:
+            return False
+
+        self._backfill_metadata_if_missing(record, pdf_path=pdf_path)
+        return self._evaluate_record_skip_status(record)
+
+    def is_already_processed(
+        self,
+        paper_id: str,
+        file_hash: str,
+        pdf_path: str = "",
+        attachment_version: str = "",
+    ) -> bool:
+        """
+        Returns True if the paper with `file_hash` should be skipped:
+        - COMPLETED or SYNCED_TO_STRAPI with the same `file_hash` -> True (already done)
+        - QUEUED with the same `file_hash` and within `retry_timeout_seconds` -> True (currently in progress)
+        - QUEUED past `retry_timeout_seconds` or FAILED -> False if `retry_count < max_retries` (triggers retry!),
+          otherwise True (exhausted max retries).
+        """
+        record = self.get_record(paper_id)
+        if record is None:
+            return False
+
+        # If the PDF file itself changed (different SHA-256), re-process it from scratch
+        if record["file_hash"] != file_hash:
+            return False
+
+        self._backfill_metadata_if_missing(
+            record,
+            pdf_path=pdf_path,
+            attachment_version=attachment_version,
+        )
+        return self._evaluate_record_skip_status(record)
+
+    def validate_result_identity(
+        self,
+        paper_id: str,
+        file_hash: str,
+        attachment_version: str = "",
+    ) -> bool:
+        """
+        Verifies that a ResultMessage arriving from `results_queue` corresponds to the
+        currently tracked version (`paper_id`, `file_hash`, and `attachment_version`) in SQLite.
+        Prevents late/stale worker results from overwriting a newer queued PDF or syncing
+        outdated acknowledgments to Strapi.
+        """
+        record = self.get_record(paper_id)
+        if record is None:
+            logger.warning(
+                "[UNMATCHED RESULT] Ignoring result for unknown/unqueued paper_id='%s' (hash=%s...).",
+                paper_id,
+                (file_hash or "")[:12],
+            )
+            return False
+
+        expected_hash = record.get("file_hash") or ""
+        if not file_hash or expected_hash != file_hash:
+            logger.warning(
+                "[STALE RESULT] Ignoring outdated result for paper_id='%s': result hash='%s...' != active hash='%s...'.",
+                paper_id,
+                (file_hash or "")[:12],
+                expected_hash[:12],
+            )
+            return False
+
+        expected_version = record.get("attachment_version") or ""
+        if expected_version and attachment_version and expected_version != attachment_version:
+            logger.warning(
+                "[STALE RESULT] Ignoring outdated result for paper_id='%s': result attachment='%s' != active='%s'.",
+                paper_id,
+                attachment_version,
+                expected_version,
+            )
+            return False
+
+        if record.get("status") == PaperStatus.SYNCED_TO_STRAPI:
+            logger.info(
+                "Ignoring duplicate result for already-synced paper_id='%s' (hash=%s...).",
+                paper_id,
+                file_hash[:12],
+            )
+            return False
+
+        return True
+
+    def mark_as_queued(
+        self,
+        paper_id: str,
+        file_hash: str,
+        pdf_path: str = "",
+        attachment_version: str = "",
+    ) -> int:
         """
         Marks the PDF as QUEUED in SQLite3.
         If re-queuing an existing record with the same hash, increments `retry_count`.
@@ -172,7 +302,14 @@ class StateTracker:
         now_iso = _utc_iso_now()
         existing = self.get_record(paper_id)
 
-        if existing is None or existing["file_hash"] != file_hash:
+        version_changed = bool(
+            existing
+            and attachment_version
+            and existing.get("attachment_version")
+            and existing["attachment_version"] != attachment_version
+        )
+
+        if existing is None or existing["file_hash"] != file_hash or version_changed:
             retry_count = 1
         elif existing["status"] in (PaperStatus.COMPLETED, PaperStatus.SYNCED_TO_STRAPI):
             retry_count = 1
@@ -185,23 +322,38 @@ class StateTracker:
             conn.execute(
                 """
                 INSERT INTO processed_papers (
-                    paper_id, pdf_path, file_hash, status,
+                    paper_id, pdf_path, attachment_version, file_hash, status,
                     acknowledgment_text, confidence_score,
                     retry_count, error_message, queued_at, completed_at, updated_at
                 )
-                VALUES (?, ?, ?, ?, NULL, NULL, ?, NULL, ?, NULL, ?)
+                VALUES (?, ?, ?, ?, ?, NULL, NULL, ?, NULL, ?, NULL, ?)
                 ON CONFLICT(paper_id) DO UPDATE SET
                     pdf_path = CASE WHEN excluded.pdf_path != '' THEN excluded.pdf_path ELSE processed_papers.pdf_path END,
+                    attachment_version = CASE
+                        WHEN excluded.attachment_version != '' THEN excluded.attachment_version
+                        WHEN excluded.file_hash = processed_papers.file_hash THEN processed_papers.attachment_version
+                        ELSE ''
+                    END,
                     file_hash = excluded.file_hash,
                     status = excluded.status,
+                    acknowledgment_text = CASE
+                        WHEN excluded.file_hash = processed_papers.file_hash THEN processed_papers.acknowledgment_text
+                        ELSE NULL
+                    END,
+                    confidence_score = CASE
+                        WHEN excluded.file_hash = processed_papers.file_hash THEN processed_papers.confidence_score
+                        ELSE NULL
+                    END,
                     retry_count = excluded.retry_count,
                     error_message = NULL,
                     queued_at = excluded.queued_at,
+                    completed_at = NULL,
                     updated_at = excluded.updated_at;
                 """,
                 (
                     paper_id,
                     resolved_pdf_path,
+                    attachment_version or "",
                     file_hash,
                     PaperStatus.QUEUED,
                     retry_count,
@@ -228,6 +380,7 @@ class StateTracker:
         ack_text: Optional[str],
         score: Optional[float],
         pdf_path: str = "",
+        attachment_version: str = "",
     ) -> None:
         """Saves the extracted acknowledgment text and PDF link, marking the PDF as COMPLETED in SQLite."""
         now_iso = _utc_iso_now()
@@ -235,13 +388,18 @@ class StateTracker:
             conn.execute(
                 """
                 INSERT INTO processed_papers (
-                    paper_id, pdf_path, file_hash, status,
+                    paper_id, pdf_path, attachment_version, file_hash, status,
                     acknowledgment_text, confidence_score,
                     retry_count, error_message, queued_at, completed_at, updated_at
                 )
-                VALUES (?, ?, ?, ?, ?, ?, 1, NULL, ?, ?, ?)
+                VALUES (?, ?, ?, ?, ?, ?, ?, 1, NULL, ?, ?, ?)
                 ON CONFLICT(paper_id) DO UPDATE SET
                     pdf_path = CASE WHEN excluded.pdf_path != '' THEN excluded.pdf_path ELSE processed_papers.pdf_path END,
+                    attachment_version = CASE
+                        WHEN excluded.attachment_version != '' THEN excluded.attachment_version
+                        WHEN excluded.file_hash = processed_papers.file_hash THEN processed_papers.attachment_version
+                        ELSE ''
+                    END,
                     file_hash = excluded.file_hash,
                     status = excluded.status,
                     acknowledgment_text = excluded.acknowledgment_text,
@@ -253,6 +411,7 @@ class StateTracker:
                 (
                     paper_id,
                     pdf_path or "",
+                    attachment_version or "",
                     file_hash,
                     PaperStatus.COMPLETED,
                     ack_text,
@@ -272,24 +431,47 @@ class StateTracker:
             ack_text is not None,
         )
 
-    def mark_as_synced_to_strapi(self, paper_id: str) -> None:
+    def mark_as_synced_to_strapi(
+        self,
+        paper_id: str,
+        expected_file_hash: Optional[str] = None,
+    ) -> bool:
         """
         Updates the record status from COMPLETED to SYNCED_TO_STRAPI after the extracted
         acknowledgment has been successfully written to the corresponding Strapi publication.
+        When `expected_file_hash` is provided, only promotes the row if its `file_hash` still matches.
         """
         now_iso = _utc_iso_now()
         with closing(self._connect()) as conn:
-            conn.execute(
-                """
-                UPDATE processed_papers
-                SET status = ?, updated_at = ?
-                WHERE paper_id = ?;
-                """,
-                (PaperStatus.SYNCED_TO_STRAPI, now_iso, paper_id),
-            )
+            if expected_file_hash is not None:
+                cursor = conn.execute(
+                    """
+                    UPDATE processed_papers
+                    SET status = ?, updated_at = ?
+                    WHERE paper_id = ? AND file_hash = ?;
+                    """,
+                    (PaperStatus.SYNCED_TO_STRAPI, now_iso, paper_id, expected_file_hash),
+                )
+            else:
+                cursor = conn.execute(
+                    """
+                    UPDATE processed_papers
+                    SET status = ?, updated_at = ?
+                    WHERE paper_id = ?;
+                    """,
+                    (PaperStatus.SYNCED_TO_STRAPI, now_iso, paper_id),
+                )
             conn.commit()
+            updated = cursor.rowcount > 0
 
-        logger.info("Marked paper_id='%s' as SYNCED_TO_STRAPI in SQLite.", paper_id)
+        if updated:
+            logger.info("Marked paper_id='%s' as SYNCED_TO_STRAPI in SQLite.", paper_id)
+        else:
+            logger.warning(
+                "Skipped marking paper_id='%s' as SYNCED_TO_STRAPI because row or file_hash changed.",
+                paper_id,
+            )
+        return updated
 
     def mark_as_failed(
         self,
@@ -297,30 +479,55 @@ class StateTracker:
         file_hash: str,
         error_message: Optional[str] = None,
         pdf_path: str = "",
+        attachment_version: str = "",
     ) -> None:
-        """Marks a processing attempt as FAILED while preserving retry_count and pdf_path for future retries."""
+        """Marks a processing attempt as FAILED while preserving or incrementing retry_count."""
         now_iso = _utc_iso_now()
+        existing = self.get_record(paper_id)
+
+        if existing is None:
+            next_retry_count = 1
+        elif existing.get("status") == PaperStatus.QUEUED and existing.get("file_hash") == file_hash:
+            # Already incremented when marked QUEUED
+            next_retry_count = max(1, int(existing.get("retry_count") or 1))
+        elif (
+            existing.get("file_hash") == file_hash
+            and (not attachment_version or existing.get("attachment_version") in ("", attachment_version))
+        ):
+            # Failed before reaching QUEUED (e.g. download/fingerprint failure) on same version
+            next_retry_count = int(existing.get("retry_count") or 0) + 1
+        else:
+            next_retry_count = 1
+
         with closing(self._connect()) as conn:
             conn.execute(
                 """
                 INSERT INTO processed_papers (
-                    paper_id, pdf_path, file_hash, status,
+                    paper_id, pdf_path, attachment_version, file_hash, status,
                     acknowledgment_text, confidence_score,
                     retry_count, error_message, queued_at, completed_at, updated_at
                 )
-                VALUES (?, ?, ?, ?, NULL, NULL, 1, ?, ?, NULL, ?)
+                VALUES (?, ?, ?, ?, ?, NULL, NULL, ?, ?, ?, NULL, ?)
                 ON CONFLICT(paper_id) DO UPDATE SET
                     pdf_path = CASE WHEN excluded.pdf_path != '' THEN excluded.pdf_path ELSE processed_papers.pdf_path END,
+                    attachment_version = CASE
+                        WHEN excluded.attachment_version != '' THEN excluded.attachment_version
+                        WHEN excluded.file_hash = processed_papers.file_hash THEN processed_papers.attachment_version
+                        ELSE ''
+                    END,
                     file_hash = excluded.file_hash,
                     status = excluded.status,
+                    retry_count = excluded.retry_count,
                     error_message = excluded.error_message,
                     updated_at = excluded.updated_at;
                 """,
                 (
                     paper_id,
                     pdf_path or "",
+                    attachment_version or "",
                     file_hash,
                     PaperStatus.FAILED,
+                    next_retry_count,
                     error_message or "Worker processing failed or timed out",
                     time.time(),
                     now_iso,

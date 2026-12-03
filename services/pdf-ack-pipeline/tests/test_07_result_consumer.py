@@ -1,11 +1,13 @@
 """
 Unit tests for result_consumer.py in coordinator_service.
 Verifies:
-- apply_result_message saves to SQLite3 first (COMPLETED), then syncs to Strapi via PDF link
+- apply_result_message validates `(paper_id, file_hash, attachment_version)` against SQLite
+  BEFORE persisting anything, rejecting late/stale hashes and unqueued papers
+- apply_result_message saves to SQLite3 first (COMPLETED), then syncs to Strapi
   and promotes SQLite3 status to SYNCED_TO_STRAPI when acknowledgment_text is present
 - Papers without acknowledgment_text remain COMPLETED in SQLite3 without calling Strapi PUT
 - drain_results_queue drains multiple pending messages
-- wait_for_paper_result waits for a specific paper and respects timeout
+- wait_for_paper_result ignores late/stale hashes for the same paper_id and returns the matching hash
 """
 
 import tempfile
@@ -32,20 +34,28 @@ class TestResultConsumer(unittest.TestCase):
             mock_strapi = MagicMock()
             mock_strapi.sync_acknowledgment_by_pdf_url.return_value = "strapi-doc-123"
 
-            # 1. Paper WITH acknowledgment -> saved in SQLite, sent to Strapi by pdf_path, confirmed as SYNCED_TO_STRAPI
+            # 1. Paper WITH acknowledgment -> queued first, saved in SQLite, sent to Strapi, confirmed as SYNCED_TO_STRAPI
+            tracker.mark_as_queued(
+                "test-hashed-id-999",
+                "hash-succ",
+                "https://airi.utcluj.ro/strapi/uploads/succ.pdf",
+                attachment_version="id=1|hash=succ",
+            )
             success_res = ResultMessage(
                 paper_id="test-hashed-id-999",
                 pdf_path="https://airi.utcluj.ro/strapi/uploads/succ.pdf",
                 file_hash="hash-succ",
+                attachment_version="id=1|hash=succ",
                 status=TaskStatus.SUCCESS,
                 acknowledgment_text="Thank you European Commission.",
                 confidence_score=0.94,
             )
-            apply_result_message(success_res, tracker, strapi_client=mock_strapi)
+            self.assertTrue(apply_result_message(success_res, tracker, strapi_client=mock_strapi))
 
             mock_strapi.sync_acknowledgment_by_pdf_url.assert_called_once_with(
                 pdf_path="https://airi.utcluj.ro/strapi/uploads/succ.pdf",
                 acknowledgment_text="Thank you European Commission.",
+                fallback_document_id="test-hashed-id-999",
             )
             rec = tracker.get_record("test-hashed-id-999")
             self.assertIsNotNone(rec)
@@ -55,6 +65,11 @@ class TestResultConsumer(unittest.TestCase):
 
             # 2. Paper WITHOUT acknowledgment -> stays COMPLETED in SQLite, no Strapi call made
             mock_strapi.reset_mock()
+            tracker.mark_as_queued(
+                "paper-no-ack",
+                "hash-no-ack",
+                "https://airi.utcluj.ro/strapi/uploads/no_ack.pdf",
+            )
             no_ack_res = ResultMessage(
                 paper_id="paper-no-ack",
                 pdf_path="https://airi.utcluj.ro/strapi/uploads/no_ack.pdf",
@@ -63,12 +78,17 @@ class TestResultConsumer(unittest.TestCase):
                 acknowledgment_text=None,
                 confidence_score=None,
             )
-            apply_result_message(no_ack_res, tracker, strapi_client=mock_strapi)
+            self.assertTrue(apply_result_message(no_ack_res, tracker, strapi_client=mock_strapi))
             mock_strapi.sync_acknowledgment_by_pdf_url.assert_not_called()
             rec_no_ack = tracker.get_record("paper-no-ack")
             self.assertEqual(rec_no_ack["status"], PaperStatus.COMPLETED)
 
             # 3. Failed paper -> marked FAILED
+            tracker.mark_as_queued(
+                "paper-fail",
+                "hash-fail",
+                "https://airi.utcluj.ro/strapi/uploads/fail.pdf",
+            )
             fail_res = ResultMessage(
                 paper_id="paper-fail",
                 pdf_path="https://airi.utcluj.ro/strapi/uploads/fail.pdf",
@@ -76,13 +96,85 @@ class TestResultConsumer(unittest.TestCase):
                 status=TaskStatus.FAILED,
                 error_message="Encrypted PDF document",
             )
-            apply_result_message(fail_res, tracker, strapi_client=mock_strapi)
+            self.assertTrue(apply_result_message(fail_res, tracker, strapi_client=mock_strapi))
 
             rec_fail = tracker.get_record("paper-fail")
             self.assertIsNotNone(rec_fail)
             self.assertEqual(rec_fail["status"], PaperStatus.FAILED)
             self.assertEqual(rec_fail["pdf_path"], "https://airi.utcluj.ro/strapi/uploads/fail.pdf")
             self.assertEqual(rec_fail["error_message"], "Encrypted PDF document")
+
+    def test_late_stale_result_cannot_overwrite_newer_queued_hash(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            db_path = Path(tmp_dir) / "processed_papers.db"
+            tracker = StateTracker(db_path=db_path)
+            bridge = InMemoryQueueBridge(auto_run_worker=False)
+
+            mock_strapi = MagicMock()
+            mock_strapi.sync_acknowledgment_by_pdf_url.return_value = "doc-77"
+
+            # Queue old version first, then re-queue new version for the same paper_id
+            tracker.mark_as_queued(
+                "doc-77",
+                "old-hash-v1",
+                "https://airi.utcluj.ro/strapi/uploads/v1.pdf",
+                attachment_version="id=10|hash=v1",
+            )
+            tracker.mark_as_queued(
+                "doc-77",
+                "new-hash-v2",
+                "https://airi.utcluj.ro/strapi/uploads/v2.pdf",
+                attachment_version="id=11|hash=v2",
+            )
+
+            # Deliver late v1 result first, followed by current v2 result
+            bridge.push_result(
+                ResultMessage(
+                    paper_id="doc-77",
+                    pdf_path="https://airi.utcluj.ro/strapi/uploads/v1.pdf",
+                    file_hash="old-hash-v1",
+                    attachment_version="id=10|hash=v1",
+                    status=TaskStatus.SUCCESS,
+                    acknowledgment_text="Outdated grant text from v1.",
+                    confidence_score=0.95,
+                )
+            )
+            bridge.push_result(
+                ResultMessage(
+                    paper_id="doc-77",
+                    pdf_path="https://airi.utcluj.ro/strapi/uploads/v2.pdf",
+                    file_hash="new-hash-v2",
+                    attachment_version="id=11|hash=v2",
+                    status=TaskStatus.SUCCESS,
+                    acknowledgment_text="Fresh grant text from v2.",
+                    confidence_score=0.98,
+                )
+            )
+
+            matched = wait_for_paper_result(
+                expected_paper_id="doc-77",
+                queue=bridge,
+                tracker=tracker,
+                timeout_seconds=1,
+                poll_interval=0.02,
+                strapi_client=mock_strapi,
+                expected_file_hash="new-hash-v2",
+                expected_attachment_version="id=11|hash=v2",
+            )
+
+            self.assertIsNotNone(matched)
+            self.assertEqual(matched.file_hash, "new-hash-v2")
+            # Strapi must ONLY be called once with v2's acknowledgment, never v1!
+            mock_strapi.sync_acknowledgment_by_pdf_url.assert_called_once_with(
+                pdf_path="https://airi.utcluj.ro/strapi/uploads/v2.pdf",
+                acknowledgment_text="Fresh grant text from v2.",
+                fallback_document_id="doc-77",
+            )
+            rec = tracker.get_record("doc-77")
+            self.assertEqual(rec["file_hash"], "new-hash-v2")
+            self.assertEqual(rec["attachment_version"], "id=11|hash=v2")
+            self.assertEqual(rec["acknowledgment_text"], "Fresh grant text from v2.")
+            self.assertEqual(rec["status"], PaperStatus.SYNCED_TO_STRAPI)
 
     def test_drain_results_queue(self) -> None:
         with tempfile.TemporaryDirectory() as tmp_dir:
@@ -91,6 +183,7 @@ class TestResultConsumer(unittest.TestCase):
             bridge = InMemoryQueueBridge(auto_run_worker=False)
 
             for i in range(3):
+                tracker.mark_as_queued(f"paper-{i}", f"hash-{i}", f"http://strapi/p{i}.pdf")
                 bridge.push_result(
                     ResultMessage(
                         paper_id=f"paper-{i}",
@@ -101,9 +194,21 @@ class TestResultConsumer(unittest.TestCase):
                     )
                 )
 
+            # Also push an unqueued rogue result -> must be ignored
+            bridge.push_result(
+                ResultMessage(
+                    paper_id="rogue-untracked",
+                    file_hash="hash-rogue",
+                    status=TaskStatus.SUCCESS,
+                    acknowledgment_text="Rogue ack",
+                    confidence_score=0.9,
+                )
+            )
+
             drained = drain_results_queue(bridge, tracker)
             self.assertEqual(drained, 3)
             self.assertEqual(len(tracker.list_all()), 3)
+            self.assertIsNone(tracker.get_record("rogue-untracked"))
 
     def test_wait_for_paper_result_timeout(self) -> None:
         with tempfile.TemporaryDirectory() as tmp_dir:

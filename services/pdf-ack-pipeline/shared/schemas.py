@@ -15,6 +15,10 @@ class TaskMessage(BaseModel):
     paper_id: str = Field(..., description="Unique identifier of the paper (e.g., Strapi documentId or OpenAlex ID)")
     pdf_path: str = Field(..., description="Full URL or file path to the PDF")
     file_hash: str = Field(..., description="SHA-256 fingerprint of the PDF file")
+    attachment_version: str = Field(
+        default="",
+        description="Canonical Strapi media identity/version at the time the task was queued",
+    )
 
 
 class ResultMessage(BaseModel):
@@ -23,6 +27,10 @@ class ResultMessage(BaseModel):
     paper_id: str = Field(..., description="Unique identifier of the paper")
     pdf_path: str = Field(default="", description="Full URL or file path to the processed PDF")
     file_hash: str = Field(..., description="SHA-256 fingerprint of the processed PDF file")
+    attachment_version: str = Field(
+        default="",
+        description="Canonical Strapi media identity/version echoed from the originating TaskMessage",
+    )
     status: TaskStatus = Field(..., description="Processing outcome ('success' or 'failed')")
     acknowledgment_text: Optional[str] = Field(
         default=None,

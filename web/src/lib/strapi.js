@@ -2188,13 +2188,11 @@ export async function getDepartments(options = {}) {
 export async function getResearchThemes(options = {}) {
   try {
     const locale = typeof options === 'string' ? options : options?.locale;
-    const params = createParams({
-      sort: 'name:asc',
-      fields: ['name', 'slug', 'summary', 'color'],
+    return await fetchAllEntries('/research-themes', {
+      sort: ['name:asc', 'id:asc'],
+      fields: ['name', 'slug', 'summary', 'color', 'category'],
       locale,
     });
-    const data = await fetchAPI(`/research-themes?${params.toString()}`);
-    return data.data || [];
   } catch (error) {
     console.error('Failed to fetch research themes:', error);
     return [];

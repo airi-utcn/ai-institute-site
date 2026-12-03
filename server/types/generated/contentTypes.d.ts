@@ -5238,6 +5238,12 @@ export interface ApiResearchThemeResearchTheme
     };
   };
   attributes: {
+    category: Schema.Attribute.Enumeration<['basicResearch', 'appliedResearch']> &
+      Schema.Attribute.SetPluginOptions<{
+        i18n: {
+          localized: false;
+        };
+      }>;
     color: Schema.Attribute.String;
     createdAt: Schema.Attribute.DateTime;
     createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &

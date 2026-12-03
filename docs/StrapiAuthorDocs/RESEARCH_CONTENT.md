@@ -105,3 +105,10 @@ categorization** until an editor assigns a category and republishes them.
 
 Each theme has a **Name**, a **Summary**, a **Color** and links to **Projects** and
 **Publications**. Linking a theme from a project or publication is enough.
+
+To translate the page text, open **Content Manager → Research Page** and select
+the target language. Edit the themes title, subtitle, category headings, empty
+category message, and project and publication button labels, then publish that
+language. The title and subtitle also supply the page metadata. Empty fields
+use the published English text when available, then the built-in English copy.
+Translate individual names and summaries under **Research Theme**.

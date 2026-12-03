@@ -1,21 +1,51 @@
+import { cookies } from "next/headers";
+import { cache } from "react";
 import { canonical } from "@/lib/metadata";
-export const metadata = {
-  title: "Research Themes",
-  description: "Explore the core research themes and focus areas of the AI Research Institute at UTCN.",
-  alternates: canonical('/research/themes'),
+import { getResearchThemes, getSingleType } from "@/lib/strapi";
+import ThemesClient from "./themesClient";
+
+const DEFAULT_THEMES_COPY = {
+  themesTitle: "Research Themes",
+  themesSubtitle: "Explore the core research themes and focus areas of the AI Research Institute at UTCN.",
+  themesBasicResearchTitle: "Basic Research",
+  themesAppliedResearchTitle: "Applied Research",
+  themesUncategorizedTitle: "Themes awaiting categorization",
+  themesEmptyCategoryMessage: "No themes have been published in this category yet.",
+  themesViewProjectsLabel: "View Projects",
+  themesViewPublicationsLabel: "View Publications",
 };
 
-import { cookies } from "next/headers";
-import ThemesClient from "./themesClient";
-import { getResearchThemes, getSingleType } from "@/lib/strapi";
+const getThemesCopy = cache(async (locale) => {
+  const pageData = await getSingleType("research-page", locale);
+  const defaultFields = Object.entries(DEFAULT_THEMES_COPY);
+  const needsEnglish = locale !== "en" && !pageData?._isFallback
+    && defaultFields.some(([field]) => !pageData?.[field]?.trim());
+  const englishPage = needsEnglish ? await getSingleType("research-page", "en") : null;
+
+  return Object.fromEntries(defaultFields.map(([field, fallback]) => [
+    field,
+    pageData?.[field]?.trim() || englishPage?.[field]?.trim() || fallback,
+  ]));
+});
+
+export async function generateMetadata() {
+  const locale = (await cookies()).get("NEXT_LOCALE")?.value || "en";
+  const copy = await getThemesCopy(locale);
+
+  return {
+    title: copy.themesTitle,
+    description: copy.themesSubtitle,
+    alternates: canonical("/research/themes"),
+  };
+}
 
 export default async function ThemesPage() {
   const cookieStore = await cookies();
   const locale = cookieStore.get("NEXT_LOCALE")?.value || "en";
 
-  const [themes, pageData] = await Promise.all([
+  const [themes, copy] = await Promise.all([
     getResearchThemes({ locale }),
-    getSingleType("research-page", locale),
+    getThemesCopy(locale),
   ]);
 
   const normalizedThemes = Array.isArray(themes)
@@ -31,5 +61,5 @@ export default async function ThemesPage() {
       })
     : [];
 
-  return <ThemesClient themes={normalizedThemes} pageData={pageData} />;
+  return <ThemesClient themes={normalizedThemes} copy={copy} />;
 }

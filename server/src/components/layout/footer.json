@@ -16,6 +16,79 @@
         }
       }
     },
+    "contactEmail": {
+      "type": "email",
+      "pluginOptions": {
+        "i18n": {
+          "localized": true
+        }
+      }
+    },
+    "mapUrl": {
+      "type": "string",
+      "regex": "^https?://[^\\s]+$",
+      "pluginOptions": {
+        "i18n": {
+          "localized": true
+        }
+      }
+    },
+    "eutUrl": {
+      "type": "string",
+      "regex": "^https?://[^\\s]+$",
+      "pluginOptions": {
+        "i18n": {
+          "localized": true
+        }
+      }
+    },
+    "eertisUrl": {
+      "type": "string",
+      "regex": "^https?://[^\\s]+$",
+      "pluginOptions": {
+        "i18n": {
+          "localized": true
+        }
+      }
+    },
+    "socialLinks": {
+      "type": "component",
+      "repeatable": true,
+      "component": "layout.footer-social-link",
+      "pluginOptions": {
+        "i18n": {
+          "localized": true
+        }
+      }
+    },
+    "hideSocialLinks": {
+      "type": "boolean",
+      "default": false,
+      "pluginOptions": {
+        "i18n": {
+          "localized": true
+        }
+      }
+    },
+    "quickLinks": {
+      "type": "component",
+      "repeatable": true,
+      "component": "layout.footer-quick-link",
+      "pluginOptions": {
+        "i18n": {
+          "localized": true
+        }
+      }
+    },
+    "hideQuickLinks": {
+      "type": "boolean",
+      "default": false,
+      "pluginOptions": {
+        "i18n": {
+          "localized": true
+        }
+      }
+    },
     "addressLine1": {
       "type": "string",
       "default": "2 Observatorului Street,",

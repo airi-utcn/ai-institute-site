@@ -5746,6 +5746,26 @@ export interface ApiSearchPageSearchPage extends Struct.SingleTypeSchema {
           localized: true;
         };
       }>;
+    graphHelpBody: Schema.Attribute.RichText &
+      Schema.Attribute.SetPluginOptions<{
+        i18n: {
+          localized: true;
+        };
+      }>;
+    graphHelpLabel: Schema.Attribute.String &
+      Schema.Attribute.SetPluginOptions<{
+        i18n: {
+          localized: true;
+        };
+      }> &
+      Schema.Attribute.DefaultTo<'How the graph works'>;
+    graphHelpTitle: Schema.Attribute.String &
+      Schema.Attribute.SetPluginOptions<{
+        i18n: {
+          localized: true;
+        };
+      }> &
+      Schema.Attribute.DefaultTo<'How the graph works'>;
     graphTitle: Schema.Attribute.String &
       Schema.Attribute.SetPluginOptions<{
         i18n: {

@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Dense views stay readable: publications use square markers and only show their labels on hover, while people use a distinct colour and structural anchors and macro topics keep their labels.
   - Node-type filters now control the graph itself; hiding publications shows the membership, project, team, and department network, and removed types are also left out of the context added around each match.
   - Bounded graph views keep the scope root and every visible node connected: structural links outrank topic tags when the edge limit is reached, department scopes include their affiliated teams, projects, and laboratories, and the inspector distinguishes visible from total connections.
+  - The bounded-view note is now a **How the graph works** card explaining the per-view limits, ranking, and the paper-graph alternative. Its button label, title, and Markdown body are editable and localized on the Search Page single type.
   - New `GET /api/knowledge-graph` returns a bounded, cached projection with published content only; preview sessions bypass the shared cache.
   - Laboratory pages have a new **Graph** tab showing the union of explicitly linked publications and papers authored by the laboratory's members, with optional similarity and external co-author overlays.
 - **Richer publication details and author credits**:

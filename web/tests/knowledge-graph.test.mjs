@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import { EDGE_TYPES, NODE_TYPES, buildKnowledgeGraph, indexGraph } from '../src/lib/knowledge-graph/model.js';
 import { resolveScope } from '../src/lib/knowledge-graph/scope.js';
 import { parseGraphQuery, runKnowledgeGraphQuery } from '../src/lib/knowledge-graph/query.js';
+import { DEFAULT_GRAPH_HELP, resolveGraphHelp } from '../src/lib/knowledge-graph/help.js';
 
 const person = (id, firstName, lastName, slug, departmentSlug = 'ai') => ({
   documentId: id,
@@ -438,3 +439,20 @@ test('unknown scope returns an empty result rather than the global graph', () =>
   assert.equal(result.nodes.length, 0);
   assert.equal(result.scope.kind, 'laboratory');
 });
+
+test('graph help falls back to built-in copy and trims editor text', () => {
+  const fallback = resolveGraphHelp(null);
+  assert.equal(fallback.label, DEFAULT_GRAPH_HELP.label);
+  assert.equal(fallback.title, DEFAULT_GRAPH_HELP.title);
+  assert.equal(fallback.body, DEFAULT_GRAPH_HELP.body);
+
+  const custom = resolveGraphHelp({
+    label: '  How this map works  ',
+    title: '',
+    body: '  Custom **body**.  ',
+  });
+  assert.equal(custom.label, 'How this map works');
+  assert.equal(custom.title, DEFAULT_GRAPH_HELP.title);
+  assert.equal(custom.body, 'Custom **body**.');
+});
+

@@ -29,6 +29,7 @@ export default function Client({ aboutData }) {
         { label: "Departments", href: "/research/departments" },
         { label: "Themes", href: "/research/themes" },
         { label: "Projects", href: "/research/projects" },
+        { label: "AI Made at AIRi", href: "/research/results" },
         { label: "Publications", href: "/research/publications" },
         { label: "Resources", href: "/resources" },
       ],

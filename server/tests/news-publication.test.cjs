@@ -280,7 +280,7 @@ test('accepts career news and classifies only the existing scholarship announcem
   // An editor's different draft category should survive the one-time backfill.
   await app.db.query(uid).updateMany({
     where: { documentId: scholarship.documentId, locale: 'ro', publishedAt: null },
-    data: { category: 'press' },
+    data: { category: 'award' },
   });
 
   await app.db.connection.transaction(careerMigration.up);
@@ -295,9 +295,37 @@ test('accepts career news and classifies only the existing scholarship announcem
   const englishDraft = await articles.findOne({ documentId: scholarship.documentId, locale: 'en' });
   assert.equal(englishDraft.category, 'career');
   const romanianDraft = await articles.findOne({ documentId: scholarship.documentId, locale: 'ro' });
-  assert.equal(romanianDraft.category, 'press');
+  assert.equal(romanianDraft.category, 'award');
   const otherArticle = await articles.findOne({ documentId: unrelated.documentId, status: 'published' });
   assert.equal(otherArticle.category, 'announcement');
+});
+
+test('news accepts current categories and rejects retired values', async () => {
+  const news = app.documents(uid);
+  const defaultDraft = await news.create({ data: newsData(), locale: 'en' });
+  assert.equal(defaultDraft.category, 'announcement');
+
+  for (const category of ['announcement', 'career', 'award']) {
+    const article = await news.create({
+      data: { ...newsData(), category }, locale: 'en', status: 'published',
+    });
+    assert.equal(article.category, category);
+    assert.ok(article.publishedAt);
+  }
+
+  for (const category of ['construction', 'collaboration', 'press', 'other']) {
+    await assert.rejects(
+      news.create({ data: { ...newsData(), category }, locale: 'en' }),
+      missingField('category'),
+    );
+    await assert.rejects(
+      news.update({ documentId: defaultDraft.documentId, data: { category }, locale: 'en' }),
+      missingField('category'),
+    );
+  }
+
+  const draft = await news.findOne({ documentId: defaultDraft.documentId, locale: 'en' });
+  assert.equal(draft.category, 'announcement');
 });
 
 test('REST API permits incomplete drafts and returns 400 for blank published text', async () => {

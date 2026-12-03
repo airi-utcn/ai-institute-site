@@ -3086,17 +3086,7 @@ export interface ApiNewsArticleNewsArticle extends Struct.CollectionTypeSchema {
           localized: true;
         };
       }>;
-    category: Schema.Attribute.Enumeration<
-      [
-        'announcement',
-        'construction',
-        'collaboration',
-        'career',
-        'award',
-        'press',
-        'other',
-      ]
-    > &
+    category: Schema.Attribute.Enumeration<['announcement', 'career', 'award']> &
       Schema.Attribute.DefaultTo<'announcement'>;
     createdAt: Schema.Attribute.DateTime;
     createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
@@ -4059,6 +4049,13 @@ export interface ApiPeoplePagePeoplePage extends Struct.SingleTypeSchema {
         };
       }> &
       Schema.Attribute.DefaultTo<'Meet the team behind AIRi @ UTCN'>;
+    tabAll: Schema.Attribute.String &
+      Schema.Attribute.SetPluginOptions<{
+        i18n: {
+          localized: true;
+        };
+      }> &
+      Schema.Attribute.DefaultTo<'All'>;
     tabAlumni: Schema.Attribute.String &
       Schema.Attribute.SetPluginOptions<{
         i18n: {
@@ -4073,6 +4070,13 @@ export interface ApiPeoplePagePeoplePage extends Struct.SingleTypeSchema {
         };
       }> &
       Schema.Attribute.DefaultTo<'External Collaborators'>;
+    tabFormerResearchers: Schema.Attribute.String &
+      Schema.Attribute.SetPluginOptions<{
+        i18n: {
+          localized: true;
+        };
+      }> &
+      Schema.Attribute.DefaultTo<'Former Researchers'>;
     tabResearchers: Schema.Attribute.String &
       Schema.Attribute.SetPluginOptions<{
         i18n: {
@@ -4100,7 +4104,7 @@ export interface ApiPeoplePagePeoplePage extends Struct.SingleTypeSchema {
           localized: true;
         };
       }> &
-      Schema.Attribute.DefaultTo<'Visiting Researchers'>;
+      Schema.Attribute.DefaultTo<'Visitors'>;
     title: Schema.Attribute.String &
       Schema.Attribute.SetPluginOptions<{
         i18n: {
@@ -4183,7 +4187,12 @@ export interface ApiPersonPerson extends Struct.CollectionTypeSchema {
     > &
       Schema.Attribute.DefaultTo<'researcher'>;
     type_alumni: Schema.Attribute.Enumeration<['alumni_AIRI', 'alumni_UTCN']>;
-    type_external: Schema.Attribute.Enumeration<['mentor']>;
+    type_external: Schema.Attribute.Enumeration<
+      ['mentor', 'industrial_research_fellow']
+    >;
+    type_researcher: Schema.Attribute.Enumeration<
+      ['resident_researcher', 'affiliated_researcher']
+    >;
     type_student: Schema.Attribute.Enumeration<['highschool', 'university']>;
     type_visiting: Schema.Attribute.Enumeration<
       [
@@ -4199,6 +4208,8 @@ export interface ApiPersonPerson extends Struct.CollectionTypeSchema {
     updatedAt: Schema.Attribute.DateTime;
     updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
+    visitEndDate: Schema.Attribute.Date;
+    visitStartDate: Schema.Attribute.Date;
   };
 }
 
@@ -5241,6 +5252,12 @@ export interface ApiResearchThemeResearchTheme
     };
   };
   attributes: {
+    category: Schema.Attribute.Enumeration<['basicResearch', 'appliedResearch']> &
+      Schema.Attribute.SetPluginOptions<{
+        i18n: {
+          localized: false;
+        };
+      }>;
     color: Schema.Attribute.String;
     createdAt: Schema.Attribute.DateTime;
     createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
@@ -5563,6 +5580,25 @@ export interface ApiResultResult extends Struct.CollectionTypeSchema {
       Schema.Attribute.SetPluginOptions<{
         i18n: {
           localized: true;
+        };
+      }>;
+    category: Schema.Attribute.Enumeration<
+      [
+        'aiModel',
+        'aiDemo',
+        'dataset',
+        'code',
+        'prototype',
+        'report',
+        'video',
+        'pressRelease',
+        'other',
+      ]
+    > &
+      Schema.Attribute.Required &
+      Schema.Attribute.SetPluginOptions<{
+        i18n: {
+          localized: false;
         };
       }>;
     createdAt: Schema.Attribute.DateTime;

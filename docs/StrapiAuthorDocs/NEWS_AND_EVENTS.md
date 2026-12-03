@@ -16,7 +16,7 @@ The **Category** decides where the item is listed:
 | --- | --- |
 | `award` | `/news&events/awards` (and not on the news page) |
 | `career` | `/news&events/news` and `/news&events/careers` |
-| `announcement`, `construction`, `collaboration`, `press`, `other` | `/news&events/news`, with a filter per category |
+| `announcement` | `/news&events/news` |
 
 Use `career` for openings, scholarships and other career opportunities. The Careers page lists
 published career announcements in the visitor's language, newest first by **Published Date**.

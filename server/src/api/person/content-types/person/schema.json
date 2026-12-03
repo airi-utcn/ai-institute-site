@@ -42,6 +42,15 @@
         "external"
       ]
     },
+    "type_researcher": {
+      "type": "enumeration",
+      "conditions": {
+        "visible": {
+          "==": [{ "var": "type" }, "researcher"]
+        }
+      },
+      "enum": ["resident_researcher", "affiliated_researcher"]
+    },
     "type_alumni": {
       "type": "enumeration",
       "conditions": {
@@ -81,6 +90,28 @@
         "other_guest"
       ]
     },
+    "visitStartDate": {
+      "type": "date",
+      "conditions": {
+        "visible": {
+          "and": [
+            { "==": [{ "var": "type" }, "visiting"] },
+            { "==": [{ "var": "type_visiting" }, "visiting_researcher"] }
+          ]
+        }
+      }
+    },
+    "visitEndDate": {
+      "type": "date",
+      "conditions": {
+        "visible": {
+          "and": [
+            { "==": [{ "var": "type" }, "visiting"] },
+            { "==": [{ "var": "type_visiting" }, "visiting_researcher"] }
+          ]
+        }
+      }
+    },
     "type_student": {
       "type": "enumeration",
       "conditions": {
@@ -111,7 +142,8 @@
         }
       },
       "enum": [
-        "mentor"
+        "mentor",
+        "industrial_research_fellow"
       ]
     },
     "title": {

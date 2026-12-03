@@ -15,6 +15,7 @@ const GLOBAL_PATHS = [
   "/research/themes",
   "/research/projects",
   "/research/laboratories",
+  "/research/results",
   "/research/publications",
   "/engagement",
   "/people",
@@ -39,7 +40,8 @@ const MODEL_PATH_MAP = {
     "/research/departments",
   ],
   // To add here more, to be updated on webook receive. 
-  "api::project.project": ["/research/projects", "/research/departments", "/engagement/industry"],
+  "api::project.project": ["/research/projects", "/research/departments", "/research/results", "/engagement/industry"],
+  "api::result.result": ["/research/results"],
   "api::department.department": ["/research/departments"],
   "api::research-theme.research-theme": ["/research/themes"],
   "api::news-article.news-article": ["/news&events/news", "/news&events/careers"],

@@ -47,6 +47,7 @@ export default async function sitemap() {
     { url: `${SITE_URL}/research/departments`, changeFrequency: "monthly", priority: 0.7 },
     { url: `${SITE_URL}/research/projects`, changeFrequency: "weekly", priority: 0.7 },
     { url: `${SITE_URL}/research/laboratories`, changeFrequency: "monthly", priority: 0.7 },
+    { url: `${SITE_URL}/research/results`, changeFrequency: "weekly", priority: 0.7 },
     { url: `${SITE_URL}/research/publications`, changeFrequency: "weekly", priority: 0.7 },
     { url: `${SITE_URL}/research/themes`, changeFrequency: "monthly", priority: 0.6 },
     { url: `${SITE_URL}/news&events/news`, changeFrequency: "weekly", priority: 0.7 },

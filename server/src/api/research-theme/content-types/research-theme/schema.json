@@ -38,6 +38,15 @@
         }
       }
     },
+    "category": {
+      "type": "enumeration",
+      "enum": ["basicResearch", "appliedResearch"],
+      "pluginOptions": {
+        "i18n": {
+          "localized": false
+        }
+      }
+    },
     "color": {
       "type": "string",
       "regex": "^#([0-9a-fA-F]{3}){1,2}$"

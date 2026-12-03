@@ -470,13 +470,14 @@ export async function fetchAPI(endpoint, options = {}) {
     revalidate,
     next,
     tags: explicitTags = [],
+    preview = true,
     ...rest
   } = options;
 
   // Only a valid signed preview session may request anything other than
   // published content. A stale Next draft-mode cookie is intentionally not
   // enough: it only controls caching, not authorisation.
-  const previewSession = await getPreviewSession();
+  const previewSession = preview ? await getPreviewSession() : null;
 
   let url = `${baseUrl}/api${endpoint}`;
   if (previewSession) {
@@ -655,6 +656,29 @@ async function fetchAllEntries(endpoint, baseOptions = {}, pageSize = 100, fetch
   }
 
   return results;
+}
+
+/**
+ * Fetch only the slugs for a collection. Sitemap generation does not need the
+ * full records, and skipping preview detection keeps the sitemap static/ISR.
+ */
+export async function getCollectionSlugs(endpoint, options = {}) {
+  const { filters = null, locale = null } = options;
+  const rows = await fetchAllEntries(
+    endpoint,
+    {
+      fields: ['slug'],
+      filters,
+      locale,
+      sort: 'id:asc',
+    },
+    100,
+    { preview: false, revalidate: 3600 },
+  );
+
+  return rows
+    .map((row) => row?.slug ?? row?.attributes?.slug)
+    .filter(Boolean);
 }
 
 /**

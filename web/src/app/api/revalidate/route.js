@@ -135,7 +135,8 @@ function isSafePath(value) {
 
 function getPayloadModel(payload) {
   if (!payload || typeof payload !== "object") return null;
-  return payload.uid || payload.data?.uid || payload.model || payload.data?.model || null;
+  const model = payload.uid || payload.data?.uid || payload.model || payload.data?.model;
+  return typeof model === "string" ? model : null;
 }
 
 function derivePathsFromPayload(payload) {

@@ -3,29 +3,11 @@ import { cache } from "react";
 import { canonical } from "@/lib/metadata";
 import { getResearchThemes, getSingleType } from "@/lib/strapi";
 import ThemesClient from "./themesClient";
-
-const DEFAULT_THEMES_COPY = {
-  themesTitle: "Research Themes",
-  themesSubtitle: "Explore the core research themes and focus areas of the AI Research Institute at UTCN.",
-  themesBasicResearchTitle: "Basic Research",
-  themesAppliedResearchTitle: "Applied Research",
-  themesUncategorizedTitle: "Themes awaiting categorization",
-  themesEmptyCategoryMessage: "No themes have been published in this category yet.",
-  themesViewProjectsLabel: "View Projects",
-  themesViewPublicationsLabel: "View Publications",
-};
+import { resolveThemesCopy } from "./themesCopy";
 
 const getThemesCopy = cache(async (locale) => {
   const pageData = await getSingleType("research-page", locale);
-  const defaultFields = Object.entries(DEFAULT_THEMES_COPY);
-  const needsEnglish = locale !== "en" && !pageData?._isFallback
-    && defaultFields.some(([field]) => !pageData?.[field]?.trim());
-  const englishPage = needsEnglish ? await getSingleType("research-page", "en") : null;
-
-  return Object.fromEntries(defaultFields.map(([field, fallback]) => [
-    field,
-    pageData?.[field]?.trim() || englishPage?.[field]?.trim() || fallback,
-  ]));
+  return resolveThemesCopy(locale, pageData);
 });
 
 export async function generateMetadata() {

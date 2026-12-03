@@ -5230,8 +5230,7 @@ export interface ApiResearchPageResearchPage extends Struct.SingleTypeSchema {
         i18n: {
           localized: true;
         };
-      }> &
-      Schema.Attribute.DefaultTo<'Research Themes'>;
+      }>;
     themesUncategorizedTitle: Schema.Attribute.String &
       Schema.Attribute.SetPluginOptions<{
         i18n: {

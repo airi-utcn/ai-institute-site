@@ -109,6 +109,8 @@ Each theme has a **Name**, a **Summary**, a **Color** and links to **Projects** 
 To translate the page text, open **Content Manager → Research Page** and select
 the target language. Edit the themes title, subtitle, category headings, empty
 category message, and project and publication button labels, then publish that
-language. The title and subtitle also supply the page metadata. Empty fields
-use the published English text when available, then the built-in English copy.
+language. The title and subtitle also supply the page metadata. The page has
+default copy in every language offered by the site. A localized Strapi entry
+can override these defaults field by field. Older entries that still contain
+the default English title use the translated title.
 Translate individual names and summaries under **Research Theme**.

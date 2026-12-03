@@ -116,7 +116,6 @@
     },
     "themesTitle": {
       "type": "string",
-      "default": "Research Themes",
       "pluginOptions": {
         "i18n": {
           "localized": true

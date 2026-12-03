@@ -20,7 +20,7 @@ export default async function CareerPage() {
   const locale = cookieStore.get("NEXT_LOCALE")?.value || "en";
   const [pageData, articles] = await Promise.all([
     getSingleType("careers-page", locale),
-    getNewsArticles({ locale, filters: { category: { $eq: "career" } } }),
+    getNewsArticles({ locale, filters: { category: { $eq: "career" } }, includeApplicationDetails: true }),
   ]);
   const careerNews = transformNewsData(articles).filter((article) => article.slug);
 

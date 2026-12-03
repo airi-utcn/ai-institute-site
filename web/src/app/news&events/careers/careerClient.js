@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { FaArrowDown, FaArrowRight, FaExternalLinkAlt, FaFlask, FaGraduationCap, FaNewspaper } from "react-icons/fa";
 import SmartMediaImage from "@/components/shared/SmartMediaImage";
+import { groupCareerNews } from "@/lib/careers";
 
-const PORTAL_URL = "https://ro.utcluj.ro/";
+const PORTAL_URL = "https://ro.utcluj.ro/opportunities";
 const DEFAULT_PATHWAY_LABELS = {
   careersUndergrad: "As an Undergraduate Student",
   careersPostgrad: "As a Post-Graduate Student",
@@ -26,6 +27,14 @@ const COPY = {
     engineering: "Software and machine learning engineering",
     announcements: "Career announcements",
     empty: "No career announcements have been published yet.",
+    open: "Open opportunities",
+    noOpen: "There are no opportunities with an open application deadline right now.",
+    withoutDeadline: "Announcements without a deadline",
+    archive: "Past opportunities",
+    deadline: "Deadline",
+    closed: "Closed",
+    read: "Read announcement",
+    apply: "Apply",
   },
   ro: {
     title: "Oportunități de carieră",
@@ -41,11 +50,78 @@ const COPY = {
     engineering: "Inginerie software și învățare automată",
     announcements: "Anunțuri de carieră",
     empty: "Momentan nu sunt publicate anunțuri de carieră.",
+    open: "Oportunități active",
+    noOpen: "Momentan nu sunt oportunități cu termen de aplicare deschis.",
+    withoutDeadline: "Anunțuri fără termen-limită",
+    archive: "Oportunități încheiate",
+    deadline: "Termen-limită",
+    closed: "Închis",
+    read: "Citește anunțul",
+    apply: "Aplică",
   },
 };
 
 function withoutPortalUrl(text) {
   return text?.replace(/(?:\s*:\s*)?https?:\/\/ro\.utcluj\.ro\/?(?=\s|$)/gi, "").trim();
+}
+
+function CareerNewsList({ articles, copy, formatDate, archived = false }) {
+  return (
+    <ul className="divide-y divide-gray-200 rounded-2xl border border-gray-200 dark:divide-gray-800 dark:border-gray-800">
+      {articles.map((article) => {
+        const href = "/news&events/news/" + encodeURIComponent(article.slug);
+
+        return (
+          <li key={article.slug} className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:px-6">
+            <div className="flex min-w-0 flex-1 items-start gap-3 sm:gap-5">
+              {article.image && (
+                <div className="w-16 shrink-0 sm:w-24">
+                  <SmartMediaImage
+                    src={article.image}
+                    srcSet={article.imageSrcSet}
+                    focalPoint={article.focalPoint}
+                    aspectRatio="aspect-square sm:aspect-[4/3]"
+                    className="rounded-lg"
+                    sizes="(min-width: 640px) 96px, 64px"
+                    fallback={<FaNewspaper aria-hidden="true" className="text-gray-400 dark:text-gray-500" />}
+                  />
+                </div>
+              )}
+              <div className="min-w-0">
+                {article.applicationDeadline ? (
+                  <p className="mb-1 text-xs font-medium text-muted">
+                    {archived ? copy.closed : copy.deadline}{" "}
+                    <time dateTime={article.applicationDeadline}>{formatDate(article.applicationDeadline)}</time>
+                  </p>
+                ) : article.date && (
+                  <time dateTime={article.date.slice(0, 10)} className="mb-1 block text-xs font-medium text-muted">
+                    {formatDate(article.date)}
+                  </time>
+                )}
+                <h4 className="break-words text-base font-semibold text-gray-900 dark:text-gray-100 sm:text-lg">
+                  {article.applicationUrl ? (
+                    <Link href={href} className="hover:text-primary-700 dark:hover:text-accent-400">{article.title}</Link>
+                  ) : article.title}
+                </h4>
+                {article.summary && <p className="mt-1 line-clamp-2 text-sm text-muted">{article.summary}</p>}
+              </div>
+            </div>
+            {article.applicationUrl ? (
+              <a href={article.applicationUrl} className="btn-primary shrink-0 gap-2 self-start sm:self-center" aria-label={`${copy.apply} – ${article.title}`}>
+                {copy.apply}
+                <FaExternalLinkAlt aria-hidden="true" className="shrink-0" />
+              </a>
+            ) : (
+              <Link href={href} className="link inline-flex shrink-0 items-center gap-2 text-sm font-semibold" aria-label={`${copy.read} – ${article.title}`}>
+                {copy.read}
+                <FaArrowRight aria-hidden="true" className="shrink-0" />
+              </Link>
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  );
 }
 
 export default function CareerClient({ pageData, careerNews = [], locale = "en" }) {
@@ -54,9 +130,9 @@ export default function CareerClient({ pageData, careerNews = [], locale = "en" 
   const subtitle = withoutPortalUrl(pageData?.careersSubtitle) || copy.subtitle;
   const announcementsTitle = pageData?.careersNewsTitle || copy.announcements;
   const emptyText = withoutPortalUrl(pageData?.careersComingSoon) || copy.empty;
-  const dateFormatter = careerNews.length > 0
-    ? new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone: "UTC" })
-    : null;
+  const dateFormatter = new Intl.DateTimeFormat(locale === "ro" ? "ro" : "en", { dateStyle: "medium", timeZone: "UTC" });
+  const formatDate = (date) => dateFormatter.format(new Date(date));
+  const { open, withoutDeadline, archive } = groupCareerNews(careerNews);
   const groups = [
     {
       title: copy.students,
@@ -98,6 +174,40 @@ export default function CareerClient({ pageData, careerNews = [], locale = "en" 
         </div>
       </header>
 
+      <section id="open-positions" aria-labelledby="career-news-title" className="mx-auto max-w-6xl scroll-mt-24 px-4 py-10 sm:px-6 lg:px-8">
+        <h2 id="career-news-title" className="heading-2 mb-5">{announcementsTitle}</h2>
+        {careerNews.length > 0 ? (
+          <div className="space-y-8">
+            <div>
+              <h3 className="heading-3 mb-3">{copy.open}</h3>
+              {open.length ? (
+                <CareerNewsList articles={open} copy={copy} formatDate={formatDate} />
+              ) : (
+                <p className="card p-5 text-muted">{copy.noOpen}</p>
+              )}
+            </div>
+            {withoutDeadline.length > 0 && (
+              <div>
+                <h3 className="heading-3 mb-3">{copy.withoutDeadline}</h3>
+                <CareerNewsList articles={withoutDeadline} copy={copy} formatDate={formatDate} />
+              </div>
+            )}
+            {archive.length > 0 && (
+              <details className="card p-4 sm:p-5">
+                <summary className="cursor-pointer font-semibold">
+                  <h3 className="inline">{copy.archive} <span className="font-normal text-muted">({archive.length})</span></h3>
+                </summary>
+                <div className="mt-4">
+                  <CareerNewsList articles={archive} copy={copy} formatDate={formatDate} archived />
+                </div>
+              </details>
+            )}
+          </div>
+        ) : (
+          <p className="card p-5 text-muted sm:p-6">{emptyText}</p>
+        )}
+      </section>
+
       <section aria-labelledby="career-pathways-title" className="border-b border-gray-200 bg-gray-50 dark:border-gray-800 dark:bg-gray-900/40">
         <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6 lg:px-8">
           <h2 id="career-pathways-title" className="heading-2 mb-5">{copy.pathways}</h2>
@@ -126,49 +236,6 @@ export default function CareerClient({ pageData, careerNews = [], locale = "en" 
         </div>
       </section>
 
-      <section id="open-positions" aria-labelledby="career-news-title" className="mx-auto max-w-6xl scroll-mt-24 px-4 py-10 sm:px-6 lg:px-8">
-        <h2 id="career-news-title" className="heading-2 mb-5">{announcementsTitle}</h2>
-        {careerNews.length > 0 ? (
-          <ul className="divide-y divide-gray-200 overflow-hidden rounded-2xl border border-gray-200 dark:divide-gray-800 dark:border-gray-800">
-            {careerNews.map((article) => (
-              <li key={article.slug}>
-                <Link
-                  href={"/news&events/news/" + encodeURIComponent(article.slug)}
-                  className="group flex items-start gap-3 p-4 transition-colors hover:bg-gray-50 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary-500 dark:hover:bg-gray-900/70 sm:items-center sm:gap-5 sm:px-6"
-                >
-                  {article.image && (
-                    <div className="w-16 shrink-0 sm:w-24">
-                      <SmartMediaImage
-                        src={article.image}
-                        srcSet={article.imageSrcSet}
-                        focalPoint={article.focalPoint}
-                        aspectRatio="aspect-square sm:aspect-[4/3]"
-                        className="rounded-lg"
-                        sizes="(min-width: 640px) 96px, 64px"
-                        fallback={<FaNewspaper aria-hidden="true" className="text-gray-400 dark:text-gray-500" />}
-                      />
-                    </div>
-                  )}
-                  <div className="min-w-0 flex-1">
-                    {article.date && (
-                      <time dateTime={article.date.slice(0, 10)} className="block text-xs font-medium text-muted">
-                        {dateFormatter.format(new Date(article.date))}
-                      </time>
-                    )}
-                    <h3 className="break-words text-base font-semibold text-gray-900 group-hover:text-primary-700 dark:text-gray-100 dark:group-hover:text-accent-400 sm:text-lg">
-                      {article.title}
-                    </h3>
-                    {article.summary && <p className="mt-1 line-clamp-2 text-sm text-muted">{article.summary}</p>}
-                  </div>
-                  <FaArrowRight aria-hidden="true" className="mt-1 h-4 w-4 shrink-0 text-primary-600 dark:text-accent-400 sm:mt-0" />
-                </Link>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="card p-5 text-muted sm:p-6">{emptyText}</p>
-        )}
-      </section>
     </div>
   );
 }

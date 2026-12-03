@@ -3070,6 +3070,8 @@ export interface ApiNewsArticleNewsArticle extends Struct.CollectionTypeSchema {
     };
   };
   attributes: {
+    applicationDeadline: Schema.Attribute.Date;
+    applicationUrl: Schema.Attribute.String;
     author: Schema.Attribute.Relation<'manyToOne', 'api::person.person'> &
       Schema.Attribute.Required;
     body: Schema.Attribute.DynamicZone<

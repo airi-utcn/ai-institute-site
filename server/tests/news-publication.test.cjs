@@ -4,6 +4,7 @@ const { randomBytes } = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const careerMigration = require('../database/migrations/2026.11.30T00.00.00.classify-adobe-career-news.js');
+const deadlineMigration = require('../database/migrations/2026.12.03T00.00.00.backfill-adobe-career-deadline.js');
 
 const root = path.resolve(__dirname, '..');
 const databaseFile = `.tmp/news-test-${process.pid}-${randomBytes(6).toString('hex')}.db`;
@@ -261,9 +262,15 @@ test('validates the Romanian summary independently from the English version', as
 test('accepts career news and classifies only the existing scholarship announcements', async () => {
   const articles = app.documents(uid);
   const career = await articles.create({
-    data: { ...newsData(), category: 'career' }, locale: 'en', status: 'published',
+    data: {
+      ...newsData(), category: 'career', applicationDeadline: '2027-01-15',
+      applicationUrl: 'https://ro.utcluj.ro/opportunities/123',
+    },
+    locale: 'en', status: 'published',
   });
   assert.equal(career.category, 'career');
+  assert.equal(career.applicationDeadline, '2027-01-15');
+  assert.equal(career.applicationUrl, 'https://ro.utcluj.ro/opportunities/123');
 
   const scholarship = await articles.create({
     data: { ...newsData(), title: 'Adobe PhD Research Scholarship', category: 'announcement' },
@@ -284,20 +291,30 @@ test('accepts career news and classifies only the existing scholarship announcem
   });
 
   await app.db.connection.transaction(careerMigration.up);
+  await app.db.connection.transaction(deadlineMigration.up);
+  await app.db.query(uid).updateMany({
+    where: { documentId: scholarship.documentId, locale: 'en', publishedAt: null },
+    data: { applicationDeadline: '2026-11-03' },
+  });
   await app.db.connection.transaction(careerMigration.up);
+  await app.db.connection.transaction(deadlineMigration.up);
 
   for (const [locale, before] of [['en', scholarship], ['ro', translated]]) {
     const record = await articles.findOne({ documentId: scholarship.documentId, locale, status: 'published' });
     assert.equal(record.category, 'career');
+    assert.equal(record.applicationDeadline, '2026-11-02');
     assert.equal(record.slug, scholarship.slug);
     assert.equal(record.publishedAt, before.publishedAt);
   }
   const englishDraft = await articles.findOne({ documentId: scholarship.documentId, locale: 'en' });
   assert.equal(englishDraft.category, 'career');
+  assert.equal(englishDraft.applicationDeadline, '2026-11-03');
   const romanianDraft = await articles.findOne({ documentId: scholarship.documentId, locale: 'ro' });
   assert.equal(romanianDraft.category, 'award');
+  assert.equal(romanianDraft.applicationDeadline, null);
   const otherArticle = await articles.findOne({ documentId: unrelated.documentId, status: 'published' });
   assert.equal(otherArticle.category, 'announcement');
+  assert.equal(otherArticle.applicationDeadline, null);
 });
 
 test('news accepts current categories and rejects retired values', async () => {

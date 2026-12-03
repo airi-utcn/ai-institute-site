@@ -157,6 +157,32 @@
           "localized": true
         }
       }
+    },
+    "graphHelpLabel": {
+      "type": "string",
+      "default": "How the graph works",
+      "pluginOptions": {
+        "i18n": {
+          "localized": true
+        }
+      }
+    },
+    "graphHelpTitle": {
+      "type": "string",
+      "default": "How the graph works",
+      "pluginOptions": {
+        "i18n": {
+          "localized": true
+        }
+      }
+    },
+    "graphHelpBody": {
+      "type": "richtext",
+      "pluginOptions": {
+        "i18n": {
+          "localized": true
+        }
+      }
     }
   }
 }

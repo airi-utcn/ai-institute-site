@@ -51,12 +51,13 @@ export default async function LaboratoryPage({ params, searchParams }) {
   const cookieStore = await cookies();
   const locale = cookieStore.get("NEXT_LOCALE")?.value || "en";
 
-  const [labData, teamsData, publicationsData, resultsData, pageData] = await Promise.all([
+  const [labData, teamsData, publicationsData, resultsData, pageData, searchData] = await Promise.all([
     getLaboratoryBySlug(slug, locale),
     getLaboratoryTeams(slug),
     getPublications({ laboratorySlug: slug, locale }),
     getLaboratoryResults(slug, locale),
     getSingleType("laboratories-page", locale),
+    getSingleType("search-page", locale),
   ]);
 
   if (!labData) {
@@ -68,9 +69,15 @@ export default async function LaboratoryPage({ params, searchParams }) {
   const publications = transformPublicationData(publicationsData);
   const results = transformResultData(resultsData).filter((result) => result.slug);
 
+  const graphHelp = {
+    label: searchData?.graphHelpLabel,
+    title: searchData?.graphHelpTitle,
+    body: searchData?.graphHelpBody,
+  };
+
   return (
     <>
-      <FallbackDisclaimer isFallback={lab._isFallback || pageData?._isFallback} />
+      <FallbackDisclaimer isFallback={lab._isFallback || pageData?._isFallback || searchData?._isFallback} />
       {typeof laboratoryJsonLd === "function" && (
         <JsonLd data={laboratoryJsonLd(lab)} />
       )}
@@ -80,6 +87,7 @@ export default async function LaboratoryPage({ params, searchParams }) {
         teams={teams}
         publications={publications}
         results={results}
+        graphHelp={graphHelp}
         initialTab={tab === "results" ? "results" : "overview"}
       />
     </>

@@ -41,5 +41,5 @@
 
   { "title": "Search – Classic", "route": "/search/classic", "tags": ["search","classic"], "snippet": "Căutare clasică (index local)." },
   { "title": "Search – AIRi Chatbot", "route": "/search/chatbot", "tags": ["search","chatbot","llm"], "snippet": "Chatbot LLM (Coming soon)." },
-  { "title": "Search – Knowledge Graphs", "route": "/search/knowledge-graph", "tags": ["search","knowledge graphs","navigator"], "snippet": "Navigator knowledge graphs (Coming soon)." }
+  { "title": "Knowledge Graph Search", "route": "/search/knowledge-graph", "tags": ["search","knowledge graph"], "snippet": "Explore how people, publications, laboratories, projects, and topics connect." }
 ]

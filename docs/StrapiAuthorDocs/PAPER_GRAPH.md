@@ -402,4 +402,17 @@ The laboratory graph can optionally show external co-authors and paper-to-paper
 similarity edges. Both are off by default because they can make a small lab
 graph noisy.
 
-If you want, the next step can be a shorter editor-facing version for non-technical users, or a companion appendix that lists every graph-related field in table form.
+### Editing the "How the graph works" card
+
+The **How the graph works** card on the knowledge-graph page and the laboratory
+Graph tab is edited in the **Search Page** single type in Strapi:
+
+- `graphHelpLabel` is the button label, for example "How the graph works".
+- `graphHelpTitle` is the card heading.
+- `graphHelpBody` is Markdown and holds the explanation itself.
+
+All three fields are localized. If a translation or an older entry is empty,
+the site falls back to the built-in English explanation, so the card never
+disappears. The card explains the per-view node and edge limits, why a paper
+can be outside a view, and that the paper graph covers the complete publication
+landscape at macro, meso, and individual-paper levels.

@@ -40,6 +40,12 @@ export default async function KnowledgeGraphPage({ searchParams }) {
 
   const searchData = await getSingleType("search-page", locale);
 
+  const help = {
+    label: searchData?.graphHelpLabel,
+    title: searchData?.graphHelpTitle,
+    body: searchData?.graphHelpBody,
+  };
+
   return (
     <>
       <FallbackDisclaimer isFallback={searchData?._isFallback} />
@@ -49,6 +55,7 @@ export default async function KnowledgeGraphPage({ searchParams }) {
             initialQuery={options}
             title={searchData?.graphTitle || "Knowledge Graph"}
             subtitle="Explore AIRi people, publications, laboratories, projects, and topics. Everything is connected through authorship, membership, and research similarity."
+            help={help}
           />
         </div>
       </div>

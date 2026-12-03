@@ -3,6 +3,9 @@
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
+import InfoModal from "@/components/shared/InfoModal";
+import RichMarkdown from "@/components/shared/RichMarkdown";
+import { resolveGraphHelp } from "@/lib/knowledge-graph/help";
 import {
   FaBook,
   FaCompress,
@@ -174,6 +177,7 @@ export default function KnowledgeGraphView({
   syncUrl = true,
   title = "Knowledge Graph",
   subtitle = "Explore AIRi people, publications, laboratories, and topics. Everything is connected through authorship, membership, and research similarity.",
+  help = null,
 }) {
   const queryDefaults = initialQuery || initialData?.query || {};
   const defaultScope = fixedScope || queryDefaults.scope || "global";
@@ -212,7 +216,10 @@ export default function KnowledgeGraphView({
   const [hoverLink, setHoverLink] = useState(null);
   const [showFilters, setShowFilters] = useState(!compact);
   const [showLegend, setShowLegend] = useState(false);
+  const [showHelp, setShowHelp] = useState(false);
   const [size, setSize] = useState({ width: 0, height: 0 });
+
+  const helpCopy = resolveGraphHelp(help);
 
   const fgRef = useRef(null);
   const containerRef = useRef(null);
@@ -1077,20 +1084,28 @@ export default function KnowledgeGraphView({
           </div>
       </div>
 
-      <p className="mt-2 px-1 text-[11px] leading-relaxed text-gray-500 dark:text-slate-400">
-        Large result sets are bounded, so some links may be outside this view.{" "}
-        {fixedScope ? (
-          "Clear filters to widen the graph."
-        ) : (
-          <>
-            Open a node and choose{" "}
-            <span className="font-medium text-gray-600 dark:text-slate-300">
-              Scope to see all links
-            </span>
-            , or clear filters to widen the graph.
-          </>
-        )}
-      </p>
+      <div className="mt-2 px-1">
+        <button
+          type="button"
+          onClick={() => setShowHelp(true)}
+          aria-haspopup="dialog"
+          className="inline-flex items-center gap-2 rounded-full border border-gray-300 bg-white px-3.5 py-1.5 text-xs font-semibold text-gray-700 shadow-sm transition hover:border-blue-300 hover:text-blue-700 dark:border-gray-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:border-yellow-500/40 dark:hover:text-yellow-300"
+        >
+          <FaInfoCircle aria-hidden="true" />
+          {helpCopy.label}
+        </button>
+      </div>
+
+      <InfoModal
+        open={showHelp}
+        onClose={() => setShowHelp(false)}
+        title={helpCopy.title}
+      >
+        <RichMarkdown
+          content={helpCopy.body}
+          className="prose prose-sm max-w-none text-gray-600 dark:prose-invert dark:text-gray-300"
+        />
+      </InfoModal>
     </section>
   );
 }

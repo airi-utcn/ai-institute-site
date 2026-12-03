@@ -117,6 +117,7 @@ export default function LaboratoryDetailClient({
   publications = [],
   results = [],
   news = [],
+  graphHelp = null,
   initialTab = 'overview',
 }) {
   const [activeTab, setActiveTab] = usePageState('tab', initialTab);
@@ -707,6 +708,7 @@ export default function LaboratoryDetailClient({
                 syncUrl={false}
                 title={`${lab.title} research graph`}
                 subtitle="Lab members, their publications, and the topics that connect them."
+                help={graphHelp}
               />
             </motion.div>
           )}

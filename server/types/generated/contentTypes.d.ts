@@ -2730,6 +2730,13 @@ export interface ApiLaboratoriesPageLaboratoriesPage
         };
       }> &
       Schema.Attribute.DefaultTo<'Laboratory not found.'>;
+    newsNoNews: Schema.Attribute.String &
+      Schema.Attribute.SetPluginOptions<{
+        i18n: {
+          localized: true;
+        };
+      }> &
+      Schema.Attribute.DefaultTo<'No news has been published for this laboratory yet.'>;
     overviewAbout: Schema.Attribute.String &
       Schema.Attribute.SetPluginOptions<{
         i18n: {
@@ -2835,6 +2842,13 @@ export interface ApiLaboratoriesPageLaboratoriesPage
           localized: true;
         };
       }>;
+    tabsNews: Schema.Attribute.String &
+      Schema.Attribute.SetPluginOptions<{
+        i18n: {
+          localized: true;
+        };
+      }> &
+      Schema.Attribute.DefaultTo<'News'>;
     tabsOverview: Schema.Attribute.String &
       Schema.Attribute.SetPluginOptions<{
         i18n: {
@@ -2943,6 +2957,10 @@ export interface ApiLaboratoryLaboratory extends Struct.CollectionTypeSchema {
     localizations: Schema.Attribute.Relation<
       'oneToMany',
       'api::laboratory.laboratory'
+    >;
+    news: Schema.Attribute.Relation<
+      'manyToMany',
+      'api::news-article.news-article'
     >;
     openHours: Schema.Attribute.String &
       Schema.Attribute.SetPluginOptions<{
@@ -3104,11 +3122,14 @@ export interface ApiNewsArticleNewsArticle extends Struct.CollectionTypeSchema {
       'api::department.department'
     > &
       Schema.Attribute.Required;
+    relatedLaboratories: Schema.Attribute.Relation<
+      'manyToMany',
+      'api::laboratory.laboratory'
+    >;
     relatedProjects: Schema.Attribute.Relation<
       'manyToMany',
       'api::project.project'
-    > &
-      Schema.Attribute.Required;
+    >;
     slug: Schema.Attribute.UID<'title'>;
     summary: Schema.Attribute.Text &
       Schema.Attribute.Required &

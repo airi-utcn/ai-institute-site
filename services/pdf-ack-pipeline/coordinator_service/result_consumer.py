@@ -12,9 +12,71 @@ from shared.config import settings
 from shared.queue_manager import QueueManager
 from shared.schemas import ResultMessage, TaskStatus
 from state_tracker import StateTracker
-from utils import StrapiAckClient, is_http_url
+from utils import StrapiAckClient, StrapiSyncOutcome, is_http_url
 
 logger = logging.getLogger(__name__)
+
+
+def sync_record_to_strapi(
+    paper_id: str,
+    file_hash: str,
+    acknowledgment_text: str,
+    pdf_path: str,
+    attachment_version: str,
+    tracker: StateTracker,
+    strapi_client: StrapiAckClient,
+) -> bool:
+    """
+    Synchronizes an extracted acknowledgment to Strapi using strict document + attachment
+    identity verification and draft-only updates:
+    - When `paper_id` was discovered from Strapi (`attachment_version` present), writes ONLY
+      to that exact `document_id` and verifies its current attachment version.
+    - When `paper_id` is a synthetic CLI `--pdf-url` ID (`attachment_version` empty), resolves
+      the unique owning publication by exact `/uploads/...` path (`$eq`), never by filename.
+    - Marks the SQLite record as `SYNCED_TO_STRAPI` if the draft was updated or if existing
+      editor-written acknowledgment text was preserved by the guard.
+    """
+    clean_ack = (acknowledgment_text or "").strip()
+    if not clean_ack or not pdf_path or not is_http_url(pdf_path):
+        return False
+
+    target_doc_id = paper_id
+    expected_att_ver = attachment_version or ""
+
+    # Only synthetic CLI `--pdf-url` tasks lack a Strapi attachment_version; try exact URL match
+    if not expected_att_ver:
+        outcome = strapi_client.sync_publication_acknowledgment(
+            document_id=target_doc_id,
+            acknowledgment_text=clean_ack,
+            expected_attachment_version="",
+            expected_pdf_path=pdf_path,
+        )
+        if outcome == StrapiSyncOutcome.NOT_FOUND:
+            matched = strapi_client.find_unique_publication_by_exact_pdf_url(pdf_path)
+            if matched is None:
+                return False
+            target_doc_id, expected_att_ver = matched
+            outcome = strapi_client.sync_publication_acknowledgment(
+                document_id=target_doc_id,
+                acknowledgment_text=clean_ack,
+                expected_attachment_version=expected_att_ver,
+                expected_pdf_path=pdf_path,
+            )
+    else:
+        outcome = strapi_client.sync_publication_acknowledgment(
+            document_id=target_doc_id,
+            acknowledgment_text=clean_ack,
+            expected_attachment_version=expected_att_ver,
+            expected_pdf_path=pdf_path,
+        )
+
+    if outcome in (StrapiSyncOutcome.UPDATED_DRAFT, StrapiSyncOutcome.PRESERVED_EXISTING):
+        return tracker.mark_as_synced_to_strapi(
+            paper_id,
+            expected_file_hash=file_hash,
+        )
+
+    return False
 
 
 def apply_result_message(
@@ -28,9 +90,9 @@ def apply_result_message(
        against the active SQLite3 record BEFORE persisting anything. Late/stale or
        unmatched results are discarded and return False.
     2. Saves the outcome in SQLite3 (`processed_papers.db`) with status='COMPLETED' (or 'FAILED').
-    3. If `acknowledgment_text` is present and `strapi_client` is provided, syncs the
-       extracted acknowledgment to Strapi and promotes SQLite3 status to 'SYNCED_TO_STRAPI'
-       only if `file_hash` still matches.
+    3. If `acknowledgment_text` is present and `strapi_client` is provided, safely syncs the
+       extracted acknowledgment to the publication's draft in Strapi (without publishing pending
+       edits or overwriting editorial text) and promotes SQLite3 status to 'SYNCED_TO_STRAPI'.
     """
     if not tracker.validate_result_identity(
         paper_id=result.paper_id,
@@ -51,22 +113,20 @@ def apply_result_message(
 
         ack_text = (result.acknowledgment_text or "").strip()
         if ack_text and strapi_client is not None:
-            resolved_pdf_path = result.pdf_path
-            if not resolved_pdf_path:
-                record = tracker.get_record(result.paper_id)
-                resolved_pdf_path = (record or {}).get("pdf_path", "")
+            record = tracker.get_record(result.paper_id) or {}
+            resolved_pdf_path = result.pdf_path or record.get("pdf_path", "")
+            resolved_att_ver = result.attachment_version or record.get("attachment_version", "")
 
             if resolved_pdf_path and is_http_url(resolved_pdf_path):
-                synced_doc_id = strapi_client.sync_acknowledgment_by_pdf_url(
-                    pdf_path=resolved_pdf_path,
+                sync_record_to_strapi(
+                    paper_id=result.paper_id,
+                    file_hash=result.file_hash,
                     acknowledgment_text=ack_text,
-                    fallback_document_id=result.paper_id,
+                    pdf_path=resolved_pdf_path,
+                    attachment_version=resolved_att_ver,
+                    tracker=tracker,
+                    strapi_client=strapi_client,
                 )
-                if synced_doc_id:
-                    tracker.mark_as_synced_to_strapi(
-                        result.paper_id,
-                        expected_file_hash=result.file_hash,
-                    )
     else:
         tracker.mark_as_failed(
             paper_id=result.paper_id,

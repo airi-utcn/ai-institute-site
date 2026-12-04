@@ -3,8 +3,9 @@ Unit tests for result_consumer.py in coordinator_service.
 Verifies:
 - apply_result_message validates `(paper_id, file_hash, attachment_version)` against SQLite
   BEFORE persisting anything, rejecting late/stale hashes and unqueued papers
-- apply_result_message saves to SQLite3 first (COMPLETED), then syncs to Strapi
-  and promotes SQLite3 status to SYNCED_TO_STRAPI when acknowledgment_text is present
+- apply_result_message saves to SQLite3 first (COMPLETED), then syncs to Strapi via exact
+  `documentId` + `attachment_version` (`UPDATED_DRAFT` / `PRESERVED_EXISTING`) and promotes
+  SQLite3 status to SYNCED_TO_STRAPI
 - Papers without acknowledgment_text remain COMPLETED in SQLite3 without calling Strapi PUT
 - drain_results_queue drains multiple pending messages
 - wait_for_paper_result ignores late/stale hashes for the same paper_id and returns the matching hash
@@ -22,6 +23,7 @@ from coordinator_service.result_consumer import (
     wait_for_paper_result,
 )
 from coordinator_service.state_tracker import PaperStatus, StateTracker
+from coordinator_service.utils import StrapiSyncOutcome
 from shared.schemas import ResultMessage, TaskStatus
 
 
@@ -32,17 +34,17 @@ class TestResultConsumer(unittest.TestCase):
             tracker = StateTracker(db_path=db_path)
 
             mock_strapi = MagicMock()
-            mock_strapi.sync_acknowledgment_by_pdf_url.return_value = "strapi-doc-123"
+            mock_strapi.sync_publication_acknowledgment.return_value = StrapiSyncOutcome.UPDATED_DRAFT
 
-            # 1. Paper WITH acknowledgment -> queued first, saved in SQLite, sent to Strapi, confirmed as SYNCED_TO_STRAPI
+            # 1. Paper WITH acknowledgment -> queued first, saved in SQLite, synced to Strapi draft, confirmed as SYNCED_TO_STRAPI
             tracker.mark_as_queued(
-                "test-hashed-id-999",
+                "strapi-doc-123",
                 "hash-succ",
                 "https://airi.utcluj.ro/strapi/uploads/succ.pdf",
                 attachment_version="id=1|hash=succ",
             )
             success_res = ResultMessage(
-                paper_id="test-hashed-id-999",
+                paper_id="strapi-doc-123",
                 pdf_path="https://airi.utcluj.ro/strapi/uploads/succ.pdf",
                 file_hash="hash-succ",
                 attachment_version="id=1|hash=succ",
@@ -52,12 +54,13 @@ class TestResultConsumer(unittest.TestCase):
             )
             self.assertTrue(apply_result_message(success_res, tracker, strapi_client=mock_strapi))
 
-            mock_strapi.sync_acknowledgment_by_pdf_url.assert_called_once_with(
-                pdf_path="https://airi.utcluj.ro/strapi/uploads/succ.pdf",
+            mock_strapi.sync_publication_acknowledgment.assert_called_once_with(
+                document_id="strapi-doc-123",
                 acknowledgment_text="Thank you European Commission.",
-                fallback_document_id="test-hashed-id-999",
+                expected_attachment_version="id=1|hash=succ",
+                expected_pdf_path="https://airi.utcluj.ro/strapi/uploads/succ.pdf",
             )
-            rec = tracker.get_record("test-hashed-id-999")
+            rec = tracker.get_record("strapi-doc-123")
             self.assertIsNotNone(rec)
             self.assertEqual(rec["status"], PaperStatus.SYNCED_TO_STRAPI)
             self.assertEqual(rec["pdf_path"], "https://airi.utcluj.ro/strapi/uploads/succ.pdf")
@@ -79,7 +82,7 @@ class TestResultConsumer(unittest.TestCase):
                 confidence_score=None,
             )
             self.assertTrue(apply_result_message(no_ack_res, tracker, strapi_client=mock_strapi))
-            mock_strapi.sync_acknowledgment_by_pdf_url.assert_not_called()
+            mock_strapi.sync_publication_acknowledgment.assert_not_called()
             rec_no_ack = tracker.get_record("paper-no-ack")
             self.assertEqual(rec_no_ack["status"], PaperStatus.COMPLETED)
 
@@ -111,7 +114,7 @@ class TestResultConsumer(unittest.TestCase):
             bridge = InMemoryQueueBridge(auto_run_worker=False)
 
             mock_strapi = MagicMock()
-            mock_strapi.sync_acknowledgment_by_pdf_url.return_value = "doc-77"
+            mock_strapi.sync_publication_acknowledgment.return_value = StrapiSyncOutcome.UPDATED_DRAFT
 
             # Queue old version first, then re-queue new version for the same paper_id
             tracker.mark_as_queued(
@@ -165,10 +168,11 @@ class TestResultConsumer(unittest.TestCase):
             self.assertIsNotNone(matched)
             self.assertEqual(matched.file_hash, "new-hash-v2")
             # Strapi must ONLY be called once with v2's acknowledgment, never v1!
-            mock_strapi.sync_acknowledgment_by_pdf_url.assert_called_once_with(
-                pdf_path="https://airi.utcluj.ro/strapi/uploads/v2.pdf",
+            mock_strapi.sync_publication_acknowledgment.assert_called_once_with(
+                document_id="doc-77",
                 acknowledgment_text="Fresh grant text from v2.",
-                fallback_document_id="doc-77",
+                expected_attachment_version="id=11|hash=v2",
+                expected_pdf_path="https://airi.utcluj.ro/strapi/uploads/v2.pdf",
             )
             rec = tracker.get_record("doc-77")
             self.assertEqual(rec["file_hash"], "new-hash-v2")

@@ -27,9 +27,11 @@ class StrapiDiscoveryError(RuntimeError):
     """Raised when Strapi publication discovery fails and cannot be trusted as an empty result."""
 
 
-def build_strapi_client(config: PipelineConfig = settings) -> StrapiAckClient:
-    """Creates a StrapiAckClient configured from `PipelineConfig`."""
-    strapi_base = config.strapi_internal_url or config.strapi_url or config.public_strapi_url
+def build_strapi_client(config: PipelineConfig = settings) -> Optional[StrapiAckClient]:
+    """Creates a StrapiAckClient configured from `PipelineConfig`, or None if no Strapi URL is set."""
+    strapi_base = (config.strapi_internal_url or config.strapi_url or config.public_strapi_url or "").strip()
+    if not strapi_base:
+        return None
     media_base = config.public_strapi_url or strapi_base
     return StrapiAckClient(
         api_base_url=strapi_base,
@@ -133,6 +135,12 @@ def iter_candidate_papers(
             return
 
     client = strapi_client or build_strapi_client(config)
+    if client is None:
+        raise StrapiDiscoveryError(
+            "No Strapi target URL configured! Set STRAPI_URL (or STRAPI_INTERNAL_URL / "
+            "PUBLIC_STRAPI_URL) explicitly in .env, or pass --pdf-url for standalone testing."
+        )
+
     logger.info("Fetching publications with PDFs from Strapi: %s/publications", client.api_url)
     try:
         yield from client.iter_publications_with_pdfs()

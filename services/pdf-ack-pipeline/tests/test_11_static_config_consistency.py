@@ -19,7 +19,8 @@ from helpers import COORDINATOR_DIR, PIPELINE_ROOT, WORKER_DIR
 class TestStaticConfigConsistency(unittest.TestCase):
     def test_environment_variables_consistency(self) -> None:
         config_py = (PIPELINE_ROOT / "shared" / "config.py").read_text(encoding="utf-8")
-        env_file = (PIPELINE_ROOT / ".env").read_text(encoding="utf-8")
+        env_path = PIPELINE_ROOT / ".env"
+        env_file = env_path.read_text(encoding="utf-8") if env_path.is_file() else None
         sample_env = (PIPELINE_ROOT / "sample.env").read_text(encoding="utf-8")
         docker_compose = (PIPELINE_ROOT / "docker-compose.yml").read_text(encoding="utf-8")
 
@@ -31,11 +32,12 @@ class TestStaticConfigConsistency(unittest.TestCase):
 
         for var_name in sorted(read_vars):
             with self.subTest(var=var_name):
-                self.assertIn(
-                    var_name,
-                    env_file,
-                    f"Variable {var_name} from shared/config.py is missing in services/pdf-ack-pipeline/.env",
-                )
+                if env_file is not None:
+                    self.assertIn(
+                        var_name,
+                        env_file,
+                        f"Variable {var_name} from shared/config.py is missing in services/pdf-ack-pipeline/.env",
+                    )
                 self.assertIn(
                     var_name,
                     sample_env,
@@ -71,6 +73,35 @@ class TestStaticConfigConsistency(unittest.TestCase):
 
         worker_dockerfile = (WORKER_DIR / "Dockerfile").read_text(encoding="utf-8")
         self.assertIn("watcher.py", worker_dockerfile, "worker Dockerfile must copy watcher.py")
+
+    def test_docker_and_security_hardening(self) -> None:
+        docker_compose = (PIPELINE_ROOT / "docker-compose.yml").read_text(encoding="utf-8")
+        sample_env = (PIPELINE_ROOT / "sample.env").read_text(encoding="utf-8")
+        config_py = (PIPELINE_ROOT / "shared" / "config.py").read_text(encoding="utf-8")
+
+        compose_active = "\n".join(
+            line.split("#", 1)[0]
+            for line in docker_compose.splitlines()
+            if not line.lstrip().startswith("#")
+        )
+        sample_env_active = "\n".join(
+            line for line in sample_env.splitlines() if not line.lstrip().startswith("#")
+        )
+
+        # Private Compose network, no host networking, no exposed RabbitMQ ports or guest credentials
+        self.assertNotIn("network_mode: host", compose_active)
+        self.assertNotIn("guest", compose_active.lower())
+        self.assertNotIn("guest", sample_env_active.lower())
+        self.assertNotIn("15672:", compose_active)
+        self.assertNotIn("5672:5672", compose_active)
+        self.assertIn("pdf_ack_internal", compose_active)
+        self.assertIn("mem_limit:", compose_active)
+
+        # No silent production Strapi defaults; startup run defaults to false
+        self.assertNotIn("airi.utcluj.ro", compose_active)
+        self.assertNotIn("airi.utcluj.ro", config_py)
+        self.assertIn("ACK_RUN_ON_STARTUP: ${ACK_RUN_ON_STARTUP:-false}", compose_active)
+        self.assertIn("ACK_RUN_ON_STARTUP=false", sample_env_active)
 
     def test_no_watchdog_or_unauthorized_put_in_codebase(self) -> None:
         py_files = list(PIPELINE_ROOT.rglob("*.py"))

@@ -9,12 +9,31 @@ from unittest.mock import MagicMock, call, patch
 
 import pika
 
-from shared.config import settings
+from shared.config import PipelineConfig, settings
 from shared.queue_manager import QueueManager
 from shared.schemas import ResultMessage, TaskMessage, TaskStatus
 
 
+def _make_qm_config(
+    user: str = "ack_test_user",
+    password: str = "ack_test_secret",
+) -> PipelineConfig:
+    return PipelineConfig(
+        **{
+            **settings.__dict__,
+            "rabbitmq_host": "rabbitmq",
+            "rabbitmq_user": user,
+            "rabbitmq_password": password,
+            "rabbitmq_reconnect_retries": 10,
+            "rabbitmq_reconnect_delay_seconds": 10.0,
+        }
+    )
+
+
 class TestQueueManagerUnit(unittest.TestCase):
+    def setUp(self) -> None:
+        self.cfg = _make_qm_config()
+
     @patch("shared.queue_manager.pika.BlockingConnection")
     def test_push_and_pop_task_serialization(self, mock_conn_cls) -> None:
         mock_conn = MagicMock()
@@ -24,7 +43,7 @@ class TestQueueManagerUnit(unittest.TestCase):
         mock_conn.is_closed = False
         mock_channel.is_closed = False
 
-        qm = QueueManager(settings)
+        qm = QueueManager(self.cfg)
 
         task = TaskMessage(paper_id="p1", pdf_path="doc.pdf", file_hash="abcdef123456")
         qm.push_task(task)
@@ -32,7 +51,7 @@ class TestQueueManagerUnit(unittest.TestCase):
         # Verify basic_publish was called with JSON payload
         mock_channel.basic_publish.assert_called_once()
         _, kwargs = mock_channel.basic_publish.call_args
-        self.assertEqual(kwargs["routing_key"], settings.tasks_queue)
+        self.assertEqual(kwargs["routing_key"], self.cfg.tasks_queue)
         self.assertIn(b"p1", kwargs["body"])
 
         # Simulate pop_task
@@ -55,7 +74,7 @@ class TestQueueManagerUnit(unittest.TestCase):
         mock_conn.is_closed = False
         mock_channel.is_closed = False
 
-        qm = QueueManager(settings)
+        qm = QueueManager(self.cfg)
 
         result = ResultMessage(
             paper_id="p1",
@@ -68,7 +87,7 @@ class TestQueueManagerUnit(unittest.TestCase):
 
         mock_channel.basic_publish.assert_called_once()
         _, kwargs = mock_channel.basic_publish.call_args
-        self.assertEqual(kwargs["routing_key"], settings.results_queue)
+        self.assertEqual(kwargs["routing_key"], self.cfg.results_queue)
 
         # Empty queue returns None
         mock_channel.basic_get.return_value = (None, None, None)
@@ -90,7 +109,7 @@ class TestQueueManagerUnit(unittest.TestCase):
             None,
         ]
 
-        qm = QueueManager(settings)
+        qm = QueueManager(self.cfg)
         task = TaskMessage(paper_id="p1", pdf_path="doc.pdf", file_hash="hash1")
         qm.push_task(task)
 
@@ -113,7 +132,7 @@ class TestQueueManagerUnit(unittest.TestCase):
             pika.exceptions.AMQPConnectionError("broker down") for _ in range(10)
         ] + [mock_conn]
 
-        qm = QueueManager(settings)
+        qm = QueueManager(self.cfg)
         self.assertEqual(qm.reconnect_retries, 10)
         self.assertEqual(qm.reconnect_delay_seconds, 10.0)
 
@@ -127,7 +146,7 @@ class TestQueueManagerUnit(unittest.TestCase):
     def test_reconnect_exhausts_10_retries_and_raises(self, mock_conn_cls, mock_sleep) -> None:
         mock_conn_cls.side_effect = ConnectionRefusedError("RabbitMQ unavailable")
 
-        qm = QueueManager(settings)
+        qm = QueueManager(self.cfg)
         with self.assertRaises(ConnectionRefusedError):
             qm.pop_result()
 
@@ -141,7 +160,7 @@ class TestQueueManagerUnit(unittest.TestCase):
     def test_reconnect_aborts_immediately_when_stop_requested(self, mock_conn_cls, mock_sleep) -> None:
         mock_conn_cls.side_effect = pika.exceptions.AMQPConnectionError("broker down")
 
-        qm = QueueManager(settings, stop_check=lambda: True)
+        qm = QueueManager(self.cfg, stop_check=lambda: True)
         with self.assertRaises(pika.exceptions.AMQPConnectionError):
             qm.pop_task()
 
@@ -161,9 +180,20 @@ class TestQueueManagerUnit(unittest.TestCase):
         declared.method.message_count = 4
         mock_channel.queue_declare.return_value = declared
 
-        qm = QueueManager(settings)
-        count = qm.get_queue_message_count(settings.tasks_queue)
+        qm = QueueManager(self.cfg)
+        count = qm.get_queue_message_count(self.cfg.tasks_queue)
         self.assertEqual(count, 4)
+
+    @patch("shared.queue_manager.time.sleep", return_value=None)
+    @patch("shared.queue_manager.pika.BlockingConnection")
+    def test_missing_credentials_fail_fast_without_retrying(self, mock_conn_cls, mock_sleep) -> None:
+        bad_cfg = _make_qm_config(user="", password="")
+        qm = QueueManager(bad_cfg)
+        with self.assertRaises(ValueError):
+            qm.pop_task()
+
+        mock_conn_cls.assert_not_called()
+        mock_sleep.assert_not_called()
 
 
 if __name__ == "__main__":

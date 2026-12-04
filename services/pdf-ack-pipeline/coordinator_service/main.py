@@ -48,8 +48,8 @@ def log_startup_configuration(limit_override: Optional[int] = None) -> None:
     logger.info("SQLite3 State DB  : %s", settings.state_db_path)
     logger.info(
         "Strapi API URL    : %s (media=%s)",
-        settings.strapi_internal_url or settings.strapi_url,
-        settings.public_strapi_url or settings.strapi_url,
+        settings.strapi_internal_url or settings.strapi_url or "(not configured)",
+        settings.public_strapi_url or settings.strapi_url or "(not configured)",
     )
     logger.info(
         "Batch Limit       : %s",

@@ -282,6 +282,25 @@ class TestAckSyncIntegration(unittest.TestCase):
                 exit_code = coordinator_main.main([])
                 self.assertEqual(exit_code, 1)
 
+    def test_missing_strapi_target_raises_discovery_error(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            tmp_path = Path(tmp_dir)
+            base_cfg = make_test_config(tmp_path, max_papers=0)
+            cfg = type(base_cfg)(
+                **{
+                    **base_cfg.__dict__,
+                    "strapi_url": "",
+                    "strapi_internal_url": "",
+                    "public_strapi_url": "",
+                }
+            )
+            tracker = StateTracker(db_path=cfg.state_db_path)
+            bridge = InMemoryQueueBridge(worker_handler=mock_worker_success)
+
+            with self.assertRaises(StrapiDiscoveryError) as ctx:
+                run_ack_sync(config=cfg, tracker=tracker, queue=bridge)
+            self.assertIn("STRAPI_URL", str(ctx.exception))
+
     def test_processing_failure_exits_nonzero_in_cli(self) -> None:
         with tempfile.TemporaryDirectory() as tmp_dir:
             tmp_path = Path(tmp_dir)

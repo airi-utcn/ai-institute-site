@@ -111,16 +111,16 @@ def load_config() -> PipelineConfig:
         os.getenv("PUBLIC_STRAPI_URL")
         or os.getenv("NEXT_PUBLIC_STRAPI_URL")
         or os.getenv("STRAPI_URL")
-        or "https://airi.utcluj.ro/strapi"
+        or ""
     ).rstrip("/")
     strapi_url = (os.getenv("STRAPI_URL") or public_strapi).rstrip("/")
     strapi_internal = (os.getenv("STRAPI_INTERNAL_URL") or public_strapi).rstrip("/")
 
     return PipelineConfig(
-        rabbitmq_host=os.getenv("RABBITMQ_HOST", "localhost"),
+        rabbitmq_host=os.getenv("RABBITMQ_HOST", "rabbitmq"),
         rabbitmq_port=int(os.getenv("RABBITMQ_PORT", "5672")),
-        rabbitmq_user=os.getenv("RABBITMQ_USER", "guest"),
-        rabbitmq_password=os.getenv("RABBITMQ_PASSWORD", "guest"),
+        rabbitmq_user=os.getenv("RABBITMQ_USER", ""),
+        rabbitmq_password=os.getenv("RABBITMQ_PASSWORD", ""),
         rabbitmq_vhost=os.getenv("RABBITMQ_VHOST", "/"),
         rabbitmq_reconnect_retries=int(os.getenv("RABBITMQ_RECONNECT_RETRIES", "10")),
         rabbitmq_reconnect_delay_seconds=float(os.getenv("RABBITMQ_RECONNECT_DELAY_SECONDS", "10")),
@@ -163,7 +163,7 @@ def load_config() -> PipelineConfig:
         ack_max_papers_per_run=int(os.getenv("ACK_MAX_PAPERS_PER_RUN", "0")),
         ack_sync_cron=os.getenv("ACK_SYNC_CRON", "0 2 * * 6"),
         ack_sync_tz=os.getenv("ACK_SYNC_TZ", os.getenv("TZ", "UTC")),
-        ack_run_on_startup=_parse_bool(os.getenv("ACK_RUN_ON_STARTUP"), default=True),
+        ack_run_on_startup=_parse_bool(os.getenv("ACK_RUN_ON_STARTUP"), default=False),
         task_retry_timeout_seconds=int(os.getenv("TASK_RETRY_TIMEOUT_SECONDS", "300")),
         max_task_retries=int(os.getenv("MAX_TASK_RETRIES", "3")),
         coordinator_result_poll_seconds=float(os.getenv("COORDINATOR_RESULT_POLL_SECONDS", "1.0")),

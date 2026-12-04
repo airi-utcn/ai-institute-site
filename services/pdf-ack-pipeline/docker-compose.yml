@@ -5,6 +5,9 @@ services:
     image: alpine:3.20
     container_name: pdf-ack-sqlite
     restart: unless-stopped
+    mem_limit: 128m
+    networks:
+      - pdf_ack_internal
     command: >
       sh -c "apk add --no-cache sqlite &&
              mkdir -p /data/state &&
@@ -36,17 +39,19 @@ services:
       retries: 5
       start_period: 5s
 
+  # Private message broker: NO host port bindings, NO management UI exposed,
+  # and dedicated non-guest credentials required via `.env`.
   rabbitmq:
-    image: rabbitmq:3.13-management-alpine
+    image: rabbitmq:3.13-alpine
     container_name: pdf-ack-rabbitmq
     restart: unless-stopped
+    mem_limit: ${RABBITMQ_MEM_LIMIT:-512m}
+    networks:
+      - pdf_ack_internal
     environment:
-      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-guest}
-      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-guest}
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:?Set a dedicated RABBITMQ_USER in .env}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?Set a strong RABBITMQ_PASSWORD in .env}
       RABBITMQ_DEFAULT_VHOST: ${RABBITMQ_VHOST:-/}
-    ports:
-      - "${RABBITMQ_PORT:-5672}:5672"
-      - "15672:15672"  # RabbitMQ Management UI (http://localhost:15672)
     volumes:
       - rabbitmq_data:/var/lib/rabbitmq
     healthcheck:
@@ -61,13 +66,17 @@ services:
       context: .
       dockerfile: ./worker_service/Dockerfile
     container_name: pdf-ack-worker
-    network_mode: host
     restart: unless-stopped
+    mem_limit: ${WORKER_MEM_LIMIT:-3g}
+    networks:
+      - pdf_ack_internal
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     environment:
-      RABBITMQ_HOST: ${RABBITMQ_HOST:-localhost}
+      RABBITMQ_HOST: ${RABBITMQ_HOST:-rabbitmq}
       RABBITMQ_PORT: ${RABBITMQ_PORT:-5672}
-      RABBITMQ_USER: ${RABBITMQ_USER:-guest}
-      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-guest}
+      RABBITMQ_USER: ${RABBITMQ_USER:?Set a dedicated RABBITMQ_USER in .env}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:?Set a strong RABBITMQ_PASSWORD in .env}
       RABBITMQ_VHOST: ${RABBITMQ_VHOST:-/}
       RABBITMQ_RECONNECT_RETRIES: ${RABBITMQ_RECONNECT_RETRIES:-10}
       RABBITMQ_RECONNECT_DELAY_SECONDS: ${RABBITMQ_RECONNECT_DELAY_SECONDS:-10}
@@ -94,9 +103,6 @@ services:
       WORKER_IDLE_EXIT_SECONDS: ${WORKER_IDLE_EXIT_SECONDS:-60}
       MAX_PDF_SIZE_MB: ${MAX_PDF_SIZE_MB:-50}
       ACK_MAX_PAPERS_PER_RUN: ${ACK_MAX_PAPERS_PER_RUN:-0}
-      ACK_SYNC_CRON: ${ACK_SYNC_CRON:-0 2 * * 6}
-      ACK_SYNC_TZ: ${ACK_SYNC_TZ:-UTC}
-      ACK_RUN_ON_STARTUP: ${ACK_RUN_ON_STARTUP:-true}
       OMP_NUM_THREADS: 4
     volumes:
       - ./worker_service/.model_cache:/app/worker_service/.model_cache
@@ -109,13 +115,17 @@ services:
       context: .
       dockerfile: ./coordinator_service/Dockerfile
     container_name: pdf-ack-coordinator
-    network_mode: host
     restart: unless-stopped
+    mem_limit: ${COORDINATOR_MEM_LIMIT:-512m}
+    networks:
+      - pdf_ack_internal
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     environment:
-      RABBITMQ_HOST: ${RABBITMQ_HOST:-localhost}
+      RABBITMQ_HOST: ${RABBITMQ_HOST:-rabbitmq}
       RABBITMQ_PORT: ${RABBITMQ_PORT:-5672}
-      RABBITMQ_USER: ${RABBITMQ_USER:-guest}
-      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-guest}
+      RABBITMQ_USER: ${RABBITMQ_USER:?Set a dedicated RABBITMQ_USER in .env}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:?Set a strong RABBITMQ_PASSWORD in .env}
       RABBITMQ_VHOST: ${RABBITMQ_VHOST:-/}
       RABBITMQ_RECONNECT_RETRIES: ${RABBITMQ_RECONNECT_RETRIES:-10}
       RABBITMQ_RECONNECT_DELAY_SECONDS: ${RABBITMQ_RECONNECT_DELAY_SECONDS:-10}
@@ -126,9 +136,10 @@ services:
       PDF_STORAGE_DIR: ${PDF_STORAGE_DIR:-/app/data/pdfs}
       STATE_DB_PATH: /data/state/processed_papers.db
 
-      STRAPI_URL: ${STRAPI_URL:-https://airi.utcluj.ro/strapi}
-      STRAPI_INTERNAL_URL: ${STRAPI_INTERNAL_URL:-https://airi.utcluj.ro/strapi}
-      PUBLIC_STRAPI_URL: ${PUBLIC_STRAPI_URL:-https://airi.utcluj.ro/strapi}
+      # Explicit Strapi target is required (no implicit fallback to production).
+      STRAPI_URL: ${STRAPI_URL:-}
+      STRAPI_INTERNAL_URL: ${STRAPI_INTERNAL_URL:-}
+      PUBLIC_STRAPI_URL: ${PUBLIC_STRAPI_URL:-}
       STRAPI_API_TOKEN: ${STRAPI_API_TOKEN:-}
       STRAPI_PAGE_SIZE: ${STRAPI_PAGE_SIZE:-100}
       STRAPI_TIMEOUT_SECONDS: ${STRAPI_TIMEOUT_SECONDS:-30}
@@ -139,7 +150,7 @@ services:
 
       ACK_SYNC_CRON: ${ACK_SYNC_CRON:-0 2 * * 6}
       ACK_SYNC_TZ: ${ACK_SYNC_TZ:-UTC}
-      ACK_RUN_ON_STARTUP: ${ACK_RUN_ON_STARTUP:-true}
+      ACK_RUN_ON_STARTUP: ${ACK_RUN_ON_STARTUP:-false}
       TASK_RETRY_TIMEOUT_SECONDS: ${TASK_RETRY_TIMEOUT_SECONDS:-300}
       MAX_TASK_RETRIES: ${MAX_TASK_RETRIES:-3}
       COORDINATOR_RESULT_POLL_SECONDS: ${COORDINATOR_RESULT_POLL_SECONDS:-1.0}
@@ -152,6 +163,10 @@ services:
         condition: service_healthy
       worker_service:
         condition: service_started
+
+networks:
+  pdf_ack_internal:
+    driver: bridge
 
 volumes:
   rabbitmq_data:

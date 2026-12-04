@@ -65,6 +65,11 @@ class QueueManager:
     def _get_channel(self) -> BlockingChannel:
         """Establishes or re-establishes connection and declares durable queues."""
         if self._connection is None or self._connection.is_closed:
+            if not (self.config.rabbitmq_user or "").strip() or not (self.config.rabbitmq_password or "").strip():
+                raise ValueError(
+                    "RABBITMQ_USER and RABBITMQ_PASSWORD must be explicitly configured "
+                    "(default guest credentials are disabled)."
+                )
             credentials = pika.PlainCredentials(
                 self.config.rabbitmq_user,
                 self.config.rabbitmq_password,

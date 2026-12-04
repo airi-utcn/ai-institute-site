@@ -24,6 +24,21 @@ class TestConfig(unittest.TestCase):
         self.assertEqual(_parse_csv(""), ())
         self.assertEqual(_parse_csv(None), ())
 
+    def test_safe_defaults_without_env_file(self) -> None:
+        with (
+            patch("shared.config._find_env_file", return_value=None),
+            patch.dict(os.environ, {}, clear=True),
+        ):
+            cfg = load_config()
+            self.assertEqual(cfg.strapi_url, "")
+            self.assertEqual(cfg.strapi_internal_url, "")
+            self.assertEqual(cfg.public_strapi_url, "")
+            self.assertFalse(cfg.ack_run_on_startup)
+            self.assertEqual(cfg.rabbitmq_host, "rabbitmq")
+            self.assertEqual(cfg.rabbitmq_user, "")
+            self.assertEqual(cfg.rabbitmq_password, "")
+            self.assertAlmostEqual(cfg.max_pdf_size_mb, 50.0)
+
     def test_load_config_env_overrides(self) -> None:
         overrides = {
             "RABBITMQ_HOST": "broker.internal",

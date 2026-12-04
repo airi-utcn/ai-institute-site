@@ -12,6 +12,22 @@ logger = logging.getLogger(__name__)
 HASH_CHUNK_SIZE = 65536  # 64 KB chunks for streaming SHA-256 without saving PDFs to disk
 
 
+class PDFSizeLimitError(ValueError):
+    """Raised when a PDF exceeds the configured MAX_PDF_SIZE_MB cap."""
+
+
+def _parse_content_length(headers: Any) -> int:
+    if not headers:
+        return 0
+    raw_value = headers.get("content-length") or headers.get("Content-Length")
+    if not raw_value:
+        return 0
+    try:
+        return int(str(raw_value).strip())
+    except (TypeError, ValueError):
+        return 0
+
+
 class StrapiSyncOutcome(str, Enum):
     UPDATED_DRAFT = "updated_draft"
     PRESERVED_EXISTING = "preserved_existing"
@@ -45,15 +61,27 @@ def compute_text_sha256(text: str) -> str:
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
-def compute_file_sha256(file_path: Union[str, Path]) -> str:
+def compute_file_sha256(file_path: Union[str, Path], max_size_bytes: int = 0) -> str:
     """Computes the SHA-256 hex digest of a local file in 64 KB chunks."""
     path = Path(file_path)
+    if max_size_bytes > 0:
+        file_size = path.stat().st_size
+        if file_size > max_size_bytes:
+            raise PDFSizeLimitError(
+                f"Local PDF '{path}' size ({file_size} bytes) exceeds limit of {max_size_bytes} bytes."
+            )
     hasher = hashlib.sha256()
+    total_read = 0
     with open(path, "rb") as handle:
         while True:
             chunk = handle.read(HASH_CHUNK_SIZE)
             if not chunk:
                 break
+            total_read += len(chunk)
+            if max_size_bytes > 0 and total_read > max_size_bytes:
+                raise PDFSizeLimitError(
+                    f"Local PDF '{path}' exceeded limit of {max_size_bytes} bytes while reading."
+                )
             hasher.update(chunk)
     return hasher.hexdigest()
 
@@ -62,6 +90,7 @@ def compute_url_sha256(
     pdf_url: str,
     timeout: int = 30,
     headers: Optional[Dict[str, str]] = None,
+    max_size_bytes: int = 0,
 ) -> str:
     """
     Streams a remote PDF in 64 KB chunks in memory and returns its SHA-256 hex digest
@@ -76,8 +105,21 @@ def compute_url_sha256(
         timeout=float(timeout),
     ) as response:
         response.raise_for_status()
+        if max_size_bytes > 0:
+            declared_size = _parse_content_length(getattr(response, "headers", None))
+            if declared_size > max_size_bytes:
+                raise PDFSizeLimitError(
+                    f"Remote PDF '{pdf_url}' declares Content-Length={declared_size} bytes, "
+                    f"exceeding limit of {max_size_bytes} bytes."
+                )
+        total_bytes = 0
         for chunk in response.iter_bytes(chunk_size=HASH_CHUNK_SIZE):
             if chunk:
+                total_bytes += len(chunk)
+                if max_size_bytes > 0 and total_bytes > max_size_bytes:
+                    raise PDFSizeLimitError(
+                        f"Remote PDF '{pdf_url}' exceeded limit of {max_size_bytes} bytes while streaming."
+                    )
                 hasher.update(chunk)
     return hasher.hexdigest()
 
@@ -87,6 +129,7 @@ def resolve_pdf_hash(
     strapi_hash: Optional[str] = None,
     compute_stream: bool = True,
     timeout: int = 30,
+    max_size_bytes: int = 0,
 ) -> str:
     """
     Determines the fingerprint (SHA-256) of a PDF:
@@ -95,11 +138,11 @@ def resolve_pdf_hash(
       falls back to Strapi's media hash or URL digest if streaming is disabled.
     """
     if not is_http_url(pdf_source):
-        return compute_file_sha256(pdf_source)
+        return compute_file_sha256(pdf_source, max_size_bytes=max_size_bytes)
 
     url = str(pdf_source).strip()
     if compute_stream:
-        return compute_url_sha256(url, timeout=timeout)
+        return compute_url_sha256(url, timeout=timeout, max_size_bytes=max_size_bytes)
 
     if strapi_hash and str(strapi_hash).strip():
         return compute_text_sha256(str(strapi_hash).strip())

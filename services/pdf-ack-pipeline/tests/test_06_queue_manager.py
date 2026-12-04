@@ -148,6 +148,23 @@ class TestQueueManagerUnit(unittest.TestCase):
         self.assertEqual(mock_conn_cls.call_count, 1)
         mock_sleep.assert_not_called()
 
+    @patch("shared.queue_manager.pika.BlockingConnection")
+    def test_get_queue_message_count(self, mock_conn_cls) -> None:
+        mock_conn = MagicMock()
+        mock_channel = MagicMock()
+        mock_conn_cls.return_value = mock_conn
+        mock_conn.channel.return_value = mock_channel
+        mock_conn.is_closed = False
+        mock_channel.is_closed = False
+
+        declared = MagicMock()
+        declared.method.message_count = 4
+        mock_channel.queue_declare.return_value = declared
+
+        qm = QueueManager(settings)
+        count = qm.get_queue_message_count(settings.tasks_queue)
+        self.assertEqual(count, 4)
+
 
 if __name__ == "__main__":
     unittest.main()

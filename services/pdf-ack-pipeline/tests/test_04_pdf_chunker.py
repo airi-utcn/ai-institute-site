@@ -12,6 +12,7 @@ import httpx
 
 from helpers import create_sample_pdf_file
 from worker_service.src.pdf_chunker import (
+    PDFSizeLimitError,
     clean_paragraph,
     extract_candidate_chunks,
     get_target_page_indices,
@@ -75,11 +76,59 @@ class TestPdfChunker(unittest.TestCase):
 
         transport = httpx.MockTransport(mock_handler)
         mock_client = httpx.Client(transport=transport)
-        with patch("worker_service.src.pdf_chunker.httpx.get", side_effect=mock_client.get):
-            chunks = extract_candidate_chunks("https://example.org/remote_paper.pdf")
+        with patch("worker_service.src.pdf_chunker.httpx.stream", side_effect=mock_client.stream):
+            chunks = extract_candidate_chunks(
+                "https://example.org/remote_paper.pdf",
+                max_size_bytes=5 * 1024 * 1024,
+            )
             self.assertGreaterEqual(len(chunks), 1)
             all_text = " ".join(chunks)
             self.assertIn("UEFISCDI-2024", all_text)
+
+    def test_extract_candidate_chunks_enforces_size_limit(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            pdf_path = Path(tmp_dir) / "sample.pdf"
+            create_sample_pdf_file(pdf_path, ack_text="Grant 123")
+            raw_pdf_bytes = pdf_path.read_bytes()
+
+            # Local file exceeding limit raises PDFSizeLimitError
+            with self.assertRaises(PDFSizeLimitError):
+                extract_candidate_chunks(pdf_path, max_size_bytes=64)
+
+        # Remote PDF exceeding Content-Length limit raises before reading body
+        def header_handler(request: httpx.Request) -> httpx.Response:
+            return httpx.Response(
+                200,
+                headers={"content-length": str(len(raw_pdf_bytes))},
+                content=raw_pdf_bytes,
+            )
+
+        client_hdr = httpx.Client(transport=httpx.MockTransport(header_handler))
+        with patch("worker_service.src.pdf_chunker.httpx.stream", side_effect=client_hdr.stream):
+            with self.assertRaises(PDFSizeLimitError):
+                extract_candidate_chunks("https://example.org/huge.pdf", max_size_bytes=64)
+
+        # Remote PDF without Content-Length exceeding streamed bytes raises mid-stream
+        class ChunkedOverflow:
+            headers = {}
+
+            def raise_for_status(self):
+                pass
+
+            def iter_bytes(self, chunk_size=65536):
+                yield b"a" * 50
+                yield b"b" * 50
+                raise AssertionError("Stream should abort immediately on overflow")
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, exc_type, exc_val, exc_tb):
+                pass
+
+        with patch("worker_service.src.pdf_chunker.httpx.stream", return_value=ChunkedOverflow()):
+            with self.assertRaises(PDFSizeLimitError):
+                extract_candidate_chunks("https://example.org/chunked.pdf", max_size_bytes=64)
 
     def test_missing_file_raises(self) -> None:
         with self.assertRaises(FileNotFoundError):

@@ -12,9 +12,10 @@ import unittest
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
-from helpers import create_sample_pdf_file
+from helpers import WORKER_DIR, create_sample_pdf_file
 from shared.schemas import ResultMessage, TaskMessage, TaskStatus
 from worker_service.main import process_task, run_worker
+from worker_service.watcher import run_watcher
 from worker_service.src.slm_cleaner import SLMCleaner
 
 
@@ -150,6 +151,7 @@ class TestWorkerLoop(unittest.TestCase):
         with patch("worker_service.main.settings") as mock_settings:
             mock_settings.worker_poll_interval_seconds = 0.05
             mock_settings.ai_confidence_threshold = 0.55
+            mock_settings.max_pdf_size_mb = 50.0
             mock_settings.ai_bi_threshold = 0.60
             mock_settings.ai_cross_threshold = 0.05
             mock_settings.ai_top_k = 5
@@ -159,6 +161,48 @@ class TestWorkerLoop(unittest.TestCase):
         self.assertLess(mock_qm.pop_task.call_count, 20)
         mock_qm.push_result.assert_not_called()
         mock_qm.close.assert_called_once()
+
+    def test_watcher_wakes_worker_on_queued_tasks_and_stays_idle_when_empty(self) -> None:
+        mock_qm = MagicMock()
+        # Cycle 1: empty (0), Cycle 2: 2 tasks queued -> spawns worker, Cycle 3: empty (0)
+        mock_qm.get_queue_message_count.side_effect = [0, 2, 0]
+        launcher = MagicMock(return_value=0)
+
+        batches = run_watcher(
+            queue=mock_qm,
+            worker_launcher=launcher,
+            poll_interval_seconds=0.0,
+            error_backoff_seconds=0.0,
+            max_cycles=3,
+        )
+
+        self.assertEqual(batches, 1)
+        launcher.assert_called_once()
+        self.assertGreaterEqual(mock_qm.close.call_count, 2)
+
+    def test_watcher_backs_off_when_worker_exits_nonzero(self) -> None:
+        mock_qm = MagicMock()
+        mock_qm.get_queue_message_count.side_effect = [1, 0]
+        launcher = MagicMock(return_value=1)
+
+        with patch("worker_service.watcher._sleep_interruptible") as mock_sleep:
+            batches = run_watcher(
+                queue=mock_qm,
+                worker_launcher=launcher,
+                poll_interval_seconds=0.5,
+                error_backoff_seconds=5.0,
+                max_cycles=2,
+            )
+
+        self.assertEqual(batches, 1)
+        # First sleep is error backoff (5.0s) after worker exit code 1
+        self.assertEqual(mock_sleep.call_args_list[0][0][0], 5.0)
+
+    def test_watcher_stays_lightweight_with_no_ai_imports(self) -> None:
+        watcher_src = (WORKER_DIR / "watcher.py").read_text(encoding="utf-8")
+        for heavy_pkg in ("torch", "transformers", "sentence_transformers", "pymupdf", "fitz"):
+            self.assertNotIn(f"import {heavy_pkg}", watcher_src)
+            self.assertNotIn(f"from {heavy_pkg}", watcher_src)
 
 
 if __name__ == "__main__":

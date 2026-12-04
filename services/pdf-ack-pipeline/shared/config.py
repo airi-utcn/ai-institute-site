@@ -81,6 +81,7 @@ class PipelineConfig:
     strapi_page_size: int
     strapi_timeout_seconds: int
     compute_sha256_stream: bool
+    max_pdf_size_mb: float
     ack_test_pdf_urls: Tuple[str, ...]
     ack_max_papers_per_run: int
 
@@ -91,6 +92,13 @@ class PipelineConfig:
     task_retry_timeout_seconds: int
     max_task_retries: int
     coordinator_result_poll_seconds: float
+
+    @property
+    def max_pdf_size_bytes(self) -> int:
+        """Maximum permitted PDF size in bytes (`0` disables the limit)."""
+        if self.max_pdf_size_mb <= 0:
+            return 0
+        return int(self.max_pdf_size_mb * 1024 * 1024)
 
 
 def load_config() -> PipelineConfig:
@@ -150,6 +158,7 @@ def load_config() -> PipelineConfig:
         strapi_page_size=int(os.getenv("STRAPI_PAGE_SIZE", "100")),
         strapi_timeout_seconds=int(os.getenv("STRAPI_TIMEOUT_SECONDS", "30")),
         compute_sha256_stream=_parse_bool(os.getenv("COMPUTE_SHA256_STREAM"), default=True),
+        max_pdf_size_mb=float(os.getenv("MAX_PDF_SIZE_MB", "50")),
         ack_test_pdf_urls=_parse_csv(os.getenv("ACK_TEST_PDF_URLS")),
         ack_max_papers_per_run=int(os.getenv("ACK_MAX_PAPERS_PER_RUN", "0")),
         ack_sync_cron=os.getenv("ACK_SYNC_CRON", "0 2 * * 6"),

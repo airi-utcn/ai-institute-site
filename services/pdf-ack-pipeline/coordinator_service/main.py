@@ -11,7 +11,12 @@ PIPELINE_ROOT = Path(__file__).resolve().parent.parent
 if str(PIPELINE_ROOT) not in sys.path:
     sys.path.insert(0, str(PIPELINE_ROOT))
 
-from ack_sync import build_strapi_client, run_ack_sync, sync_pending_completed_to_strapi
+from ack_sync import (
+    StrapiDiscoveryError,
+    build_strapi_client,
+    run_ack_sync,
+    sync_pending_completed_to_strapi,
+)
 from result_consumer import drain_results_queue
 from shared.config import settings
 from shared.queue_manager import QueueManager
@@ -49,6 +54,10 @@ def log_startup_configuration(limit_override: Optional[int] = None) -> None:
     logger.info(
         "Batch Limit       : %s",
         f"{effective_limit} papers per run" if effective_limit > 0 else "unlimited (all papers)",
+    )
+    logger.info(
+        "Max PDF Size      : %s",
+        f"{settings.max_pdf_size_mb:g} MB" if settings.max_pdf_size_mb > 0 else "unlimited",
     )
     logger.info(
         "Retry Policy      : timeout=%ds | max_retries=%d",
@@ -144,16 +153,33 @@ def main(argv: Optional[List[str]] = None) -> int:
             sync_pending_completed_to_strapi(tracker, strapi_client)
             logger.info("Drained %d result(s) from '%s' into SQLite3.", count, settings.results_queue)
             return 0
+        except Exception as exc:
+            logger.error("Failed to drain results queue: %s", exc)
+            return 1
         finally:
             queue.close()
 
-    run_ack_sync(
-        config=settings,
-        override_pdf_urls=args.pdf_urls,
-        max_papers=args.limit,
-        tracker=tracker,
-        strapi_client=strapi_client,
-    )
+    try:
+        stats = run_ack_sync(
+            config=settings,
+            override_pdf_urls=args.pdf_urls,
+            max_papers=args.limit,
+            tracker=tracker,
+            strapi_client=strapi_client,
+        )
+    except StrapiDiscoveryError as exc:
+        logger.error("Coordinator sync aborted due to Strapi discovery error: %s", exc)
+        return 1
+    except Exception as exc:
+        logger.error("Coordinator sync failed unexpectedly: %s", exc)
+        return 1
+
+    if stats.get("failed", 0) > 0:
+        logger.error(
+            "Coordinator sync finished with %d failed paper(s). Returning non-zero exit code.",
+            stats["failed"],
+        )
+        return 1
     return 0
 
 

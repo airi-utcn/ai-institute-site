@@ -27,6 +27,7 @@ COPY shared/ ./shared/
 COPY worker_service/src/ ./worker_service/src/
 COPY worker_service/semantic_data/ ./worker_service/semantic_data/
 COPY worker_service/main.py ./worker_service/main.py
+COPY worker_service/watcher.py ./worker_service/watcher.py
 COPY worker_service/entrypoint.sh ./worker_service/entrypoint.sh
 
 RUN sed -i 's/\r$//' /app/worker_service/entrypoint.sh && \

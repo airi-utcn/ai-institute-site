@@ -149,6 +149,18 @@ class QueueManager:
         """Establishes the RabbitMQ connection and declares queues using the configured retry policy."""
         self._execute_with_retry("connect", lambda _ch: None)
 
+    def get_queue_message_count(self, queue_name: Optional[str] = None) -> int:
+        """Returns the number of ready messages currently waiting in `queue_name` (defaults to `tasks_queue`)."""
+        target_queue = queue_name or self.config.tasks_queue
+
+        def _check(channel: BlockingChannel) -> int:
+            declared = channel.queue_declare(queue=target_queue, durable=True)
+            method = getattr(declared, "method", None)
+            count = getattr(method, "message_count", 0) if method is not None else 0
+            return int(count or 0)
+
+        return self._execute_with_retry(f"inspect:{target_queue}", _check)
+
     def _publish(self, queue_name: str, payload_json: str) -> None:
         body = payload_json.encode("utf-8")
         props = pika.BasicProperties(

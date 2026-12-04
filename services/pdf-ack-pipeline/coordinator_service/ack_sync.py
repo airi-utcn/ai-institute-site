@@ -13,6 +13,7 @@ from shared.queue_manager import QueueManager
 from shared.schemas import TaskMessage
 from state_tracker import PaperStatus, StateTracker
 from utils import (
+    PDFSizeLimitError,
     StrapiAckClient,
     compute_text_sha256,
     is_http_url,
@@ -20,6 +21,10 @@ from utils import (
 )
 
 logger = logging.getLogger(__name__)
+
+
+class StrapiDiscoveryError(RuntimeError):
+    """Raised when Strapi publication discovery fails and cannot be trusted as an empty result."""
 
 
 def build_strapi_client(config: PipelineConfig = settings) -> StrapiAckClient:
@@ -132,7 +137,14 @@ def iter_candidate_papers(
     try:
         yield from client.iter_publications_with_pdfs()
     except Exception as exc:
-        logger.warning("Could not fetch publications from Strapi (%s).", exc)
+        logger.error(
+            "Failed to fetch publications from Strapi (%s/publications): %s",
+            client.api_url,
+            exc,
+        )
+        raise StrapiDiscoveryError(
+            f"Could not fetch publications from Strapi ({client.api_url}/publications): {exc}"
+        ) from exc
 
 
 def _sync_unsynced_existing_record_if_needed(
@@ -189,6 +201,7 @@ def process_single_paper_with_retry(
     title = paper.get("title") or paper_id
     attachment_version = paper.get("attachment_version") or ""
     has_existing_ack = bool(paper.get("has_existing_acknowledgment"))
+    pdf_size_kb = paper.get("pdf_size_kb")
 
     logger.info("[FILE DISCOVERED] paper_id='%s' | title='%s' | file='%s'", paper_id, title[:70], pdf_path)
 
@@ -221,13 +234,42 @@ def process_single_paper_with_retry(
         )
         return "skipped"
 
+    # Fast path 3: reject oversized PDFs based on Strapi media size metadata before downloading
+    max_pdf_bytes = config.max_pdf_size_bytes
+    if max_pdf_bytes > 0 and pdf_size_kb is not None and (float(pdf_size_kb) * 1024.0) > max_pdf_bytes:
+        size_mb = float(pdf_size_kb) / 1024.0
+        reason = (
+            f"PDF size ({size_mb:.2f} MB) exceeds MAX_PDF_SIZE_MB "
+            f"({config.max_pdf_size_mb:g} MB) limit"
+        )
+        logger.error("[PDF TOO LARGE] paper_id='%s' | file='%s' | %s; skipping download.", paper_id, pdf_path, reason)
+        tracker.mark_as_failed(
+            paper_id=paper_id,
+            file_hash="",
+            error_message=reason,
+            pdf_path=pdf_path,
+            attachment_version=attachment_version,
+        )
+        return "failed"
+
     try:
         file_hash = resolve_pdf_hash(
             pdf_source=pdf_path,
             strapi_hash=paper.get("strapi_hash"),
             compute_stream=config.compute_sha256_stream,
             timeout=config.strapi_timeout_seconds,
+            max_size_bytes=max_pdf_bytes,
         )
+    except PDFSizeLimitError as exc:
+        logger.error("[PDF TOO LARGE] paper_id='%s' | file='%s' | %s", paper_id, pdf_path, exc)
+        tracker.mark_as_failed(
+            paper_id=paper_id,
+            file_hash="",
+            error_message=str(exc),
+            pdf_path=pdf_path,
+            attachment_version=attachment_version,
+        )
+        return "failed"
     except Exception as exc:
         logger.error(
             "Failed to access PDF or compute fingerprint for paper_id='%s' (file='%s'): %s",

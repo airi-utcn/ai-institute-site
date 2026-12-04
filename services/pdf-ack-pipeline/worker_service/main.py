@@ -1,9 +1,10 @@
+import argparse
 import logging
 import signal
 import sys
 import time
 from pathlib import Path
-from typing import Optional
+from typing import List, Optional
 
 # Ensure the pipeline root is on sys.path so `shared` can be imported
 PIPELINE_ROOT = Path(__file__).resolve().parent.parent
@@ -55,6 +56,10 @@ def log_startup_configuration(
         idle_exit_seconds,
         max_papers if max_papers > 0 else "unlimited",
     )
+    logger.info(
+        "Max PDF Size      : %s",
+        f"{settings.max_pdf_size_mb:g} MB" if settings.max_pdf_size_mb > 0 else "unlimited",
+    )
     logger.info("Bi-Encoder Model  : %s", extractor.bi_model_name)
     logger.info("Cross-Encoder     : %s", extractor.cross_model_name)
     logger.info(
@@ -97,7 +102,10 @@ def process_task(
     )
 
     try:
-        chunks = extract_candidate_chunks(task.pdf_path)
+        chunks = extract_candidate_chunks(
+            task.pdf_path,
+            max_size_bytes=settings.max_pdf_size_bytes,
+        )
         matches = extractor.extract(
             chunks,
             threshold=settings.ai_confidence_threshold,
@@ -249,6 +257,36 @@ def run_worker(
     return processed_count
 
 
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="ack-worker",
+        description="Consume PDF acknowledgment extraction tasks from RabbitMQ, process them, and exit when idle.",
+    )
+    parser.add_argument(
+        "--max-papers",
+        type=int,
+        default=None,
+        help="Maximum number of tasks to process before exiting (overrides ACK_MAX_PAPERS_PER_RUN; 0 = unlimited).",
+    )
+    parser.add_argument(
+        "--idle-exit",
+        type=int,
+        default=None,
+        help="Seconds to wait on an empty queue before exiting (overrides WORKER_IDLE_EXIT_SECONDS).",
+    )
+    return parser
+
+
+def main(argv: Optional[List[str]] = None) -> int:
+    args = build_parser().parse_args(argv)
+    try:
+        run_worker(max_papers=args.max_papers, idle_exit_seconds=args.idle_exit)
+        return 0
+    except Exception as exc:
+        logger.error("Worker terminated with error: %s", exc)
+        return 1
+
+
 if __name__ == "__main__":
     logging.basicConfig(
         level=logging.INFO,
@@ -261,4 +299,4 @@ if __name__ == "__main__":
     logging.getLogger("httpcore").setLevel(logging.WARNING)
     logging.getLogger("sentence_transformers.util.decorators").setLevel(logging.ERROR)
 
-    run_worker()
+    raise SystemExit(main())

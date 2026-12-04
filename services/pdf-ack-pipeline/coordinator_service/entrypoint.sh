@@ -42,6 +42,7 @@ emit_cron_env() {
 	emit_cron_env STRAPI_PAGE_SIZE
 	emit_cron_env STRAPI_TIMEOUT_SECONDS
 	emit_cron_env COMPUTE_SHA256_STREAM
+	emit_cron_env MAX_PDF_SIZE_MB
 	emit_cron_env ACK_TEST_PDF_URLS
 	emit_cron_env ACK_MAX_PAPERS_PER_RUN
 	emit_cron_env ACK_SYNC_CRON

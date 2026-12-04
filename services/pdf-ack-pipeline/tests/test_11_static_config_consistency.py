@@ -62,7 +62,15 @@ class TestStaticConfigConsistency(unittest.TestCase):
 
             text = raw_bytes.decode("utf-8")
             self.assertTrue(text.startswith("#!/bin/bash"), f"{script.name} must start with #!/bin/bash")
-            self.assertIn("exec cron -f", text, f"{script.name} must end by launching cron in foreground")
+
+        coord_text = coordinator_sh.read_text(encoding="utf-8")
+        self.assertIn("exec cron -f", coord_text, "coordinator entrypoint.sh must launch cron in foreground")
+
+        worker_text = worker_sh.read_text(encoding="utf-8")
+        self.assertIn("watcher.py", worker_text, "worker entrypoint.sh must launch lightweight watcher.py")
+
+        worker_dockerfile = (WORKER_DIR / "Dockerfile").read_text(encoding="utf-8")
+        self.assertIn("watcher.py", worker_dockerfile, "worker Dockerfile must copy watcher.py")
 
     def test_no_watchdog_or_unauthorized_put_in_codebase(self) -> None:
         py_files = list(PIPELINE_ROOT.rglob("*.py"))

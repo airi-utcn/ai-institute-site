@@ -16,6 +16,23 @@ logger = logging.getLogger(__name__)
 # Blocks shorter than this (e.g., "Acknowledgments", "VI. FUNDING") are treated as titles
 # and merged into the paragraph immediately following them.
 MAX_TITLE_LENGTH = 45
+DOWNLOAD_CHUNK_SIZE = 65536  # 64 KB chunks for bounded in-memory streaming
+
+
+class PDFSizeLimitError(ValueError):
+    """Raised when a PDF exceeds the configured MAX_PDF_SIZE_MB cap."""
+
+
+def _parse_content_length(headers) -> int:
+    if not headers:
+        return 0
+    raw_value = headers.get("content-length") or headers.get("Content-Length")
+    if not raw_value:
+        return 0
+    try:
+        return int(str(raw_value).strip())
+    except (TypeError, ValueError):
+        return 0
 
 
 def clean_paragraph(text: str) -> str:
@@ -70,27 +87,61 @@ def _is_url(source: Union[str, Path]) -> bool:
     return parsed.scheme in ("http", "https")
 
 
-def _open_pdf_document(pdf_source: Union[str, Path]):
+def _download_pdf_bytes_bounded(url: str, max_size_bytes: int = 0, timeout: float = 30.0) -> bytes:
     """
-    Opens a PDF either directly from a HTTP/HTTPS URL (in RAM, without saving to disk)
-    or from a local filesystem path.
+    Streams a PDF from an HTTP/HTTPS URL into memory while enforcing `max_size_bytes`
+    both via the `Content-Length` header and while reading chunks.
+    """
+    buffer = bytearray()
+    with httpx.stream("GET", url, follow_redirects=True, timeout=timeout) as response:
+        response.raise_for_status()
+        if max_size_bytes > 0:
+            declared_size = _parse_content_length(getattr(response, "headers", None))
+            if declared_size > max_size_bytes:
+                raise PDFSizeLimitError(
+                    f"Remote PDF '{url}' declares Content-Length={declared_size} bytes, "
+                    f"exceeding limit of {max_size_bytes} bytes."
+                )
+
+        for chunk in response.iter_bytes(chunk_size=DOWNLOAD_CHUNK_SIZE):
+            if not chunk:
+                continue
+            buffer.extend(chunk)
+            if max_size_bytes > 0 and len(buffer) > max_size_bytes:
+                raise PDFSizeLimitError(
+                    f"Remote PDF '{url}' exceeded size limit of {max_size_bytes} bytes during download."
+                )
+
+    return bytes(buffer)
+
+
+def _open_pdf_document(pdf_source: Union[str, Path], max_size_bytes: int = 0):
+    """
+    Opens a PDF either directly from an HTTP/HTTPS URL (in RAM, without saving to disk,
+    enforcing `max_size_bytes`) or from a local filesystem path.
     """
     if _is_url(pdf_source):
         url = str(pdf_source).strip()
         logger.info("Fetching PDF in memory from URL: %s", url)
-        response = httpx.get(url, follow_redirects=True, timeout=30.0)
-        response.raise_for_status()
-        return pymupdf.open(stream=response.content, filetype="pdf"), url.split("/")[-1]
+        raw_bytes = _download_pdf_bytes_bounded(url, max_size_bytes=max_size_bytes)
+        return pymupdf.open(stream=raw_bytes, filetype="pdf"), url.split("/")[-1]
 
     path = Path(pdf_source)
     if not path.is_file():
         raise FileNotFoundError(f"PDF file not found: {path}")
+    if max_size_bytes > 0:
+        file_size = path.stat().st_size
+        if file_size > max_size_bytes:
+            raise PDFSizeLimitError(
+                f"Local PDF '{path}' size ({file_size} bytes) exceeds limit of {max_size_bytes} bytes."
+            )
     return pymupdf.open(path), path.name
 
 
 def extract_candidate_chunks(
     pdf_source: Union[str, Path],
     tail_percentage: float = 0.33,
+    max_size_bytes: int = 0,
 ) -> List[str]:
     """
     Opens a PDF from a URL (in RAM) or local file path using PyMuPDF (fitz)
@@ -100,7 +151,7 @@ def extract_candidate_chunks(
     chunks: List[str] = []
     seen_chunks = set()
 
-    doc, doc_label = _open_pdf_document(pdf_source)
+    doc, doc_label = _open_pdf_document(pdf_source, max_size_bytes=max_size_bytes)
     with doc:
         total_pages = len(doc)
         if total_pages == 0:

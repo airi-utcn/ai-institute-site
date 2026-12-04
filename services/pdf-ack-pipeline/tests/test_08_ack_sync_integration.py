@@ -17,9 +17,10 @@ from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 from helpers import InMemoryQueueBridge, create_sample_pdf_file, make_test_config
-from coordinator_service.ack_sync import run_ack_sync
+from coordinator_service.ack_sync import StrapiDiscoveryError, run_ack_sync
+from coordinator_service import main as coordinator_main
 from coordinator_service.state_tracker import PaperStatus, StateTracker
-from coordinator_service.utils import StrapiSyncOutcome
+from coordinator_service.utils import PDFSizeLimitError, StrapiSyncOutcome
 from shared.schemas import ResultMessage, TaskMessage, TaskStatus
 
 
@@ -251,6 +252,115 @@ class TestAckSyncIntegration(unittest.TestCase):
             self.assertEqual(stats["completed"], 1)
             rec = tracker.get_record("interrupted")
             self.assertEqual(rec["status"], PaperStatus.COMPLETED)
+
+    def test_unreachable_strapi_raises_discovery_error_and_exits_nonzero(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            tmp_path = Path(tmp_dir)
+            cfg = make_test_config(tmp_path, max_papers=0)
+            tracker = StateTracker(db_path=cfg.state_db_path)
+            bridge = InMemoryQueueBridge(worker_handler=mock_worker_success)
+
+            mock_strapi = MagicMock()
+            mock_strapi.api_url = "http://unreachable-strapi:1337/api"
+            mock_strapi.iter_publications_with_pdfs.side_effect = ConnectionError("Connection refused")
+
+            with self.assertLogs("coordinator_service.ack_sync", level="ERROR"):
+                with self.assertRaises(StrapiDiscoveryError):
+                    run_ack_sync(
+                        config=cfg,
+                        tracker=tracker,
+                        queue=bridge,
+                        strapi_client=mock_strapi,
+                    )
+
+            # Verify coordinator CLI main() propagates discovery failure as exit code 1
+            with (
+                patch.object(coordinator_main, "settings", cfg),
+                patch.object(coordinator_main, "build_strapi_client", return_value=mock_strapi),
+                patch.object(coordinator_main, "run_ack_sync", side_effect=StrapiDiscoveryError("Strapi down")),
+            ):
+                exit_code = coordinator_main.main([])
+                self.assertEqual(exit_code, 1)
+
+    def test_processing_failure_exits_nonzero_in_cli(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            tmp_path = Path(tmp_dir)
+            cfg = make_test_config(tmp_path, max_papers=1, retry_timeout=1, max_retries=1)
+            pdf_path = cfg.pdf_storage_dir / "orphan_paper.pdf"
+            create_sample_pdf_file(pdf_path, ack_text="Grant 123")
+
+            tracker = StateTracker(
+                db_path=cfg.state_db_path,
+                retry_timeout_seconds=1,
+                max_retries=1,
+            )
+            # No worker consuming tasks -> times out and fails
+            bridge = InMemoryQueueBridge(worker_handler=None, auto_run_worker=False)
+
+            stats = run_ack_sync(config=cfg, tracker=tracker, queue=bridge)
+            self.assertEqual(stats["failed"], 1)
+            self.assertEqual(stats["completed"], 0)
+
+            with (
+                patch.object(coordinator_main, "settings", cfg),
+                patch.object(coordinator_main, "build_strapi_client", return_value=MagicMock()),
+                patch.object(coordinator_main, "run_ack_sync", return_value=stats),
+            ):
+                exit_code = coordinator_main.main([])
+                self.assertEqual(exit_code, 1)
+
+    def test_oversized_pdf_rejected_before_and_during_download(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            tmp_path = Path(tmp_dir)
+            base_cfg = make_test_config(tmp_path, max_papers=0)
+            cfg = type(base_cfg)(**{**base_cfg.__dict__, "max_pdf_size_mb": 10.0})
+
+            tracker = StateTracker(db_path=cfg.state_db_path)
+            bridge = InMemoryQueueBridge(worker_handler=mock_worker_success)
+
+            # Case 1: Strapi metadata reports pdf_size_kb = 15 MB (> 10 MB) -> rejected BEFORE download
+            fixtures = [
+                {
+                    "paper_id": "doc-huge-meta",
+                    "title": "Huge Book PDF",
+                    "pdf_path": "https://airi.utcluj.ro/strapi/uploads/huge_book.pdf",
+                    "strapi_hash": "huge_hash",
+                    "attachment_version": "id=10|hash=huge_hash|url=/uploads/huge_book.pdf",
+                    "pdf_size_kb": 15360.0,
+                    "has_existing_acknowledgment": False,
+                },
+                {
+                    "paper_id": "doc-huge-stream",
+                    "title": "Unreported Huge PDF",
+                    "pdf_path": "https://airi.utcluj.ro/strapi/uploads/huge_stream.pdf",
+                    "strapi_hash": "huge_stream_hash",
+                    "attachment_version": "id=11|hash=huge_stream_hash|url=/uploads/huge_stream.pdf",
+                    "pdf_size_kb": None,
+                    "has_existing_acknowledgment": False,
+                },
+            ]
+
+            mock_strapi = MagicMock()
+            mock_strapi.iter_publications_with_pdfs.return_value = iter(fixtures)
+
+            with patch(
+                "coordinator_service.ack_sync.resolve_pdf_hash",
+                side_effect=PDFSizeLimitError("Exceeded 10 MB limit"),
+            ) as mock_hash:
+                stats = run_ack_sync(
+                    config=cfg,
+                    tracker=tracker,
+                    queue=bridge,
+                    strapi_client=mock_strapi,
+                )
+
+            # Only the 2nd paper (without pdf_size_kb) even attempted resolve_pdf_hash
+            self.assertEqual(mock_hash.call_count, 1)
+            self.assertEqual(stats["failed"], 2)
+            self.assertEqual(stats["completed"], 0)
+            self.assertEqual(tracker.get_record("doc-huge-meta")["status"], PaperStatus.FAILED)
+            self.assertIn("MAX_PDF_SIZE_MB", tracker.get_record("doc-huge-meta")["error_message"])
+            self.assertEqual(tracker.get_record("doc-huge-stream")["status"], PaperStatus.FAILED)
 
 
 if __name__ == "__main__":

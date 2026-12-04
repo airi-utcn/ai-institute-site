@@ -1,11 +1,11 @@
 """
 Unit tests for RabbitMQ QueueManager wrapper in shared/queue_manager.py.
 Uses mock pika adapters to verify queue declarations, JSON serialization,
-logging formats, and reconnection logic without requiring a live RabbitMQ server.
+logging formats, and 10x10s reconnection logic without requiring a live RabbitMQ server.
 """
 
 import unittest
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock, call, patch
 
 import pika
 
@@ -74,8 +74,9 @@ class TestQueueManagerUnit(unittest.TestCase):
         mock_channel.basic_get.return_value = (None, None, None)
         self.assertIsNone(qm.pop_result())
 
+    @patch("shared.queue_manager.time.sleep", return_value=None)
     @patch("shared.queue_manager.pika.BlockingConnection")
-    def test_reconnect_on_amqp_error(self, mock_conn_cls) -> None:
+    def test_reconnect_on_amqp_error(self, mock_conn_cls, mock_sleep) -> None:
         mock_conn = MagicMock()
         mock_channel = MagicMock()
         mock_conn_cls.return_value = mock_conn
@@ -93,8 +94,59 @@ class TestQueueManagerUnit(unittest.TestCase):
         task = TaskMessage(paper_id="p1", pdf_path="doc.pdf", file_hash="hash1")
         qm.push_task(task)
 
-        # Should have called basic_publish twice (once failed, once reconnected)
+        # Should have called basic_publish twice (once failed, once reconnected) and waited 10s
         self.assertEqual(mock_channel.basic_publish.call_count, 2)
+        mock_sleep.assert_called_once_with(10.0)
+
+    @patch("shared.queue_manager.time.sleep", return_value=None)
+    @patch("shared.queue_manager.pika.BlockingConnection")
+    def test_reconnect_retries_10_times_at_10s_then_succeeds(self, mock_conn_cls, mock_sleep) -> None:
+        mock_conn = MagicMock()
+        mock_channel = MagicMock()
+        mock_conn.channel.return_value = mock_channel
+        mock_conn.is_closed = False
+        mock_channel.is_closed = False
+        mock_channel.basic_get.return_value = (None, None, None)
+
+        # Fail 10 times (initial + 9 retries), succeed on retry 10/10
+        mock_conn_cls.side_effect = [
+            pika.exceptions.AMQPConnectionError("broker down") for _ in range(10)
+        ] + [mock_conn]
+
+        qm = QueueManager(settings)
+        self.assertEqual(qm.reconnect_retries, 10)
+        self.assertEqual(qm.reconnect_delay_seconds, 10.0)
+
+        self.assertIsNone(qm.pop_task())
+        self.assertEqual(mock_conn_cls.call_count, 11)
+        self.assertEqual(mock_sleep.call_count, 10)
+        self.assertEqual(mock_sleep.call_args_list, [call(10.0)] * 10)
+
+    @patch("shared.queue_manager.time.sleep", return_value=None)
+    @patch("shared.queue_manager.pika.BlockingConnection")
+    def test_reconnect_exhausts_10_retries_and_raises(self, mock_conn_cls, mock_sleep) -> None:
+        mock_conn_cls.side_effect = ConnectionRefusedError("RabbitMQ unavailable")
+
+        qm = QueueManager(settings)
+        with self.assertRaises(ConnectionRefusedError):
+            qm.pop_result()
+
+        # 1 initial attempt + 10 retries = 11 connection attempts, 10 sleeps of 10s
+        self.assertEqual(mock_conn_cls.call_count, 11)
+        self.assertEqual(mock_sleep.call_count, 10)
+        self.assertEqual(mock_sleep.call_args_list, [call(10.0)] * 10)
+
+    @patch("shared.queue_manager.time.sleep", return_value=None)
+    @patch("shared.queue_manager.pika.BlockingConnection")
+    def test_reconnect_aborts_immediately_when_stop_requested(self, mock_conn_cls, mock_sleep) -> None:
+        mock_conn_cls.side_effect = pika.exceptions.AMQPConnectionError("broker down")
+
+        qm = QueueManager(settings, stop_check=lambda: True)
+        with self.assertRaises(pika.exceptions.AMQPConnectionError):
+            qm.pop_task()
+
+        self.assertEqual(mock_conn_cls.call_count, 1)
+        mock_sleep.assert_not_called()
 
 
 if __name__ == "__main__":

@@ -27,11 +27,13 @@ def log_startup_configuration(limit_override: Optional[int] = None) -> None:
     logger.info("PDF Acknowledgment Coordinator - Configuration Summary")
     logger.info("------------------------------------------------------------")
     logger.info(
-        "RabbitMQ Broker   : %s:%s (vhost='%s', user='%s')",
+        "RabbitMQ Broker   : %s:%s (vhost='%s', user='%s', reconnect=%s retries x %ss)",
         settings.rabbitmq_host,
         settings.rabbitmq_port,
         settings.rabbitmq_vhost,
         settings.rabbitmq_user,
+        settings.rabbitmq_reconnect_retries,
+        settings.rabbitmq_reconnect_delay_seconds,
     )
     logger.info(
         "Queues            : '%s' -> '%s'",

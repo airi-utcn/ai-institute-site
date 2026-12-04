@@ -29,6 +29,8 @@ emit_cron_env() {
 	emit_cron_env RABBITMQ_USER
 	emit_cron_env RABBITMQ_PASSWORD
 	emit_cron_env RABBITMQ_VHOST
+	emit_cron_env RABBITMQ_RECONNECT_RETRIES
+	emit_cron_env RABBITMQ_RECONNECT_DELAY_SECONDS
 	emit_cron_env TASKS_QUEUE_NAME
 	emit_cron_env RESULTS_QUEUE_NAME
 	emit_cron_env STATE_DB_PATH

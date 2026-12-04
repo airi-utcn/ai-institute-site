@@ -39,11 +39,13 @@ def log_startup_configuration(
     logger.info("PDF Acknowledgment Worker Service - Configuration Summary")
     logger.info("------------------------------------------------------------")
     logger.info(
-        "RabbitMQ Broker   : %s:%s (vhost='%s', user='%s')",
+        "RabbitMQ Broker   : %s:%s (vhost='%s', user='%s', reconnect=%s retries x %ss)",
         settings.rabbitmq_host,
         settings.rabbitmq_port,
         settings.rabbitmq_vhost,
         settings.rabbitmq_user,
+        settings.rabbitmq_reconnect_retries,
+        settings.rabbitmq_reconnect_delay_seconds,
     )
     logger.info(
         "Queues            : '%s' -> '%s' (poll=%ds, idle_exit=%ds, max_papers=%s)",
@@ -181,7 +183,7 @@ def run_worker(
         else settings.worker_idle_exit_seconds
     )
 
-    queue = QueueManager(settings)
+    queue = QueueManager(settings, stop_check=lambda: not _running)
     extractor = SemanticExtractor(
         bi_model_name=settings.ai_bi_model,
         cross_model_name=settings.ai_cross_model,
@@ -206,13 +208,14 @@ def run_worker(
             try:
                 task = queue.pop_task()
             except Exception as conn_err:
-                logger.warning(
-                    "Could not poll RabbitMQ (%s). Retrying in %ds...",
+                if not _running:
+                    break
+                logger.error(
+                    "Could not reconnect to RabbitMQ after exhausting %s retries (%s). Stopping worker.",
+                    settings.rabbitmq_reconnect_retries,
                     conn_err,
-                    settings.worker_poll_interval_seconds,
                 )
-                time.sleep(settings.worker_poll_interval_seconds)
-                continue
+                raise
 
             if task is None:
                 idle_elapsed = time.monotonic() - last_activity_ts

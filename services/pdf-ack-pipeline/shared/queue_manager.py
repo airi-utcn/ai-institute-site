@@ -1,5 +1,6 @@
 import logging
-from typing import Optional
+import time
+from typing import Callable, Optional, TypeVar
 
 import pika
 from pika.adapters.blocking_connection import BlockingChannel
@@ -9,14 +10,57 @@ from .schemas import ResultMessage, TaskMessage
 
 logger = logging.getLogger(__name__)
 
+T = TypeVar("T")
+
+_RECONNECTABLE_ERRORS = (pika.exceptions.AMQPError, OSError)
+
 
 class QueueManager:
     """Manages RabbitMQ connections and message exchange across tasks_queue and results_queue."""
 
-    def __init__(self, config: PipelineConfig = settings) -> None:
+    def __init__(
+        self,
+        config: PipelineConfig = settings,
+        reconnect_retries: Optional[int] = None,
+        reconnect_delay_seconds: Optional[float] = None,
+        stop_check: Optional[Callable[[], bool]] = None,
+    ) -> None:
         self.config = config
+        self.reconnect_retries = (
+            max(0, int(reconnect_retries))
+            if reconnect_retries is not None
+            else max(0, int(getattr(config, "rabbitmq_reconnect_retries", 10)))
+        )
+        self.reconnect_delay_seconds = (
+            max(0.0, float(reconnect_delay_seconds))
+            if reconnect_delay_seconds is not None
+            else max(0.0, float(getattr(config, "rabbitmq_reconnect_delay_seconds", 10.0)))
+        )
+        self._stop_check = stop_check
         self._connection: Optional[pika.BlockingConnection] = None
         self._channel: Optional[BlockingChannel] = None
+
+    def _sleep_before_retry(self) -> bool:
+        """
+        Sleeps for `reconnect_delay_seconds` before the next reconnection attempt.
+        Returns False if aborted early via `stop_check`, True otherwise.
+        """
+        delay = self.reconnect_delay_seconds
+        if delay <= 0:
+            return not (self._stop_check and self._stop_check())
+
+        if self._stop_check is None:
+            time.sleep(delay)
+            return True
+
+        deadline = time.monotonic() + delay
+        while True:
+            if self._stop_check():
+                return False
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                return True
+            time.sleep(min(0.5, remaining))
 
     def _get_channel(self) -> BlockingChannel:
         """Establishes or re-establishes connection and declares durable queues."""
@@ -47,41 +91,85 @@ class QueueManager:
 
         return self._channel
 
+    def _execute_with_retry(
+        self,
+        operation_name: str,
+        operation: Callable[[BlockingChannel], T],
+    ) -> T:
+        """
+        Executes a RabbitMQ channel operation with automatic reconnection.
+        If a broker/socket error occurs, closes the broken connection and retries
+        up to `reconnect_retries` times (default: 10), waiting `reconnect_delay_seconds`
+        (default: 10s) between attempts.
+        """
+        max_retries = self.reconnect_retries
+
+        for attempt in range(max_retries + 1):
+            try:
+                channel = self._get_channel()
+                result = operation(channel)
+                if attempt > 0:
+                    logger.info(
+                        "[RABBITMQ RECONNECTED] Operation '%s' succeeded on retry %d/%d.",
+                        operation_name,
+                        attempt,
+                        max_retries,
+                    )
+                return result
+            except _RECONNECTABLE_ERRORS as exc:
+                self.close()
+                if attempt >= max_retries:
+                    logger.error(
+                        "[RABBITMQ FAILED] Operation '%s' failed after %d reconnect retries: %s",
+                        operation_name,
+                        max_retries,
+                        exc,
+                    )
+                    raise
+
+                next_retry = attempt + 1
+                logger.warning(
+                    "[RABBITMQ RECONNECT] Operation '%s' failed (%s). Retry %d/%d in %.1fs...",
+                    operation_name,
+                    exc,
+                    next_retry,
+                    max_retries,
+                    self.reconnect_delay_seconds,
+                )
+                if not self._sleep_before_retry():
+                    logger.info(
+                        "[RABBITMQ RECONNECT] Shutdown requested; aborting reconnect retries for '%s'.",
+                        operation_name,
+                    )
+                    raise
+
+        raise RuntimeError(f"Unreachable retry state for RabbitMQ operation '{operation_name}'")
+
+    def ensure_connected(self) -> None:
+        """Establishes the RabbitMQ connection and declares queues using the configured retry policy."""
+        self._execute_with_retry("connect", lambda _ch: None)
+
     def _publish(self, queue_name: str, payload_json: str) -> None:
-        try:
-            channel = self._get_channel()
-            channel.basic_publish(
+        body = payload_json.encode("utf-8")
+        props = pika.BasicProperties(
+            delivery_mode=pika.DeliveryMode.Persistent,
+            content_type="application/json",
+        )
+        self._execute_with_retry(
+            f"publish:{queue_name}",
+            lambda channel: channel.basic_publish(
                 exchange="",
                 routing_key=queue_name,
-                body=payload_json.encode("utf-8"),
-                properties=pika.BasicProperties(
-                    delivery_mode=pika.DeliveryMode.Persistent,
-                    content_type="application/json",
-                ),
-            )
-        except pika.exceptions.AMQPError:
-            # Reconnect once if connection dropped while idle
-            self.close()
-            channel = self._get_channel()
-            channel.basic_publish(
-                exchange="",
-                routing_key=queue_name,
-                body=payload_json.encode("utf-8"),
-                properties=pika.BasicProperties(
-                    delivery_mode=pika.DeliveryMode.Persistent,
-                    content_type="application/json",
-                ),
-            )
+                body=body,
+                properties=props,
+            ),
+        )
 
     def _consume_one(self, queue_name: str) -> Optional[str]:
-        try:
-            channel = self._get_channel()
-            method_frame, _, body = channel.basic_get(queue=queue_name, auto_ack=True)
-        except pika.exceptions.AMQPError:
-            self.close()
-            channel = self._get_channel()
-            method_frame, _, body = channel.basic_get(queue=queue_name, auto_ack=True)
-
+        method_frame, _, body = self._execute_with_retry(
+            f"consume:{queue_name}",
+            lambda channel: channel.basic_get(queue=queue_name, auto_ack=True),
+        )
         if method_frame is None or body is None:
             return None
         return body.decode("utf-8")

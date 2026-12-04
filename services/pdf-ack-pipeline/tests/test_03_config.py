@@ -28,6 +28,8 @@ class TestConfig(unittest.TestCase):
         overrides = {
             "RABBITMQ_HOST": "broker.internal",
             "RABBITMQ_PORT": "5673",
+            "RABBITMQ_RECONNECT_RETRIES": "10",
+            "RABBITMQ_RECONNECT_DELAY_SECONDS": "10",
             "PUBLIC_STRAPI_URL": "https://strapi.example.com",
             "ACK_MAX_PAPERS_PER_RUN": "15",
             "WORKER_IDLE_EXIT_SECONDS": "45",
@@ -41,6 +43,8 @@ class TestConfig(unittest.TestCase):
             cfg = load_config()
             self.assertEqual(cfg.rabbitmq_host, "broker.internal")
             self.assertEqual(cfg.rabbitmq_port, 5673)
+            self.assertEqual(cfg.rabbitmq_reconnect_retries, 10)
+            self.assertAlmostEqual(cfg.rabbitmq_reconnect_delay_seconds, 10.0)
             self.assertEqual(cfg.public_strapi_url, "https://strapi.example.com")
             self.assertEqual(cfg.ack_max_papers_per_run, 15)
             self.assertEqual(cfg.worker_idle_exit_seconds, 45)

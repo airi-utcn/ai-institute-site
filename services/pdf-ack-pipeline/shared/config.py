@@ -46,6 +46,8 @@ class PipelineConfig:
     rabbitmq_user: str
     rabbitmq_password: str
     rabbitmq_vhost: str
+    rabbitmq_reconnect_retries: int
+    rabbitmq_reconnect_delay_seconds: float
 
     # Queue Names
     tasks_queue: str
@@ -112,6 +114,8 @@ def load_config() -> PipelineConfig:
         rabbitmq_user=os.getenv("RABBITMQ_USER", "guest"),
         rabbitmq_password=os.getenv("RABBITMQ_PASSWORD", "guest"),
         rabbitmq_vhost=os.getenv("RABBITMQ_VHOST", "/"),
+        rabbitmq_reconnect_retries=int(os.getenv("RABBITMQ_RECONNECT_RETRIES", "10")),
+        rabbitmq_reconnect_delay_seconds=float(os.getenv("RABBITMQ_RECONNECT_DELAY_SECONDS", "10")),
         tasks_queue=os.getenv("TASKS_QUEUE_NAME", "tasks_queue"),
         results_queue=os.getenv("RESULTS_QUEUE_NAME", "results_queue"),
         pdf_storage_dir=_resolve_path(os.getenv("PDF_STORAGE_DIR", "./data/pdfs"), PIPELINE_ROOT),

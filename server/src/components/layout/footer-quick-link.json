@@ -1,0 +1,20 @@
+{
+  "collectionName": "components_layout_footer_quick_links",
+  "info": {
+    "displayName": "Footer quick link",
+    "description": "Label and destination for a footer quick link",
+    "icon": "link"
+  },
+  "options": {},
+  "attributes": {
+    "label": {
+      "type": "string",
+      "required": true
+    },
+    "url": {
+      "type": "string",
+      "required": true,
+      "regex": "^(https?://[^\\s]+|/(?!/)[^\\s]*)$"
+    }
+  }
+}

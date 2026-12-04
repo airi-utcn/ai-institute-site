@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """
 Standalone script to populate a local/private Strapi instance (`http://localhost:1337`)
-with publications and their PDF files fetched from a public Strapi instance
-(`https://airi.utcluj.ro/strapi`).
+with publications and their PDF files fetched from the public AIRI website
+(`https://airi.utcluj.ro/research/publications`) or a public Strapi API.
 
 This script has ZERO internal project dependencies and can be moved to any
 separate folder or standalone Git repository.
@@ -14,7 +14,7 @@ Configuration:
     Reads settings from environment variables or a `.env` file in the current
     or script directory (see `sample.env`):
       - STRAPI_API_TOKEN       (required: Full-access API token from local Strapi)
-      - SEED_PUBLIC_STRAPI_URL (optional, default: https://airi.utcluj.ro/strapi)
+      - SEED_PUBLIC_STRAPI_URL (optional, default: https://airi.utcluj.ro/research/publications)
       - LOCAL_STRAPI_URL       (optional, default: http://localhost:1337)
 
 Usage:
@@ -26,18 +26,24 @@ Usage:
 
 import argparse
 import datetime
+import json
 import logging
 import os
+import re
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
-from urllib.parse import urljoin
+from urllib.parse import urljoin, urlsplit
 
 import httpx
 
 logger = logging.getLogger("seed_local_strapi")
 
-DEFAULT_PUBLIC_STRAPI = "https://airi.utcluj.ro/strapi"
+DEFAULT_PUBLIC_STRAPI = "https://airi.utcluj.ro/research/publications"
 DEFAULT_LOCAL_STRAPI = "http://localhost:1337"
+
+_NEXT_F_PUSH_RE = re.compile(r'self\.__next_f\.push\(\[1,"((?:\\.|[^"\\])*)"\]\)')
+_RSC_TEXT_ROW_RE = re.compile(rb"([0-9a-fA-F]+):T([0-9a-fA-F]+),")
+_RSC_REF_RE = re.compile(r"^\$([0-9a-fA-F]+)$")
 
 
 def load_standalone_dotenv() -> None:
@@ -81,6 +87,14 @@ def normalize_base_url(url: str) -> str:
     return cleaned
 
 
+def extract_origin(url: str) -> str:
+    """Returns `scheme://netloc` for a URL."""
+    parts = urlsplit((url or "").strip())
+    if parts.scheme and parts.netloc:
+        return f"{parts.scheme}://{parts.netloc}"
+    return normalize_base_url(url)
+
+
 def resolve_media_url(media_obj: Any, base_url: str) -> Optional[str]:
     """Extracts and resolves a full URL from a Strapi v4/v5 media field (`pdfFile`)."""
     if not media_obj:
@@ -107,6 +121,8 @@ def resolve_media_url(media_obj: Any, base_url: str) -> Optional[str]:
         return raw_url
 
     norm_base = normalize_base_url(base_url)
+    if raw_url.startswith("/"):
+        return urljoin(f"{extract_origin(norm_base)}/", raw_url)
     return urljoin(f"{norm_base}/", raw_url.lstrip("/"))
 
 
@@ -131,15 +147,210 @@ def verify_pdf_accessible(client: httpx.Client, pdf_url: str) -> Tuple[bool, str
         return False, f"{type(exc).__name__}: {exc}"
 
 
-def fetch_public_publications_with_pdfs(
+def _extract_rsc_text_chunks(stream: str) -> Dict[str, str]:
+    """
+    Parses React Server Component (RSC) text chunks (`<hex_id>:T<hex_len>,<utf8_bytes>`)
+    from a concatenated Next.js flight stream so `$<id>` string references resolve cleanly.
+    """
+    text_chunks: Dict[str, str] = {}
+    raw = stream.encode("utf-8")
+    total = len(raw)
+    pos = 0
+
+    while pos < total:
+        match = _RSC_TEXT_ROW_RE.match(raw, pos)
+        if match:
+            chunk_id = match.group(1).decode("ascii")
+            byte_len = int(match.group(2), 16)
+            start = match.end()
+            end = min(start + byte_len, total)
+            text_chunks[chunk_id] = raw[start:end].decode("utf-8", errors="replace")
+            pos = end
+            if pos < total and raw[pos : pos + 1] == b"\n":
+                pos += 1
+            continue
+
+        nl = raw.find(b"\n", pos)
+        if nl == -1:
+            break
+        pos = nl + 1
+
+    return text_chunks
+
+
+def _resolve_rsc_value(value: Any, text_chunks: Dict[str, str]) -> Any:
+    """Resolves Next.js RSC string placeholders (`$undefined`, `$35`, etc.)."""
+    if not isinstance(value, str):
+        return value
+    if value == "$undefined":
+        return None
+    ref_match = _RSC_REF_RE.match(value)
+    if ref_match:
+        return text_chunks.get(ref_match.group(1))
+    return value
+
+
+def _extract_pdf_name(pdf_media: Any, pdf_url: str) -> str:
+    pdf_name: Optional[str] = None
+    if isinstance(pdf_media, dict):
+        inner = pdf_media.get("data") or pdf_media
+        if isinstance(inner, dict):
+            inner_attrs = inner.get("attributes") or inner
+            raw_name = inner_attrs.get("name")
+            if isinstance(raw_name, str) and raw_name.strip():
+                pdf_name = raw_name.strip()
+    if not pdf_name:
+        pdf_name = pdf_url.rstrip("/").split("/")[-1] or "paper.pdf"
+    if not pdf_name.lower().endswith(".pdf"):
+        pdf_name = f"{pdf_name}.pdf"
+    return pdf_name
+
+
+def _normalize_publication_entry(
+    attrs: Dict[str, Any],
+    base_url: str,
+    text_chunks: Optional[Dict[str, str]] = None,
+) -> Optional[Dict[str, Any]]:
+    """Normalizes a publication dict (from Strapi API or Next.js RSC payload)."""
+    chunks = text_chunks or {}
+    pdf_media = attrs.get("pdfFile") or attrs.get("pdf")
+    if isinstance(pdf_media, dict):
+        resolved_media = {
+            k: _resolve_rsc_value(v, chunks) for k, v in pdf_media.items()
+        }
+    else:
+        resolved_media = _resolve_rsc_value(pdf_media, chunks)
+
+    pdf_url = resolve_media_url(resolved_media, base_url)
+    if not pdf_url:
+        return None
+
+    strapi_raw = attrs.get("_strapi") if isinstance(attrs.get("_strapi"), dict) else {}
+    strapi_attrs = (
+        strapi_raw.get("attributes")
+        if isinstance(strapi_raw.get("attributes"), dict)
+        else strapi_raw
+    )
+
+    cited_by = attrs.get("cited_by")
+    if cited_by is None and isinstance(strapi_attrs, dict):
+        cited_by = strapi_attrs.get("cited_by")
+    try:
+        cited_by_int = int(cited_by) if cited_by is not None else 0
+    except (TypeError, ValueError):
+        cited_by_int = 0
+
+    year_val = _resolve_rsc_value(attrs.get("year"), chunks)
+    if isinstance(year_val, str) and year_val.isdigit():
+        year_val = int(year_val)
+    elif not isinstance(year_val, int):
+        year_val = None
+
+    title = _resolve_rsc_value(attrs.get("title"), chunks) or "Untitled Publication"
+    if not isinstance(title, str) or not title.strip():
+        title = "Untitled Publication"
+
+    return {
+        "title": title.strip(),
+        "slug": _resolve_rsc_value(attrs.get("slug"), chunks),
+        "openAlexId": _resolve_rsc_value(attrs.get("openAlexId"), chunks),
+        "doi": _resolve_rsc_value(attrs.get("doi"), chunks),
+        "year": year_val,
+        "kind": _resolve_rsc_value(attrs.get("kind"), chunks),
+        "cited_by": cited_by_int,
+        "abstract": _resolve_rsc_value(attrs.get("abstract"), chunks),
+        "pdf_url": pdf_url,
+        "pdf_name": _extract_pdf_name(resolved_media, pdf_url),
+    }
+
+
+def fetch_publications_from_web_page(
+    page_url: str,
+    limit: int = 0,
+    timeout: int = 60,
+) -> List[Dict[str, Any]]:
+    """
+    Fetches publications with PDFs from the public Next.js publications page
+    (e.g. `https://airi.utcluj.ro/research/publications`) by parsing its embedded
+    React Server Components (`self.__next_f.push`) payload.
+    """
+    read_timeout = max(float(timeout), 60.0)
+    with httpx.Client(timeout=read_timeout, follow_redirects=True) as client:
+        resp = client.get(page_url)
+        resp.raise_for_status()
+        html = resp.text
+
+    raw_chunks = _NEXT_F_PUSH_RE.findall(html)
+    if not raw_chunks:
+        raise RuntimeError(
+            f"No Next.js RSC data chunks found on {page_url}. "
+            "Verify the URL points to the public publications page."
+        )
+
+    decoded_parts: List[str] = []
+    for chunk in raw_chunks:
+        try:
+            decoded_parts.append(json.loads(f'"{chunk}"'))
+        except json.JSONDecodeError:
+            continue
+
+    stream = "".join(decoded_parts)
+    text_chunks = _extract_rsc_text_chunks(stream)
+
+    marker = '"publications":['
+    decoder = json.JSONDecoder()
+    publications_raw: Optional[List[Any]] = None
+    search_pos = 0
+
+    while True:
+        idx = stream.find(marker, search_pos)
+        if idx == -1:
+            break
+        array_start = idx + len('"publications":')
+        try:
+            candidate, _ = decoder.raw_decode(stream, array_start)
+        except json.JSONDecodeError:
+            search_pos = idx + len(marker)
+            continue
+        if isinstance(candidate, list) and any(
+            isinstance(item, dict) and ("pdfFile" in item or "title" in item)
+            for item in candidate
+        ):
+            publications_raw = candidate
+            break
+        search_pos = idx + len(marker)
+
+    if publications_raw is None:
+        raise RuntimeError(
+            f"Could not find a `publications` array in the RSC payload of {page_url}."
+        )
+
+    origin = extract_origin(page_url)
+    collected: List[Dict[str, Any]] = []
+    seen_urls = set()
+
+    for entry in publications_raw:
+        if not isinstance(entry, dict):
+            continue
+        normalized = _normalize_publication_entry(entry, origin, text_chunks=text_chunks)
+        if not normalized:
+            continue
+        if normalized["pdf_url"] in seen_urls:
+            continue
+        seen_urls.add(normalized["pdf_url"])
+        collected.append(normalized)
+        if limit > 0 and len(collected) >= limit:
+            break
+
+    return collected
+
+
+def _fetch_publications_from_strapi_api(
     public_base_url: str,
     limit: int = 0,
     timeout: int = 30,
 ) -> List[Dict[str, Any]]:
-    """
-    Fetches publications that have a PDF file from the public Strapi instance.
-    If `limit <= 0`, fetches ALL publications with PDFs across all pages.
-    """
+    """Fetches publications with PDFs directly from a Strapi REST `/api/publications` endpoint."""
     api_url = f"{normalize_base_url(public_base_url)}/api/publications"
     collected: List[Dict[str, Any]] = []
     page = 1
@@ -173,36 +384,10 @@ def fetch_public_publications_with_pdfs(
 
             for entry in entries:
                 attrs = entry.get("attributes") if isinstance(entry.get("attributes"), dict) else entry
-                pdf_media = attrs.get("pdfFile") or attrs.get("pdf")
-                pdf_url = resolve_media_url(pdf_media, public_base_url)
-                if not pdf_url:
+                normalized = _normalize_publication_entry(attrs, public_base_url)
+                if not normalized:
                     continue
-
-                pdf_name = None
-                if isinstance(pdf_media, dict):
-                    inner = pdf_media.get("data") or pdf_media
-                    if isinstance(inner, dict):
-                        inner_attrs = inner.get("attributes") or inner
-                        pdf_name = inner_attrs.get("name")
-                if not pdf_name:
-                    pdf_name = pdf_url.rstrip("/").split("/")[-1] or "paper.pdf"
-                if not pdf_name.lower().endswith(".pdf"):
-                    pdf_name = f"{pdf_name}.pdf"
-
-                collected.append(
-                    {
-                        "title": attrs.get("title") or "Untitled Publication",
-                        "slug": attrs.get("slug"),
-                        "openAlexId": attrs.get("openAlexId"),
-                        "doi": attrs.get("doi"),
-                        "year": attrs.get("year"),
-                        "kind": attrs.get("kind"),
-                        "cited_by": attrs.get("cited_by") or 0,
-                        "abstract": attrs.get("abstract"),
-                        "pdf_url": pdf_url,
-                        "pdf_name": pdf_name,
-                    }
-                )
+                collected.append(normalized)
                 if limit > 0 and len(collected) >= limit:
                     break
 
@@ -213,6 +398,44 @@ def fetch_public_publications_with_pdfs(
             page += 1
 
     return collected
+
+
+def _looks_like_web_publications_page(url: str) -> bool:
+    path = urlsplit((url or "").strip()).path.rstrip("/").lower()
+    return path.endswith("/research/publications") or path.endswith("/publications")
+
+
+def fetch_public_publications_with_pdfs(
+    public_base_url: str,
+    limit: int = 0,
+    timeout: int = 60,
+) -> List[Dict[str, Any]]:
+    """
+    Fetches publications that have a PDF file from either:
+      1. The public Next.js publications page (e.g. `https://airi.utcluj.ro/research/publications`), OR
+      2. A Strapi REST API (`/api/publications`), with automatic fallback to
+         `{origin}/research/publications` if `/api/publications` returns 403/404.
+    If `limit <= 0`, fetches ALL publications with PDFs.
+    """
+    cleaned_url = (public_base_url or DEFAULT_PUBLIC_STRAPI).strip().rstrip("/")
+
+    if _looks_like_web_publications_page(cleaned_url):
+        return fetch_publications_from_web_page(cleaned_url, limit=limit, timeout=timeout)
+
+    try:
+        return _fetch_publications_from_strapi_api(cleaned_url, limit=limit, timeout=timeout)
+    except httpx.HTTPStatusError as exc:
+        if exc.response.status_code in (403, 404):
+            fallback_page = f"{extract_origin(cleaned_url)}/research/publications"
+            logger.warning(
+                "Strapi API returned HTTP %d at %s/api/publications (likely restricted by nginx). "
+                "Falling back to public publications page: %s",
+                exc.response.status_code,
+                normalize_base_url(cleaned_url),
+                fallback_page,
+            )
+            return fetch_publications_from_web_page(fallback_page, limit=limit, timeout=timeout)
+        raise
 
 
 def find_existing_local_publication(
@@ -360,12 +583,12 @@ def seed_publications(
     }
 
     limit_desc = f"up to {limit}" if limit > 0 else "ALL"
-    logger.info("1. Fetching %s publications with PDFs from public Strapi (%s)...", limit_desc, public_url)
+    logger.info("1. Fetching %s publications with PDFs from public source (%s)...", limit_desc, public_url)
     public_papers = fetch_public_publications_with_pdfs(public_url, limit=limit, timeout=timeout)
-    logger.info("   Found %d publications with PDFs on public Strapi.", len(public_papers))
+    logger.info("   Found %d publications with PDFs from public source.", len(public_papers))
 
     if not public_papers:
-        logger.warning("No publications with PDFs found on public Strapi.")
+        logger.warning("No publications with PDFs found from public source.")
         return 0
 
     created_count = 0
@@ -417,7 +640,7 @@ def seed_publications(
                 continue
 
             try:
-                logger.info("   -> Downloading PDF from public Strapi: %s", pdf_url)
+                logger.info("   -> Downloading PDF from public source: %s", pdf_url)
                 pdf_resp = client.get(pdf_url)
                 pdf_resp.raise_for_status()
                 pdf_bytes = pdf_resp.content
@@ -517,12 +740,12 @@ def main() -> int:
         default_local = DEFAULT_LOCAL_STRAPI
 
     parser = argparse.ArgumentParser(
-        description="Standalone script to populate local Strapi with publications and PDFs from public Strapi."
+        description="Standalone script to populate local Strapi with publications and PDFs from the public AIRI site."
     )
     parser.add_argument(
         "--public-url",
         default=os.getenv("SEED_PUBLIC_STRAPI_URL", DEFAULT_PUBLIC_STRAPI),
-        help=f"Source public Strapi URL (default: {DEFAULT_PUBLIC_STRAPI})",
+        help=f"Source public publications page or Strapi URL (default: {DEFAULT_PUBLIC_STRAPI})",
     )
     parser.add_argument(
         "--local-url",

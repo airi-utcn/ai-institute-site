@@ -193,6 +193,15 @@
         }
       }
     },
+    "categoryCareer": {
+      "type": "string",
+      "default": "Career Opportunities",
+      "pluginOptions": {
+        "i18n": {
+          "localized": true
+        }
+      }
+    },
     "categoryAward": {
       "type": "string",
       "default": "Awards",

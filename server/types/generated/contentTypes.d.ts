@@ -898,6 +898,13 @@ export interface ApiCareersPageCareersPage extends Struct.SingleTypeSchema {
         };
       }> &
       Schema.Attribute.DefaultTo<'More information coming soon.'>;
+    careersNewsTitle: Schema.Attribute.String &
+      Schema.Attribute.SetPluginOptions<{
+        i18n: {
+          localized: true;
+        };
+      }> &
+      Schema.Attribute.DefaultTo<'Career announcements'>;
     careersPostdoc: Schema.Attribute.String &
       Schema.Attribute.SetPluginOptions<{
         i18n: {
@@ -3081,6 +3088,8 @@ export interface ApiNewsArticleNewsArticle extends Struct.CollectionTypeSchema {
     };
   };
   attributes: {
+    applicationDeadline: Schema.Attribute.Date;
+    applicationUrl: Schema.Attribute.String;
     author: Schema.Attribute.Relation<'manyToOne', 'api::person.person'> &
       Schema.Attribute.Required;
     body: Schema.Attribute.DynamicZone<
@@ -3097,7 +3106,7 @@ export interface ApiNewsArticleNewsArticle extends Struct.CollectionTypeSchema {
           localized: true;
         };
       }>;
-    category: Schema.Attribute.Enumeration<['announcement', 'award']> &
+    category: Schema.Attribute.Enumeration<['announcement', 'career', 'award']> &
       Schema.Attribute.DefaultTo<'announcement'>;
     createdAt: Schema.Attribute.DateTime;
     createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
@@ -3240,6 +3249,13 @@ export interface ApiNewsPageNewsPage extends Struct.SingleTypeSchema {
         };
       }> &
       Schema.Attribute.DefaultTo<'Awards'>;
+    categoryCareer: Schema.Attribute.String &
+      Schema.Attribute.SetPluginOptions<{
+        i18n: {
+          localized: true;
+        };
+      }> &
+      Schema.Attribute.DefaultTo<'Career Opportunities'>;
     categoryCollaboration: Schema.Attribute.String &
       Schema.Attribute.SetPluginOptions<{
         i18n: {

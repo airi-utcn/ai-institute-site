@@ -1871,15 +1871,17 @@ export async function getPublicationBySlug(slug, locale = null) {
  * Get all news articles from Strapi
  * @param {Object} options - Options for the query
  * @param {number} options.pageSize - Maximum number of articles to fetch; omit to fetch every page
+ * @param {boolean} options.includeApplicationDetails - Include scalar application fields on Careers
  * @returns {Promise<Array>} Array of news articles
  */
 export async function getNewsArticles(options = {}) {
-  const { pageSize, locale } = options;
+  const { pageSize, locale, includeApplicationDetails = false } = options;
 
   try {
     const baseOptions = {
       sort: ['publishedDate:desc', 'id:asc'],
-      fields: ['title', 'slug', 'summary', 'category', 'publishedDate', 'linkUrl', 'tags'],
+      // Selecting all scalar fields keeps the Careers list compatible with older CMS schemas.
+      fields: includeApplicationDetails ? undefined : ['title', 'slug', 'summary', 'category', 'publishedDate', 'linkUrl', 'tags'],
       filters: options.filters || null,
       locale,
       populate: {
@@ -2782,6 +2784,8 @@ export function transformNewsData(strapiNews) {
         summary: attributes.summary || '',
         category: attributes.category || 'other',
         date: normalizeDate(attributes.publishedDate),
+        applicationDeadline: attributes.applicationDeadline || '',
+        applicationUrl: attributes.applicationUrl || '',
         linkUrl: normalizeExternalUrl(attributes.linkUrl),
         image: resolveMediaUrl(attributes.heroImage),
         imageAlt: resolveMediaData(attributes.heroImage)?.alt || '',

@@ -4027,17 +4027,20 @@ export const DEFAULT_GLOBAL = {
 
 export async function getGlobal(locale = "en") {
   try {
+    const populate = { navbar: true, footer: true, favicon: true, defaultSeo: true };
     const params = createParams({
       locale,
       populate: {
-        navbar: true,
-        footer: true,
-        favicon: true,
-        defaultSeo: true,
+        ...populate,
+        footer: { populate: { quickLinks: true, socialLinks: true } },
       },
     });
-    const res = await fetchAPI(`/global?${params.toString()}`);
-    if (res?.data) {
+    let res = await fetchAPI(`/global?${params.toString()}`);
+    // The frontend and CMS images can update separately during deployment.
+    if (res?.errorStatus === 400) {
+      res = await fetchAPI(`/global?${createParams({ locale, populate }).toString()}`);
+    }
+    if (res?.data && !Array.isArray(res.data)) {
       const data = res.data;
       return {
         ...DEFAULT_GLOBAL,

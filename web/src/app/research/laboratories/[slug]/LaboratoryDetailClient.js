@@ -5,6 +5,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import {
   FaArrowLeft,
   FaMapMarkerAlt,
+  FaNewspaper,
   FaUsers,
   FaCalendarAlt,
   FaEnvelope,
@@ -47,6 +48,7 @@ const DEFAULT_TEXTS = {
   'tabs.projects': 'Projects',
   'tabs.publications': 'Publications',
   'tabs.results': 'Results',
+  'tabs.news': 'News',
   'tabs.schedule': 'Room schedule',
   'tabs.equipment': 'Equipment',
   'overview.about': 'About',
@@ -68,6 +70,7 @@ const DEFAULT_TEXTS = {
   'publications.noPublications': 'No publications found for this laboratory.',
   'results.noResults': 'No results have been published for this laboratory yet.',
   'results.attachments': 'Attachments',
+  'news.noNews': 'No news has been published for this laboratory yet.',
   'themes.title': 'Research Themes',
 };
 
@@ -96,6 +99,7 @@ export default function LaboratoryDetailClient({
   teams = [],
   publications = [],
   results = [],
+  news = [],
   initialTab = 'overview',
 }) {
   const [activeTab, setActiveTab] = usePageState('tab', initialTab);
@@ -155,6 +159,12 @@ export default function LaboratoryDetailClient({
       label: t('tabs.results'),
       icon: FaCog,
       count: results.length,
+    },
+    {
+      id: 'news',
+      label: t('tabs.news'),
+      icon: FaNewspaper,
+      count: news.length,
     },
     {
       id: 'schedule',
@@ -706,6 +716,51 @@ export default function LaboratoryDetailClient({
                 </div>
               ) : (
                 <EmptyState>{t('results.noResults')}</EmptyState>
+              )}
+            </motion.div>
+          )}
+
+          {activeTab === 'news' && (
+            <motion.div
+              key="news"
+              variants={containerVariants}
+              initial="hidden"
+              animate="show"
+              exit={{ opacity: 0 }}
+            >
+              {news.length > 0 ? (
+                <div className="grid gap-4 md:grid-cols-2">
+                  {news.map((article) => {
+                    const section = article.category === 'award' ? 'awards' : 'news';
+
+                    return (
+                      <ContentCard
+                        key={article.slug}
+                        href={`/news&events/${section}/${encodeURIComponent(article.slug)}`}
+                        title={article.title}
+                        description={article.summary}
+                        image={article.image}
+                        imageSrcSet={article.imageSrcSet}
+                        imageAlt={article.imageAlt}
+                        focalPoint={article.focalPoint}
+                        className="block h-full focus-visible:ring-2 focus-visible:ring-blue-500"
+                        animate
+                        animationVariants={itemVariants}
+                      >
+                        {article.date && (
+                          <time dateTime={article.date.slice(0, 10)} className="mt-3 block text-sm text-muted">
+                            {new Date(article.date).toLocaleDateString(locale === 'ro' ? 'ro-RO' : 'en-US', {
+                              dateStyle: 'medium',
+                              timeZone: 'UTC',
+                            })}
+                          </time>
+                        )}
+                      </ContentCard>
+                    );
+                  })}
+                </div>
+              ) : (
+                <EmptyState>{t('news.noNews')}</EmptyState>
               )}
             </motion.div>
           )}

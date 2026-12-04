@@ -167,6 +167,12 @@
       "target": "api::result.result",
       "inversedBy": "laboratories"
     },
+    "news": {
+      "type": "relation",
+      "relation": "manyToMany",
+      "target": "api::news-article.news-article",
+      "mappedBy": "relatedLaboratories"
+    },
     "teams": {
       "type": "relation",
       "relation": "oneToMany",

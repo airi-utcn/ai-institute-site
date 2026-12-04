@@ -157,6 +157,15 @@
         }
       }
     },
+    "tabsNews": {
+      "type": "string",
+      "default": "News",
+      "pluginOptions": {
+        "i18n": {
+          "localized": true
+        }
+      }
+    },
     "overviewAbout": {
       "type": "string",
       "default": "About",
@@ -259,6 +268,15 @@
     "resultsAttachments": {
       "type": "string",
       "default": "Attachments",
+      "pluginOptions": {
+        "i18n": {
+          "localized": true
+        }
+      }
+    },
+    "newsNoNews": {
+      "type": "string",
+      "default": "No news has been published for this laboratory yet.",
       "pluginOptions": {
         "i18n": {
           "localized": true

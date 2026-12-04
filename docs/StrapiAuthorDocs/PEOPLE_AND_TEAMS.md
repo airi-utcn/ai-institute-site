@@ -124,3 +124,8 @@ board's team, add a row under **Members** and publish the team.
 The coordinator and co-coordinator of a department or laboratory are set on the **Department** or
 **Laboratory** entry, not on the person. A laboratory also has a **Researchers** list. A person's
 **Department** field is what places them on a department page.
+
+To show an item in a laboratory's **Results** tab, link the laboratory from the Result entry's
+**Laboratories** field. To show an item in the **News** tab, use **Related Laboratories** on the
+News Item. You can link a laboratory, a project, both or neither. Set the links and publish the
+entry in each language where it should appear.

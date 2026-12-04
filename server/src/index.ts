@@ -4,6 +4,7 @@ import { registerPublicationAuthorSync } from "./api/publication/document-middle
 import { registerDoiLookupRoute } from "./api/publication/doi-route";
 import { registerGraphPublicationRoutes } from "./api/publication/graph-route";
 import { registerDraftAccessGuard } from "./utils/draft-access";
+import { registerProjectDirectorAccess } from "./utils/project-director-access";
 import { generateSlug, registerSlugMiddleware } from "./utils/slug";
 
 const SLUG_COLLECTIONS = [
@@ -22,6 +23,8 @@ const SLUG_COLLECTIONS = [
   "api::laboratory.laboratory",
 ];
 
+let bootstrapProjectDirectorAccess: (() => Promise<void>) | undefined;
+
 export default {
   /**
    * An asynchronous register function that runs before
@@ -31,6 +34,7 @@ export default {
     if (!strapi.documents) return;
 
     registerDraftAccessGuard(strapi);
+    bootstrapProjectDirectorAccess = registerProjectDirectorAccess(strapi);
     registerReservationWorkflow(strapi);
     registerPublicationAuthorSync(strapi);
 
@@ -94,6 +98,7 @@ export default {
    * your application gets started.
    */
   async bootstrap({ strapi }: any) {
+    await bootstrapProjectDirectorAccess?.();
     registerDoiLookupRoute(strapi);
     registerGraphPublicationRoutes(strapi);
     // 1. Set public permissions for read-only access to all content types

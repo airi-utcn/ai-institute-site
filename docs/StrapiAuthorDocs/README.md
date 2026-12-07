@@ -6,6 +6,7 @@ the guide for the content you are working on.
 | I want to… | Read |
 | --- | --- |
 | Find my way around, save, publish, translate, see who edited something | [Content Manager basics](./CONTENT_MANAGER_BASICS.md) |
+| Edit the site footer and its links | [Site footer](./CONTENT_MANAGER_BASICS.md#site-footer) |
 | Add a news item, an award or an event | [News, awards and events](./NEWS_AND_EVENTS.md) |
 | Add or update a person, a team or the leadership page | [People and teams](./PEOPLE_AND_TEAMS.md) |
 | Add a project, publication, result or research theme | [Research content](./RESEARCH_CONTENT.md) |

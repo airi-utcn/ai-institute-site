@@ -8,8 +8,8 @@ import { FaFlask, FaBook, FaArrowRight } from "react-icons/fa";
 import { containerVariants, itemVariants } from "@/lib/animations";
 
 const THEME_CATEGORIES = [
-  { id: "basicResearch", title: "Basic Research" },
-  { id: "appliedResearch", title: "Applied Research" },
+  { id: "basicResearch", titleField: "themesBasicResearchTitle" },
+  { id: "appliedResearch", titleField: "themesAppliedResearchTitle" },
 ];
 
 // Default colors for themes without a specified color
@@ -24,7 +24,7 @@ const DEFAULT_COLORS = [
   "#6366F1", // indigo
 ];
 
-function ThemeCard({ name, summary, color }) {
+function ThemeCard({ name, summary, color, projectsLabel, publicationsLabel }) {
   return (
     <motion.article
       variants={itemVariants}
@@ -54,7 +54,7 @@ function ThemeCard({ name, summary, color }) {
             className="inline-flex items-center gap-2 text-sm font-medium px-4 py-2 rounded-lg bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-primary-100 hover:text-primary-700 dark:hover:bg-gray-700 dark:hover:text-accent-400 transition-all"
           >
             <FaFlask aria-hidden="true" className="text-xs" />
-            View Projects
+            {projectsLabel}
             <FaArrowRight aria-hidden="true" className="text-xs opacity-0 group-hover:opacity-100 transition-opacity" />
           </Link>
           <Link
@@ -62,7 +62,7 @@ function ThemeCard({ name, summary, color }) {
             className="inline-flex items-center gap-2 text-sm font-medium px-4 py-2 rounded-lg bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-primary-100 hover:text-primary-700 dark:hover:bg-gray-700 dark:hover:text-accent-400 transition-all"
           >
             <FaBook aria-hidden="true" className="text-xs" />
-            View Publications
+            {publicationsLabel}
             <FaArrowRight aria-hidden="true" className="text-xs opacity-0 group-hover:opacity-100 transition-opacity" />
           </Link>
         </div>
@@ -76,27 +76,31 @@ function ThemeCard({ name, summary, color }) {
   );
 }
 
-function ThemeSection({ id, title, themes }) {
+function ThemeSection({ id, title, themes, copy }) {
   return (
     <section aria-labelledby={id}>
       <h2 id={id} className="heading-2 mb-4">{title}</h2>
       {themes.length ? (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           {themes.map(({ name, slug, summary, color }) => (
-            <ThemeCard key={slug || name} name={name} summary={summary} color={color} />
+            <ThemeCard
+              key={slug || name}
+              name={name}
+              summary={summary}
+              color={color}
+              projectsLabel={copy.themesViewProjectsLabel}
+              publicationsLabel={copy.themesViewPublicationsLabel}
+            />
           ))}
         </div>
       ) : (
-        <p className="text-muted text-sm">No themes have been published in this category yet.</p>
+        <p className="text-muted text-sm">{copy.themesEmptyCategoryMessage}</p>
       )}
     </section>
   );
 }
 
-export default function ThemesClient({ themes = [], pageData }) {
-  const title = pageData?.themesTitle || "Research Themes";
-  const subtitle = pageData?.themesSubtitle || "Explore the core research themes and focus areas of the AI Research Institute at UTCN.";
-
+export default function ThemesClient({ themes = [], copy }) {
   const normalizedThemes = useMemo(() => {
     const map = new Map();
     const list = Array.isArray(themes) ? themes : [];
@@ -129,9 +133,9 @@ export default function ThemesClient({ themes = [], pageData }) {
       <div className="content-wrapper content-padding">
         <motion.div variants={containerVariants} initial="hidden" animate="visible">
           <motion.div variants={itemVariants} className="page-header">
-            <h1 className="page-header-title">{title}</h1>
+            <h1 className="page-header-title">{copy.themesTitle}</h1>
             <p className="page-header-subtitle">
-              {subtitle}
+              {copy.themesSubtitle}
             </p>
           </motion.div>
 
@@ -139,19 +143,21 @@ export default function ThemesClient({ themes = [], pageData }) {
 
           {normalizedThemes.length ? (
             <div className="space-y-10">
-              {THEME_CATEGORIES.map(({ id, title }) => (
+              {THEME_CATEGORIES.map(({ id, titleField }) => (
                 <ThemeSection
                   key={id}
                   id={id}
-                  title={title}
+                  title={copy[titleField]}
                   themes={normalizedThemes.filter((theme) => theme.category === id)}
+                  copy={copy}
                 />
               ))}
               {uncategorizedThemes.length > 0 && (
                 <ThemeSection
                   id="uncategorized-themes"
-                  title="Themes awaiting categorization"
+                  title={copy.themesUncategorizedTitle}
                   themes={uncategorizedThemes}
+                  copy={copy}
                 />
               )}
             </div>

@@ -336,5 +336,22 @@ export default {
     } catch (err) {
       console.error("Failed to hide fullName from Content Manager layout:", err);
     }
+
+    // 6. Backfill null citation counts. PostgreSQL sorts NULLs first on
+    // `cited_by:desc`, which pushes undated legacy rows to the top of the
+    // "Most cited" view. New records already default to 0.
+    try {
+      const { count } = await strapi.db
+        .query("api::publication.publication")
+        .updateMany({
+          where: { cited_by: { $null: true } },
+          data: { cited_by: 0 },
+        });
+      if (count > 0) {
+        console.log(`✅ Backfilled cited_by for ${count} publications`);
+      }
+    } catch (err) {
+      console.error("Failed backfilling publication citation counts:", err);
+    }
   },
 };

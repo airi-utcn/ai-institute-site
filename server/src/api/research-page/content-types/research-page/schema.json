@@ -231,6 +231,15 @@
         }
       }
     },
+    "publicationsClearSearch": {
+      "type": "string",
+      "default": "Clear search",
+      "pluginOptions": {
+        "i18n": {
+          "localized": true
+        }
+      }
+    },
     "publicationsAuthorsLabel": {
       "type": "string",
       "default": "Authors:",

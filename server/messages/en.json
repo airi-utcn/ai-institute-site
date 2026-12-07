@@ -1067,6 +1067,7 @@
       "publicationsFoundPlural": "{count} publications found",
       "clearAllFilters": "Clear all filters",
       "clearFilters": "Clear filters",
+      "clearSearch": "Clear search",
       "authorsLabel": "Authors:",
       "projectsLabel": "Projects:",
       "viewDetails": "View details",

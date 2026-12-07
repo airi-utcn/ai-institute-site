@@ -83,4 +83,5 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Citation counts flow through the detail transform again, and legacy `NULL` counts are backfilled so "Most cited" sorts highest-first.
   - Publication author filter options come from actual authors and author credits instead of the whole people directory.
   - A failed Strapi request now shows the retry state instead of the empty state, and failed facet builds are no longer cached as empty lists for an hour.
+  - The publication search clear control uses its own localized `Clear search` label.
   - Regenerated Strapi content-type definitions for the new `research-page` publication labels.

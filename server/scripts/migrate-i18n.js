@@ -530,6 +530,7 @@ function mapResearchPage(msg) {
     publicationsAllProjects: pb.allProjects || 'All projects',
     publicationsClearAllFilters: pb.clearAllFilters || 'Clear all filters',
     publicationsClearFilters: pb.clearFilters || 'Clear filters',
+    publicationsClearSearch: pb.clearSearch || 'Clear search',
     publicationsAuthorsLabel: pb.authorsLabel || 'Authors:',
     publicationsProjectsLabel: pb.projectsLabel || 'Projects:',
     publicationsViewDetails: pb.viewDetails || 'View details',

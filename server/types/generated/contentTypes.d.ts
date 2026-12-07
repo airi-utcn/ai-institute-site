@@ -5229,6 +5229,13 @@ export interface ApiResearchPageResearchPage extends Struct.SingleTypeSchema {
         };
       }> &
       Schema.Attribute.DefaultTo<'Clear filters'>;
+    publicationsClearSearch: Schema.Attribute.String &
+      Schema.Attribute.SetPluginOptions<{
+        i18n: {
+          localized: true;
+        };
+      }> &
+      Schema.Attribute.DefaultTo<'Clear search'>;
     publicationsDepartment: Schema.Attribute.String &
       Schema.Attribute.SetPluginOptions<{
         i18n: {

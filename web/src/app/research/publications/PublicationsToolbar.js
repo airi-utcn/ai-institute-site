@@ -210,7 +210,7 @@ export default function PublicationsToolbar({ filters, facets, pageData }) {
             "Search publications by title, author, type..."
           )}
           label={text("publicationsSearch", "Search")}
-          clearLabel={text("publicationsClearFilters", "Clear search")}
+          clearLabel={text("publicationsClearSearch", "Clear search")}
         />
 
         <div className="flex items-center gap-2">

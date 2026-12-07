@@ -1932,20 +1932,86 @@ export async function getPublications(options = {}) {
   }
 }
 
+// Values accepted by normalizePublicationSourceKind. The listing filter has to
+// match the normalized value the UI renders, not just the raw column value.
+const MANUAL_SOURCE_KINDS = ['manual', 'curated', 'handmade'];
+const OPENALEX_SOURCE_KINDS = [
+  'openAlexAutomated',
+  'openalex',
+  'openalexautomated',
+  'open_alex_automated',
+  'openalex_automated',
+  'merged',
+];
+
+/**
+ * Old imports left `sourceKind` empty on manually curated publications. Those
+ * rows render as "Manual" once normalized, so filtering by the raw empty value
+ * would silently hide them.
+ */
+function buildPublicationSourceFilter(source) {
+  if (source === 'manual') {
+    return {
+      $or: [
+        { sourceKind: { $in: MANUAL_SOURCE_KINDS } },
+        {
+          $and: [
+            { sourceKind: { $null: true } },
+            { openAlexId: { $null: true } },
+          ],
+        },
+      ],
+    };
+  }
+
+  if (source === 'openAlexAutomated') {
+    return {
+      $or: [
+        { sourceKind: { $in: OPENALEX_SOURCE_KINDS } },
+        {
+          $and: [
+            { sourceKind: { $null: true } },
+            { openAlexId: { $notNull: true } },
+          ],
+        },
+        {
+          $and: [
+            { sourceKind: { $notIn: MANUAL_SOURCE_KINDS } },
+            { openAlexId: { $notNull: true } },
+          ],
+        },
+      ],
+    };
+  }
+
+  return null;
+}
+
 /**
  * Build the Strapi filter object for the publication listing. Multi-term
  * search is an AND of OR clauses so each term can match any searchable field.
  */
 function buildPublicationSearchFilters(filters = {}) {
   const result = {};
+  const andConditions = [];
 
   if (filters.year) result.year = { $eq: Number(filters.year) };
   if (filters.author) result.authors = { slug: { $eq: filters.author } };
   if (filters.domain) result.domain = { slug: { $eq: filters.domain } };
   if (filters.kind) result.kind = { $eq: filters.kind };
-  if (filters.source) result.sourceKind = { $eq: filters.source };
   if (filters.project) result.projects = { slug: { $eq: filters.project } };
-  if (filters.theme) result.themes = { slug: { $eq: filters.theme } };
+
+  if (filters.theme) {
+    andConditions.push({
+      $or: [
+        { themes: { slug: { $eq: filters.theme } } },
+        { themes: { name: { $eqi: filters.theme } } },
+      ],
+    });
+  }
+
+  const sourceFilter = buildPublicationSourceFilter(filters.source);
+  if (sourceFilter) andConditions.push(sourceFilter);
 
   const terms = String(filters.q || '')
     .trim()
@@ -1955,18 +2021,22 @@ function buildPublicationSearchFilters(filters = {}) {
     .map((term) => term.slice(0, 60));
 
   if (terms.length) {
-    result.$and = terms.map((term) => ({
-      $or: [
-        { title: { $containsi: term } },
-        { abstract: { $containsi: term } },
-        { description: { $containsi: term } },
-        { authors: { firstName: { $containsi: term } } },
-        { authors: { lastName: { $containsi: term } } },
-        { projects: { title: { $containsi: term } } },
-        { themes: { name: { $containsi: term } } },
-      ],
-    }));
+    andConditions.push(
+      ...terms.map((term) => ({
+        $or: [
+          { title: { $containsi: term } },
+          { abstract: { $containsi: term } },
+          { description: { $containsi: term } },
+          { authors: { firstName: { $containsi: term } } },
+          { authors: { lastName: { $containsi: term } } },
+          { projects: { title: { $containsi: term } } },
+          { themes: { name: { $containsi: term } } },
+        ],
+      })),
+    );
   }
+
+  if (andConditions.length) result.$and = andConditions;
 
   return Object.keys(result).length ? result : null;
 }
@@ -2046,7 +2116,7 @@ async function buildPublicationFacets(locale) {
     await Promise.all([
       fetchLocalizedRows(
         '/publications',
-        { fields: ['year', 'kind', 'sourceKind'], sort: 'year:desc' },
+        { fields: ['year', 'kind', 'sourceKind', 'openAlexId'], sort: 'year:desc' },
         locale,
       ),
       fetchAllEntries(
@@ -2083,10 +2153,12 @@ async function buildPublicationFacets(locale) {
   ).sort((a, b) => a.localeCompare(b));
 
   const sourceSet = new Set(
-    publicationRows.map((row) => row.sourceKind).filter(Boolean),
+    publicationRows.map((row) =>
+      normalizePublicationSourceKind(row.sourceKind, row.openAlexId),
+    ),
   );
   if (!sourceSet.size) PUBLICATION_SOURCE_VALUES.forEach((source) => sourceSet.add(source));
-  const sources = Array.from(sourceSet).sort((a, b) => a.localeCompare(b));
+  const sources = PUBLICATION_SOURCE_VALUES.filter((source) => sourceSet.has(source));
 
   const authors = peopleRows
     .map((person) => ({
@@ -2953,6 +3025,7 @@ export function transformPublicationData(strapiPubs) {
       sourceKind: normalizePublicationSourceKind(attributes.sourceKind, attributes.openAlexId),
       openAlexId: attributes.openAlexId || '',
       doi: attributes.doi || '',
+      cited_by: Number.isFinite(Number(attributes.cited_by)) ? Number(attributes.cited_by) : 0,
       year: attributes.year ?? null,
       domain,
       kind: attributes.kind || '',

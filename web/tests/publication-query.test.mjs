@@ -89,6 +89,21 @@ test("active filter detection ignores sort and page", () => {
   );
 });
 
+test("theme names are preserved so old name-based links keep filtering", () => {
+  assert.equal(
+    normalizePublicationFilters({ theme: "Health & LIfe sciences" }).theme,
+    "Health & LIfe sciences"
+  );
+  assert.equal(
+    normalizePublicationFilters({ theme: "<script>" }).theme,
+    "script"
+  );
+  assert.equal(
+    serializePublicationQuery({ theme: "Health & LIfe sciences" }),
+    "theme=Health+%26+LIfe+sciences"
+  );
+});
+
 test("pagination produces first/last pages with a window and ellipses", () => {
   assert.deepEqual(getPaginationItems(1, 1), []);
   assert.deepEqual(getPaginationItems(1, 5), [1, 2, "ellipsis", 5]);

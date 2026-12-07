@@ -57,6 +57,11 @@ const readSlug = (value) => {
   return SLUG_PATTERN.test(slug) ? slug : "";
 };
 
+// Themes are linked by slug, but old bookmarks use the display name (spaces,
+// dashes, punctuation). Keep those values instead of dropping the filter and
+// silently returning the unfiltered catalog.
+const readTheme = (value) => readText(value, 200).replace(/[<>]/g, "");
+
 const readPage = (value) => {
   const page = Number.parseInt(String(firstValue(value) ?? ""), 10);
   if (!Number.isFinite(page) || page < 1) return 1;
@@ -81,7 +86,7 @@ export function normalizePublicationFilters(input = {}) {
     kind: readText(input.kind, 100),
     source: SOURCE_VALUES.has(source) ? source : "",
     project: readSlug(input.project),
-    theme: readSlug(input.theme),
+    theme: readTheme(input.theme),
     sort: SORT_VALUES.has(sort) ? sort : DEFAULT_PUBLICATION_SORT,
     page: readPage(input.page),
   };

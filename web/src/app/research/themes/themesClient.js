@@ -24,7 +24,7 @@ const DEFAULT_COLORS = [
   "#6366F1", // indigo
 ];
 
-function ThemeCard({ name, summary, color, projectsLabel, publicationsLabel }) {
+function ThemeCard({ name, slug, summary, color, projectsLabel, publicationsLabel }) {
   return (
     <motion.article
       variants={itemVariants}
@@ -58,7 +58,7 @@ function ThemeCard({ name, summary, color, projectsLabel, publicationsLabel }) {
             <FaArrowRight aria-hidden="true" className="text-xs opacity-0 group-hover:opacity-100 transition-opacity" />
           </Link>
           <Link
-            href={`/research/publications?theme=${encodeURIComponent(name)}`}
+            href={`/research/publications?theme=${encodeURIComponent(slug || name)}`}
             className="inline-flex items-center gap-2 text-sm font-medium px-4 py-2 rounded-lg bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-primary-100 hover:text-primary-700 dark:hover:bg-gray-700 dark:hover:text-accent-400 transition-all"
           >
             <FaBook aria-hidden="true" className="text-xs" />
@@ -86,6 +86,7 @@ function ThemeSection({ id, title, themes, copy }) {
             <ThemeCard
               key={slug || name}
               name={name}
+              slug={slug}
               summary={summary}
               color={color}
               projectsLabel={copy.themesViewProjectsLabel}

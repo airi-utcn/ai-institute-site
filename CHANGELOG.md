@@ -61,7 +61,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Raw Strapi records are no longer serialized into the browser payload for transformed content.
   - Publication collections use the Next.js Data Cache again instead of bypassing it, and cold renders fetch known pages in small parallel batches.
   - Cached Strapi fetches carry resource tags so the revalidation webhook can invalidate every route that uses a changed collection.
-  - The generated sitemap is revalidated hourly instead of on every crawler request.
+  - The sitemap is generated on demand from hourly-cached slug collections, so a production build no longer needs Strapi to be reachable and crawlers never receive a static-only sitemap.
 - **Frontend Architecture**:
   - Replaced static file-based localization across all routes with dynamic server-side and client-side Strapi CMS data fetching.
   - `RootLayout` (`web/src/app/layout.js`) dynamically reads `NEXT_LOCALE` cookie and passes localized `global` navigation and footer data to all child components.
@@ -75,3 +75,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Removed `web/next.config.mjs` Next-Intl plugin wrapper.
   - Removed legacy configuration file `web/src/i18n.js`.
   - Deleted static JSON translation files from `web/src/messages/`.
+
+### Fixed
+- **Publication listing regressions**:
+  - Research-theme cards and laboratory/search links now pass theme slugs; legacy name-based `?theme=` URLs still resolve case-insensitively.
+  - Source filtering treats publications without an explicit `sourceKind` as manual, matching the badge they render.
+  - Citation counts flow through the detail transform again, and legacy `NULL` counts are backfilled so "Most cited" sorts highest-first.
+  - Publication author filter options come from actual authors and author credits instead of the whole people directory.
+  - A failed Strapi request now shows the retry state instead of the empty state, and failed facet builds are no longer cached as empty lists for an hour.
+  - Regenerated Strapi content-type definitions for the new `research-page` publication labels.

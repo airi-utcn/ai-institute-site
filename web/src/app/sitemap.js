@@ -1,10 +1,47 @@
+import { unstable_cache } from "next/cache";
 import { getCollectionSlugs } from "@/lib/strapi";
 
 const SITE_URL = "https://airi.utcluj.ro";
 
-// Crawlers request the sitemap frequently. Rebuild it hourly instead of on
-// every request; the underlying collection fetches still use the data cache.
-export const revalidate = 3600;
+// Strapi is often unavailable while the web image is built (CI builds the
+// frontend before the CMS is up). Generating the sitemap at build time would
+// bake in a static-only sitemap for up to an hour. Render it on demand instead,
+// and cache only successful collection reads via unstable_cache below.
+export const dynamic = "force-dynamic";
+
+const getSitemapCollections = unstable_cache(
+  async () => {
+    const [
+      staffSlugs,
+      projectSlugs,
+      publicationSlugs,
+      departmentSlugs,
+      newsSlugs,
+      eventSlugs,
+      laboratorySlugs,
+    ] = await Promise.all([
+      getCollectionSlugs("/people", { strict: true }),
+      getCollectionSlugs("/projects", { strict: true }),
+      getCollectionSlugs("/publications", { strict: true }),
+      getCollectionSlugs("/departments", { strict: true }),
+      getCollectionSlugs("/news-articles", { strict: true }),
+      getCollectionSlugs("/events", { strict: true }),
+      getCollectionSlugs("/laboratories", { strict: true }),
+    ]);
+
+    return {
+      staffSlugs,
+      projectSlugs,
+      publicationSlugs,
+      departmentSlugs,
+      newsSlugs,
+      eventSlugs,
+      laboratorySlugs,
+    };
+  },
+  ["sitemap-collections"],
+  { revalidate: 3600 },
+);
 
 const escapeXml = (value) =>
   String(value ?? "")
@@ -54,16 +91,15 @@ export default async function sitemap() {
   let dynamicPages = [];
 
   try {
-    const [staffSlugs, projectSlugs, publicationSlugs, departmentSlugs, newsSlugs, eventSlugs, laboratorySlugs] =
-      await Promise.all([
-        getCollectionSlugs("/people").catch(() => []),
-        getCollectionSlugs("/projects").catch(() => []),
-        getCollectionSlugs("/publications").catch(() => []),
-        getCollectionSlugs("/departments").catch(() => []),
-        getCollectionSlugs("/news-articles").catch(() => []),
-        getCollectionSlugs("/events").catch(() => []),
-        getCollectionSlugs("/laboratories").catch(() => []),
-      ]);
+    const {
+      staffSlugs,
+      projectSlugs,
+      publicationSlugs,
+      departmentSlugs,
+      newsSlugs,
+      eventSlugs,
+      laboratorySlugs,
+    } = await getSitemapCollections();
 
     const toPages = (slugs, path, changeFrequency, priority) =>
       slugs.map((slug) => ({

@@ -1,15 +1,15 @@
 import { canonical } from "@/lib/metadata";
-import { 
+import {
   getDepartments,
-  getDepartmentBySlug, 
-  getDepartmentTeams, 
-  getProjects, 
-  getPublications, 
-  getStaff, 
-  getSingleType, 
-  transformDepartmentData, 
-  transformProjectData, 
-  transformPublicationListData, 
+  getDepartmentBySlug,
+  getDepartmentTeams,
+  getProjects,
+  getPublications,
+  getStaff,
+  getSingleType,
+  transformDepartmentData,
+  transformProjectData,
+  transformPublicationListData,
   transformStaffData,
   transformTeamData,
 } from "@/lib/strapi";

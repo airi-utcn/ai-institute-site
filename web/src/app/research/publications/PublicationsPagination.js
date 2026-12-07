@@ -24,7 +24,7 @@ export default function PublicationsPagination({ filters, page, pageCount, pageD
   return (
     <nav
       className="mt-8 flex flex-wrap items-center justify-center gap-2"
-      aria-label={pageLabel}
+      aria-label={pageData?.publicationsPage || "Pagination"}
     >
       {page > 1 ? (
         <Link

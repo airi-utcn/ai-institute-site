@@ -95,7 +95,6 @@ export default async function PublicationPage({ searchParams }) {
           filters={filters}
           facets={facets}
           pageData={pageData}
-          total={result.total}
         />
 
         {result.errorStatus ? (

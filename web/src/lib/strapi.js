@@ -5,7 +5,6 @@ import { AIRI_AFFILIATION, mergePublicationAuthors, normalizePublicationSourceKi
 import {
   PUBLICATION_PAGE_SIZE,
   PUBLICATION_SORT_OPTIONS,
-  PUBLICATION_SOURCE_VALUES,
 } from './publicationQuery';
 import { getPreviewSession } from './preview-session';
 import { toPublicationSlug } from './slug';
@@ -570,8 +569,10 @@ export async function fetchAPI(endpoint, options = {}) {
       stack: error.stack,
     });
 
-    // Return empty data structure instead of throwing to prevent crashes
-    return { data: [], meta: {}, errorStatus: error.status };
+    // Return empty data structure instead of throwing to prevent crashes.
+    // Network failures have no HTTP status, so report them as a server error
+    // instead of `undefined` so pages show the retry state.
+    return { data: [], meta: {}, errorStatus: error.status || 500 };
   }
 }
 
@@ -596,6 +597,13 @@ async function fetchAllEntries(endpoint, baseOptions = {}, pageSize = 100, fetch
     });
 
     const data = await fetchAPI(`${endpoint}?${params.toString()}`, fetchOptions);
+    if (fetchOptions.throwOnError && data?.errorStatus) {
+      const error = new Error(
+        `Strapi collection fetch failed: ${endpoint} (${data.errorStatus})`,
+      );
+      error.status = data.errorStatus;
+      throw error;
+    }
     const rows = Array.isArray(data?.data) ? data.data : [];
     const total = Number(data?.meta?.pagination?.total);
     return { rows, total: Number.isFinite(total) ? total : null };
@@ -676,10 +684,11 @@ async function fetchAllEntries(endpoint, baseOptions = {}, pageSize = 100, fetch
 
 /**
  * Fetch only the slugs for a collection. Sitemap generation does not need the
- * full records, and skipping preview detection keeps the sitemap static/ISR.
+ * full records. Pass `strict` to throw on a failed page instead of returning
+ * a partial list, so callers do not cache incomplete results.
  */
 export async function getCollectionSlugs(endpoint, options = {}) {
-  const { filters = null, locale = null } = options;
+  const { filters = null, locale = null, strict = false } = options;
   const rows = await fetchAllEntries(
     endpoint,
     {
@@ -689,7 +698,7 @@ export async function getCollectionSlugs(endpoint, options = {}) {
       sort: 'id:asc',
     },
     100,
-    { preview: false, revalidate: 3600 },
+    { preview: false, revalidate: 3600, throwOnError: strict },
   );
 
   return rows
@@ -1996,10 +2005,18 @@ function buildPublicationSearchFilters(filters = {}) {
   const andConditions = [];
 
   if (filters.year) result.year = { $eq: Number(filters.year) };
-  if (filters.author) result.authors = { slug: { $eq: filters.author } };
   if (filters.domain) result.domain = { slug: { $eq: filters.domain } };
   if (filters.kind) result.kind = { $eq: filters.kind };
   if (filters.project) result.projects = { slug: { $eq: filters.project } };
+
+  if (filters.author) {
+    andConditions.push({
+      $or: [
+        { authors: { slug: { $eq: filters.author } } },
+        { authorCredits: { person: { slug: { $eq: filters.author } } } },
+      ],
+    });
+  }
 
   if (filters.theme) {
     andConditions.push({
@@ -2093,12 +2110,12 @@ export async function getPublicationPage(options = {}) {
   };
 }
 
-async function fetchLocalizedRows(endpoint, options, locale) {
+async function fetchLocalizedRows(endpoint, options, locale, fetchOptions = {}) {
   const rows = await fetchAllEntries(
     endpoint,
     { ...options, locale },
     100,
-    { preview: false },
+    { preview: false, ...fetchOptions },
   );
 
   if (rows.length || !locale || locale === 'en') return rows;
@@ -2107,38 +2124,62 @@ async function fetchLocalizedRows(endpoint, options, locale) {
     endpoint,
     { ...options, locale: 'en' },
     100,
-    { preview: false },
+    { preview: false, ...fetchOptions },
   );
 }
 
+function normalizeFacetAuthor(person, fallbackName = '') {
+  const data = person?.attributes ?? person ?? {};
+  const slug = String(data.slug || '').trim();
+  const name = String(
+    fallbackName ||
+      data.fullName ||
+      `${data.firstName || ''} ${data.lastName || ''}`,
+  ).trim();
+  return slug && name ? { slug, name } : null;
+}
+
 async function buildPublicationFacets(locale) {
-  const [publicationRows, peopleRows, departmentRows, projectRows, themeRows] =
+  const strict = { throwOnError: true };
+  const [publicationRows, departmentRows, projectRows, themeRows] =
     await Promise.all([
       fetchLocalizedRows(
         '/publications',
-        { fields: ['year', 'kind', 'sourceKind', 'openAlexId'], sort: 'year:desc' },
+        {
+          fields: ['year', 'kind'],
+          sort: 'year:desc',
+          // Author options must come from real authors (including explicit
+          // credits), not every person in the directory. Staying on the
+          // publication collection also keeps credit-only authors visible.
+          populate: {
+            authors: { fields: ['firstName', 'lastName', 'slug'] },
+            authorCredits: {
+              populate: {
+                person: { fields: ['firstName', 'lastName', 'slug'] },
+              },
+            },
+          },
+        },
         locale,
-      ),
-      fetchAllEntries(
-        '/people',
-        { fields: ['firstName', 'lastName', 'slug'], sort: 'lastName:asc,firstName:asc' },
-        100,
-        { preview: false },
+        strict,
       ),
       fetchLocalizedRows(
         '/departments',
         { fields: ['name', 'slug'], sort: 'name:asc' },
         locale,
+        strict,
       ),
       fetchLocalizedRows(
         '/projects',
         { fields: ['title', 'slug'], sort: 'title:asc' },
         locale,
+        strict,
       ),
       fetchLocalizedRows(
         '/research-themes',
         { fields: ['name', 'slug'], sort: 'name:asc' },
         locale,
+        strict,
       ),
     ]);
 
@@ -2152,21 +2193,22 @@ async function buildPublicationFacets(locale) {
     new Set(publicationRows.map((row) => row.kind).filter(Boolean)),
   ).sort((a, b) => a.localeCompare(b));
 
-  const sourceSet = new Set(
-    publicationRows.map((row) =>
-      normalizePublicationSourceKind(row.sourceKind, row.openAlexId),
-    ),
+  const authorsBySlug = new Map();
+  publicationRows.forEach((row) => {
+    toArray(row.authors?.data ?? row.authors).forEach((person) => {
+      const author = normalizeFacetAuthor(person);
+      if (author) authorsBySlug.set(author.slug, author);
+    });
+    toArray(row.authorCredits?.data ?? row.authorCredits).forEach((credit) => {
+      const creditData = credit?.attributes ?? credit ?? {};
+      const person = creditData.person?.data ?? creditData.person;
+      const author = normalizeFacetAuthor(person, creditData.name);
+      if (author) authorsBySlug.set(author.slug, author);
+    });
+  });
+  const authors = Array.from(authorsBySlug.values()).sort((a, b) =>
+    a.name.localeCompare(b.name),
   );
-  if (!sourceSet.size) PUBLICATION_SOURCE_VALUES.forEach((source) => sourceSet.add(source));
-  const sources = PUBLICATION_SOURCE_VALUES.filter((source) => sourceSet.has(source));
-
-  const authors = peopleRows
-    .map((person) => ({
-      slug: person.slug || '',
-      name: `${person.firstName || ''} ${person.lastName || ''}`.trim(),
-    }))
-    .filter((person) => person.slug && person.name)
-    .sort((a, b) => a.name.localeCompare(b.name));
 
   const domains = departmentRows
     .map((department) => ({
@@ -2192,7 +2234,7 @@ async function buildPublicationFacets(locale) {
     .filter((theme) => theme.slug && theme.name)
     .sort((a, b) => a.name.localeCompare(b.name));
 
-  return { years, authors, domains, kinds, sources, projects, themes };
+  return { years, authors, domains, kinds, projects, themes };
 }
 
 const cachedPublicationFacets = unstable_cache(
@@ -2202,7 +2244,6 @@ const cachedPublicationFacets = unstable_cache(
     revalidate: 3600,
     tags: [
       'strapi:publications',
-      'strapi:people',
       'strapi:departments',
       'strapi:projects',
       'strapi:research-themes',
@@ -2214,9 +2255,25 @@ const cachedPublicationFacets = unstable_cache(
  * Filter options for the publication page. This is intentionally public-only:
  * previews still get the full publication query, but the option lists are
  * served from the published catalog and cached for an hour.
+ *
+ * A failed facet build must not be cached as an empty option list. The strict
+ * fetch above throws, `unstable_cache` skips storing the rejection, and this
+ * fallback keeps the listing usable while the next request retries Strapi.
  */
 export async function getPublicationFacets(locale = 'en') {
-  return cachedPublicationFacets(locale || 'en');
+  try {
+    return await cachedPublicationFacets(locale || 'en');
+  } catch (error) {
+    console.error('Failed to build publication facets:', error);
+    return {
+      years: [],
+      authors: [],
+      domains: [],
+      kinds: [],
+      projects: [],
+      themes: [],
+    };
+  }
 }
 
 /**

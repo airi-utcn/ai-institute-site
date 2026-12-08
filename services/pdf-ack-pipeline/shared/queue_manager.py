@@ -259,27 +259,3 @@ class QueueManager:
             pass
         self._channel = None
         self._connection = None
-
-
-# Default shared instance and module-level helper functions
-_default_manager = QueueManager()
-
-
-def push_task(task: TaskMessage) -> None:
-    """Pushes a TaskMessage into tasks_queue (Queue 1)."""
-    _default_manager.push_task(task)
-
-
-def pop_task() -> Optional[TaskMessage]:
-    """Pops a TaskMessage from tasks_queue (Queue 1), or returns None if the queue is empty."""
-    return _default_manager.pop_task()
-
-
-def push_result(result: ResultMessage) -> None:
-    """Pushes a ResultMessage into results_queue (Queue 2)."""
-    _default_manager.push_result(result)
-
-
-def pop_result() -> Optional[ResultMessage]:
-    """Pops a ResultMessage from results_queue (Queue 2), or returns None if the queue is empty."""
-    return _default_manager.pop_result()

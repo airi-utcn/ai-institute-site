@@ -171,10 +171,10 @@ def run_worker(
     idle_exit_seconds: Optional[int] = None,
 ) -> int:
     """
-    Main worker batch loop triggered by entrypoint.sh / cron.
+    Main worker batch loop spawned on demand by watcher.py.
     Consumes tasks from tasks_queue and publishes to results_queue, then exits
     cleanly once the batch limit is reached or the queue has been empty for
-    `idle_exit_seconds` so the container returns to lightweight `cron -f` mode.
+    `idle_exit_seconds` so the container returns to lightweight watcher standby.
     """
     global _running
     _running = True
@@ -229,7 +229,7 @@ def run_worker(
                 idle_elapsed = time.monotonic() - last_activity_ts
                 if effective_idle_exit > 0 and idle_elapsed >= effective_idle_exit:
                     logger.info(
-                        "No tasks in '%s' for %.0fs (processed=%d). Exiting worker Python process so container returns to cron standby.",
+                        "No tasks in '%s' for %.0fs (processed=%d). Exiting worker Python process so container returns to watcher standby.",
                         settings.tasks_queue,
                         idle_elapsed,
                         processed_count,
@@ -245,7 +245,7 @@ def run_worker(
 
             if effective_limit > 0 and processed_count >= effective_limit:
                 logger.info(
-                    "Reached ACK_MAX_PAPERS_PER_RUN limit (%d tasks processed). Exiting worker Python process so container returns to cron standby.",
+                    "Reached ACK_MAX_PAPERS_PER_RUN limit (%d tasks processed). Exiting worker Python process so container returns to watcher standby.",
                     effective_limit,
                 )
                 break

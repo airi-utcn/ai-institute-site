@@ -1,10 +1,21 @@
 import logging
 import math
+import sys
 from pathlib import Path
 from typing import List, Union
-from urllib.parse import urlparse
 
 import httpx
+
+PIPELINE_ROOT = Path(__file__).resolve().parent.parent.parent
+if str(PIPELINE_ROOT) not in sys.path:
+    sys.path.insert(0, str(PIPELINE_ROOT))
+
+from shared.http_utils import (
+    PDFSizeLimitError,
+    STREAM_CHUNK_SIZE as DOWNLOAD_CHUNK_SIZE,
+    is_http_url as _is_url,
+    parse_content_length as _parse_content_length,
+)
 
 try:
     import pymupdf
@@ -16,23 +27,6 @@ logger = logging.getLogger(__name__)
 # Blocks shorter than this (e.g., "Acknowledgments", "VI. FUNDING") are treated as titles
 # and merged into the paragraph immediately following them.
 MAX_TITLE_LENGTH = 45
-DOWNLOAD_CHUNK_SIZE = 65536  # 64 KB chunks for bounded in-memory streaming
-
-
-class PDFSizeLimitError(ValueError):
-    """Raised when a PDF exceeds the configured MAX_PDF_SIZE_MB cap."""
-
-
-def _parse_content_length(headers) -> int:
-    if not headers:
-        return 0
-    raw_value = headers.get("content-length") or headers.get("Content-Length")
-    if not raw_value:
-        return 0
-    try:
-        return int(str(raw_value).strip())
-    except (TypeError, ValueError):
-        return 0
 
 
 def clean_paragraph(text: str) -> str:
@@ -78,13 +72,6 @@ def get_target_page_indices(total_pages: int, tail_percentage: float = 0.33) -> 
 
     tail_start = max(1, total_pages - tail_count)
     return [0] + list(range(tail_start, total_pages))
-
-
-def _is_url(source: Union[str, Path]) -> bool:
-    if isinstance(source, Path):
-        return False
-    parsed = urlparse(str(source).strip())
-    return parsed.scheme in ("http", "https")
 
 
 def _download_pdf_bytes_bounded(url: str, max_size_bytes: int = 0, timeout: float = 30.0) -> bytes:

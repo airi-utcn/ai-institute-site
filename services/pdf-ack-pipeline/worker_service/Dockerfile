@@ -12,10 +12,6 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     NUMEXPR_NUM_THREADS=4 \
     TOKENIZERS_PARALLELISM=false
 
-RUN apt-get update && apt-get install -y --no-install-recommends \
-    cron \
-    && rm -rf /var/lib/apt/lists/*
-
 COPY worker_service/requirements.txt ./worker_service/requirements.txt
 
 # Install CPU-only PyTorch first to keep the Docker image small and fast (no CUDA bloat)

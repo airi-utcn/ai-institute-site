@@ -22,7 +22,8 @@ def _utc_iso_now() -> str:
 
 class StateTracker:
     """
-    Manages the SQLite3 state database (`processed_papers.db`) shared with the `sqlite_db` container.
+    Manages the SQLite3 state database (`processed_papers.db`) stored on the shared
+    `sqlite_state_data` volume mounted in `coordinator_service`.
     Prevents duplicate processing, tracks Strapi attachment versions (`attachment_version`) so
     unchanged PDFs are skipped before downloading, enforces strict `(paper_id, file_hash)`
     matching for incoming worker results, tracks Strapi synchronization (`SYNCED_TO_STRAPI`),
@@ -109,7 +110,6 @@ class StateTracker:
         pdf_path: str = "",
         attachment_version: str = "",
     ) -> None:
-        paper_id = record["paper_id"]
         new_pdf_path = pdf_path if (pdf_path and not record.get("pdf_path")) else None
         new_version = (
             attachment_version
@@ -120,21 +120,15 @@ class StateTracker:
             return
 
         with closing(self._connect()) as conn:
-            if new_pdf_path and new_version:
-                conn.execute(
-                    "UPDATE processed_papers SET pdf_path = ?, attachment_version = ? WHERE paper_id = ?;",
-                    (new_pdf_path, new_version, paper_id),
-                )
-            elif new_pdf_path:
-                conn.execute(
-                    "UPDATE processed_papers SET pdf_path = ? WHERE paper_id = ?;",
-                    (new_pdf_path, paper_id),
-                )
-            elif new_version:
-                conn.execute(
-                    "UPDATE processed_papers SET attachment_version = ? WHERE paper_id = ?;",
-                    (new_version, paper_id),
-                )
+            conn.execute(
+                """
+                UPDATE processed_papers
+                SET pdf_path = COALESCE(?, pdf_path),
+                    attachment_version = COALESCE(?, attachment_version)
+                WHERE paper_id = ?;
+                """,
+                (new_pdf_path, new_version, record["paper_id"]),
+            )
             conn.commit()
 
     def _evaluate_record_skip_status(self, record: Dict[str, Any]) -> bool:

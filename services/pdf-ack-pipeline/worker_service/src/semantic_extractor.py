@@ -6,6 +6,8 @@ from typing import Any, Dict, List, Optional
 import numpy as np
 from sentence_transformers import CrossEncoder, SentenceTransformer
 
+from .model_loader import load_local_or_download
+
 logger = logging.getLogger(__name__)
 
 DEFAULT_BI_MODEL = "all-MiniLM-L6-v2"
@@ -88,36 +90,18 @@ class SemanticExtractor:
         if self._bi_model is not None and self._cross_model is not None:
             return
 
-        logger.info("Loading Bi-Encoder '%s'...", self.bi_model_name)
-        try:
-            self._bi_model = SentenceTransformer(
-                self.bi_model_name,
-                cache_folder=self.cache_dir,
-                local_files_only=True,
-            )
-        except Exception:
-            logger.info("Downloading Bi-Encoder '%s' to cache...", self.bi_model_name)
-            self._bi_model = SentenceTransformer(
-                self.bi_model_name,
-                cache_folder=self.cache_dir,
-                local_files_only=False,
-            )
-
-        logger.info("Loading Cross-Encoder '%s'...", self.cross_model_name)
-        try:
-            self._cross_model = CrossEncoder(
-                self.cross_model_name,
-                cache_folder=self.cache_dir,
-                local_files_only=True,
-            )
-        except Exception:
-            logger.info("Downloading Cross-Encoder '%s' to cache...", self.cross_model_name)
-            self._cross_model = CrossEncoder(
-                self.cross_model_name,
-                cache_folder=self.cache_dir,
-                local_files_only=False,
-            )
-
+        self._bi_model = load_local_or_download(
+            SentenceTransformer,
+            f"Bi-Encoder '{self.bi_model_name}'",
+            self.bi_model_name,
+            cache_folder=self.cache_dir,
+        )
+        self._cross_model = load_local_or_download(
+            CrossEncoder,
+            f"Cross-Encoder '{self.cross_model_name}'",
+            self.cross_model_name,
+            cache_folder=self.cache_dir,
+        )
         self._anchor_embeddings = self._encode(self.anchors)
 
     def _encode(self, texts: List[str]) -> np.ndarray:

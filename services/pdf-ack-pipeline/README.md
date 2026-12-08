@@ -1,11 +1,11 @@
 # PDF Acknowledgment & Funding Extraction Pipeline
 
-A production-ready, asynchronous microservice pipeline for discovering, streaming, and extracting academic acknowledgment and funding sections from publication PDFs using a three-stage AI architecture (Bi-Encoder + Cross-Encoder + Small Language Model artifact cleanup), persisting results first in an isolated SQLite3 state database (`COMPLETED`), safely writing extracted acknowledgments to Strapi **drafts only** (never overwriting editorial text or auto-publishing), and confirming persistence in SQLite3 (`SYNCED_TO_STRAPI`).
+A production-ready, asynchronous microservice pipeline for discovering, streaming, and extracting academic acknowledgment and funding sections from publication PDFs using a three-stage AI architecture (Bi-Encoder + Cross-Encoder + Small Language Model artifact cleanup), persisting results first in an isolated SQLite3 state database (`COMPLETED`), atomically writing extracted acknowledgments to Strapi **drafts only** (never overwriting editorial text or auto-publishing), and confirming persistence in SQLite3 (`SYNCED_TO_STRAPI`).
 
 Both processing services are designed for safe co-hosting on shared infrastructure:
-- **`coordinator_service`** runs scheduled batches via Linux `cron -f` (~1 MB RAM when idle) and exits with non-zero status (`1`) on discovery or task failures.
+- **`coordinator_service`** runs scheduled batches via Linux `cron -f` (~1 MB RAM when idle) and exits with non-zero status (`1`) on discovery, worker, or Strapi writeback failures.
 - **`worker_service`** stays in a lightweight standby watcher (`watcher.py`, ~20 MB RAM, zero AI/PyTorch imports while idle) that automatically spawns `worker_service/main.py` whenever tasks arrive in RabbitMQ—supporting both scheduled cron runs and ad-hoc CLI runs—and releases all AI model memory back to the OS once idle.
-- **Hardened Docker Compose topology**: all containers run on a private bridge network (`pdf_ack_internal`) with no exposed RabbitMQ ports or management UI, mandatory dedicated non-guest RabbitMQ credentials, explicit Strapi target configuration, `ACK_RUN_ON_STARTUP=false` by default, bounded PDF streaming (`MAX_PDF_SIZE_MB=50`), and container memory limits (`mem_limit`).
+- **Hardened Docker Compose topology**: all 3 containers (`rabbitmq`, `coordinator_service`, `worker_service`) run on a private bridge network (`pdf_ack_internal`) with no exposed RabbitMQ ports or management UI, mandatory dedicated non-guest RabbitMQ credentials, explicit Strapi target configuration, `ACK_RUN_ON_STARTUP=false` by default, bounded PDF streaming (`MAX_PDF_SIZE_MB=50`), and container memory limits (`mem_limit`).
 
 ---
 
@@ -15,13 +15,13 @@ Both processing services are designed for safe co-hosting on shared infrastructu
 - [2. Microservices, Safety & Lifecycle](#2-microservices-safety--lifecycle)
   - [Low-Footprint Lifecycle (`cron -f` & `watcher.py`)](#low-footprint-lifecycle-cron--f--watcherpy)
   - [Pre-Download Skip & Result Identity Validation](#pre-download-skip--result-identity-validation)
-  - [SQLite-First Persistence & Draft-Only Strapi Sync (`SYNCED_TO_STRAPI`)](#sqlite-first-persistence--draft-only-strapi-sync-synced_to_strapi)
+  - [SQLite-First Persistence & Atomic Draft-Only Strapi Sync (`SYNCED_TO_STRAPI`)](#sqlite-first-persistence--atomic-draft-only-strapi-sync-synced_to_strapi)
   - [Zero-Disk Bounded PDF Streaming & Security Hardening](#zero-disk-bounded-pdf-streaming--security-hardening)
   - [Failure Propagation & Exit Codes](#failure-propagation--exit-codes)
 - [3. Complete File Inventory](#3-complete-file-inventory)
 - [4. State Database Schema & Querying](#4-state-database-schema--querying)
   - [Schema (`processed_papers`)](#schema-processed_papers)
-  - [Querying via `pdf-ack-sqlite` Container](#querying-via-pdf-ack-sqlite-container)
+  - [Querying via `pdf-ack-coordinator` Container](#querying-via-pdf-ack-coordinator-container)
   - [Querying via Coordinator CLI](#querying-via-coordinator-cli)
 - [5. Environment Variables Reference](#5-environment-variables-reference)
 - [6. Operation & Testing Guide](#6-operation--testing-guide)
@@ -53,42 +53,45 @@ Both processing containers avoid holding heavy Python/PyTorch processes in RAM b
 2. **`worker_service`**:
    - [`worker_service/entrypoint.sh`](worker_service/entrypoint.sh) launches the lightweight [`worker_service/watcher.py`](worker_service/watcher.py) standby daemon (only `pika` + stdlib; no `torch`, `transformers`, or `pymupdf` imported).
    - `watcher.py` polls RabbitMQ passively (`queue_declare(passive=True)`) every `WORKER_POLL_INTERVAL_SECONDS`.
-   - As soon as at least 1 message appears in `tasks_queue` (whether from cron or an ad-hoc `docker exec` coordinator run), `watcher.py` spawns `worker_service/main.py` as a child subprocess to load the AI models and drain the batch.
+   - As soon as at least 1 message appears in `tasks_queue` (whether from cron or an ad-hoc `docker exec` coordinator run), `watcher.py` spawns `worker_service/main.py` as a child subprocess to load the AI models (with `Qwen/Qwen3.5-0.8B` in `torch.bfloat16` on CPU, falling back to `torch.float32` if unsupported) and drain the batch.
    - Once `tasks_queue` stays empty for `WORKER_IDLE_EXIT_SECONDS` (or `ACK_MAX_PAPERS_PER_RUN` is reached), `worker_service/main.py` exits cleanly, **returning all PyTorch/Transformer RAM to the OS**, while `watcher.py` resumes lightweight standby.
 
 ### Pre-Download Skip & Result Identity Validation
-1. **Pre-download skip via Strapi media identity (`attachment_version`)**:
-   - During Strapi discovery, the coordinator derives a deterministic `attachment_version` from Strapi's `pdfFile` metadata (`hash`, `updatedAt`, `size`, `url`).
+1. **Draft-first discovery & pre-download skip via Strapi media identity (`attachment_version`)**:
+   - During Strapi discovery, the coordinator queries live drafts (`status=draft`) so PDFs removed from a draft are never queued, while also checking published rows (`status=published`) for existing editorial `acknowledgment` text.
+   - It derives a deterministic `attachment_version` from Strapi's draft `pdfFile` metadata (`documentId`/`id`, `hash`, `updatedAt`, `url`).
    - If SQLite already holds a `COMPLETED` or `SYNCED_TO_STRAPI` record for the same `paper_id` and identical `attachment_version` (and matching `pdf_path`), the publication is skipped **without downloading or re-hashing the PDF**.
    - If the PDF attachment changes in Strapi, `attachment_version` changes, triggering streaming SHA-256 verification and re-extraction.
 2. **Result identity verification**:
    - Before persisting any `ResultMessage` from `results_queue` or syncing it to Strapi, `result_consumer.py` verifies that the result's `paper_id`, `file_hash`, and `attachment_version` match the active SQLite state record (`QUEUED` or matching `COMPLETED` row). Stale or mismatched queue messages are rejected and never corrupt state.
 
-### SQLite-First Persistence & Draft-Only Strapi Sync (`SYNCED_TO_STRAPI`)
+### SQLite-First Persistence & Atomic Draft-Only Strapi Sync (`SYNCED_TO_STRAPI`)
 1. **Step 1 — Editorial guard during discovery**:
-   - Publications that already have a non-empty `acknowledgment` in Strapi are skipped before queueing.
+   - Publications that already have a non-empty `acknowledgment` on either their draft or published version in Strapi are skipped before queueing.
 2. **Step 2 — Save to SQLite3 (`COMPLETED`)**:
    - When `worker_service` returns a validated `ResultMessage`, `coordinator_service` stores `(paper_id, pdf_path, attachment_version, file_hash, acknowledgment_text, confidence_score)` in SQLite3 with `status = 'COMPLETED'`.
-3. **Step 3 — Exact `documentId` verification & Draft-Only Strapi writeback**:
-   - If `acknowledgment_text` is non-empty, `StrapiAckClient.update_publication_acknowledgment()` fetches both the **draft** (`?status=draft`) and **published** (`?status=published`) versions of the exact `documentId` (never guessing via bare filename or `$endsWith` queries).
-   - It verifies that:
-     - the publication still exists and its current attachment matches the processed `attachment_version` / `pdf_path`, and
-     - neither the draft nor the published document already has editorial `acknowledgment` text.
-   - Only if all checks pass does it write `PUT /api/publications/{documentId}?status=draft` with `{"data": {"acknowledgment": acknowledgment_text}}`, leaving the currently published entry untouched for editorial review in Strapi Admin (`Modified` state).
+3. **Step 3 — Atomic Draft-Only Strapi writeback (`POST /api/publications/{documentId}/acknowledgment-draft`)**:
+   - If `acknowledgment_text` is non-empty, `StrapiAckClient.sync_publication_acknowledgment()` posts `(acknowledgment, expectedAttachmentVersion, expectedPdfUrl)` to Strapi's transactional Content API route (`server/src/api/publication/ack-route.ts`, requiring `api::publication.publication.update` scope).
+   - Inside a single DB transaction (with PostgreSQL `FOR UPDATE` row locking and conditional empty-acknowledgment `updateMany`), Strapi atomically verifies:
+     - the publication's **draft** row(s) still hold the exact expected `pdfFile` (strict draft-only check — never falling back to `published.pdfFile`, returning HTTP `409 stale_attachment` if the PDF was removed or replaced in the draft while the job was running), and
+     - neither any **draft** row nor any **published** row (across all locales) already contains non-empty `acknowledgment` text (returning HTTP `200 preserved_existing` if an editor saved text concurrently).
+   - Only if all checks pass does Strapi update `acknowledgment` on the draft row(s) (`publishedAt IS NULL`) only, leaving the currently published entry and any pending draft edits untouched for editorial review in Strapi Admin (`Modified` state).
 4. **Step 4 — Confirm in SQLite3 (`SYNCED_TO_STRAPI`)**:
-   - After Strapi returns `200 OK`, `StateTracker.mark_as_synced_to_strapi()` promotes the row from `COMPLETED` to `SYNCED_TO_STRAPI`. Papers with no detected acknowledgment remain `COMPLETED` with zero Strapi write calls.
+   - On `updated_draft` or `preserved_existing`, `StateTracker.mark_as_synced_to_strapi()` promotes the row from `COMPLETED` to `SYNCED_TO_STRAPI`.
+   - On `409 stale_attachment`, the stale SQLite row is invalidated (`FAILED`) so it neither stays stuck as unsynced nor blocks future PDF uploads.
+   - On Strapi refusal (`401`/`403`/`500`/network error), the row stays `COMPLETED` for retry and the coordinator reports failure with exit code `1`.
 
 ### Zero-Disk Bounded PDF Streaming & Security Hardening
 - **No PDFs written to disk**: Both services stream PDFs in memory (`httpx.stream` in 64 KB chunks) and pass bytes directly to `pymupdf.open(stream=..., filetype="pdf")`.
 - **Strict PDF size cap (`MAX_PDF_SIZE_MB=50`)**: Enforced at three layers—Strapi `pdfFile.size` pre-check, HTTP `Content-Length` header check, and hard byte cap during streaming in both coordinator and worker. Oversized PDFs raise `PDFSizeLimitError` instead of risking OOM.
 - **Private broker & reconnect resilience**: RabbitMQ (`rabbitmq:3.13-alpine`) binds no host ports, exposes no management UI, and requires explicit non-guest `RABBITMQ_USER` / `RABBITMQ_PASSWORD` (missing credentials fail fast with `ValueError`). Transient broker/socket outages automatically retry up to `RABBITMQ_RECONNECT_RETRIES=10` times with `RABBITMQ_RECONNECT_DELAY_SECONDS=10`s backoff in both services.
 - **No implicit production defaults**: `STRAPI_URL` / `PUBLIC_STRAPI_URL` / `STRAPI_INTERNAL_URL` default to empty strings; running Strapi sync without an explicit target aborts with `StrapiDiscoveryError`.
-- **Container memory limits**: `docker-compose.yml` enforces `mem_limit` on all four services (`sqlite_db: 128m`, `rabbitmq: 512m`, `coordinator_service: 512m`, `worker_service: 3g`).
+- **Container memory limits**: `docker-compose.yml` enforces `mem_limit` on all three services (`rabbitmq: 512m`, `coordinator_service: 512m`, `worker_service: 5g`).
 
 ### Failure Propagation & Exit Codes
 `coordinator_service/main.py` returns explicit process exit codes suitable for cron monitoring and CI/CD:
 - **`0`**: Sync completed cleanly (all discovered papers succeeded or were safely skipped).
-- **`1`**: Strapi discovery failed (`StrapiDiscoveryError`, e.g., missing `STRAPI_URL`, `401 Unauthorized`, network/5xx error), unexpected exception occurred, or one or more tasks ended in `FAILED` (e.g., oversized PDF, worker crash after `MAX_TASK_RETRIES`). Note that a non-zero exit only ends the single sync invocation; the coordinator container itself remains running in `cron -f` standby for the next scheduled or manual run.
+- **`1`**: Strapi discovery failed (`StrapiDiscoveryError`, e.g., missing `STRAPI_URL`, `401 Unauthorized`, network/5xx error), Strapi refused a draft acknowledgment writeback (`401`/`403`/`500`/`404`, including during `--drain-only` or pending retries), unexpected exception occurred, or one or more tasks ended in `FAILED` (e.g., oversized PDF, worker crash after `MAX_TASK_RETRIES`). Note that a non-zero exit only ends the single sync invocation; the coordinator container itself remains running in `cron -f` standby for the next scheduled or manual run.
 
 ---
 
@@ -96,32 +99,34 @@ Both processing containers avoid holding heavy Python/PyTorch processes in RAM b
 
 | Path | Component | Description |
 |---|---|---|
-| `docker-compose.yml` | Infrastructure | Declares the 4 services (`sqlite_db`, `rabbitmq`, `worker_service`, `coordinator_service`) on private network `pdf_ack_internal` with `mem_limit`, healthchecks, required RabbitMQ credentials, and persistent volumes. |
+| `docker-compose.yml` | Infrastructure | Declares the 3 services (`rabbitmq`, `worker_service`, `coordinator_service`) on private network `pdf_ack_internal` with `mem_limit`, healthchecks, required RabbitMQ credentials, and persistent volumes (`rabbitmq_data`, `sqlite_state_data`, `model_cache_data`). |
 | `.env` / `sample.env` | Config | Environment variables for RabbitMQ, Strapi endpoints, memory limits, cron schedules, AI thresholds, SLM settings, PDF size cap, batch limits, and timeouts. |
 | `.dockerignore` | Build | Prevents caches, `.venv`, model weights, and tests from being sent into Docker build contexts. |
 | `.gitignore` | Git | Ignores `.env`, virtualenvs, runtime SQLite databases, and downloaded model weights. |
 | `docs/` | Documentation | Contains architecture visual assets (`sequence.png`). |
 | **`shared/`** | | **Shared common modules imported by both services** |
 | `shared/config.py` | Config | Strongly-typed, immutable `PipelineConfig` dataclass and `load_config()` loader with safe defaults (empty Strapi/RabbitMQ credentials, `ACK_RUN_ON_STARTUP=false`, `MAX_PDF_SIZE_MB=50`). |
+| `shared/http_utils.py` | HTTP Helpers | Shared bounded-streaming primitives (`STREAM_CHUNK_SIZE`, `PDFSizeLimitError`, `parse_content_length`, `is_http_url`) reused by coordinator and worker. |
 | `shared/schemas.py` | Schemas | Pydantic models for queue contracts: `TaskMessage`, `ResultMessage`, `TaskStatus` (carrying `paper_id`, `file_hash`, and `attachment_version`). |
 | `shared/queue_manager.py` | Messaging | RabbitMQ wrapper (Pika) with fail-fast credential validation, durable queues, persistent messages, passive queue inspection (`get_queue_message_count`), and configurable reconnect retries (`10 x 10s`). |
 | **`coordinator_service/`** | | **Microservice 1: Orchestration, Strapi discovery/sync & DB state** |
 | `coordinator_service/Dockerfile` | Docker | Minimal Python 3.12-slim image equipped with `cron`, `sqlite3`, and `entrypoint.sh`. |
 | `coordinator_service/entrypoint.sh` | Entrypoint | Configures runtime environment, installs crontab, optionally triggers startup sync (`ACK_RUN_ON_STARTUP`), and executes `cron -f`. |
-| `coordinator_service/main.py` | CLI Entrypoint | Entrypoint supporting `--limit`, `--drain-only`, `--list-db`, and `--pdf-url`, propagating discovery and task failures to exit code `1`. |
-| `coordinator_service/ack_sync.py` | Orchestrator | Core 1-by-1 sync loop: requires explicit Strapi target, skips unchanged attachments via `attachment_version`, enforces PDF size cap, dispatches tasks, syncs drafts to Strapi, and recovers stale queued tasks. |
+| `coordinator_service/main.py` | CLI Entrypoint | Entrypoint supporting `--limit`, `--drain-only`, `--list-db`, and `--pdf-url`, propagating discovery, task, and Strapi writeback failures to exit code `1`. |
+| `coordinator_service/ack_sync.py` | Orchestrator | Core 1-by-1 sync loop: requires explicit Strapi target, skips unchanged attachments via `attachment_version`, enforces PDF size cap, dispatches tasks, syncs drafts to Strapi, propagates Strapi refusal failures, and recovers stale queued tasks. |
 | `coordinator_service/state_tracker.py` | Database | SQLite3 WAL-mode state tracker (`processed_papers.db`) with `attachment_version` migration support and `QUEUED`, `COMPLETED`, `SYNCED_TO_STRAPI`, `FAILED` lifecycle. |
-| `coordinator_service/result_consumer.py`| Consumer | Validates `(paper_id, file_hash, attachment_version)` identity, saves to SQLite3 first (`COMPLETED`), runs safe draft-only Strapi sync, and promotes to `SYNCED_TO_STRAPI`. |
-| `coordinator_service/utils.py` | Utilities | `StrapiAckClient` (paginated discovery, draft+published editorial guard, exact `documentId` + attachment verification, draft-only `PUT ?status=draft`) and size-bounded streaming SHA-256 hashing (`PDFSizeLimitError`). |
+| `coordinator_service/result_consumer.py`| Consumer | Validates `(paper_id, file_hash, attachment_version)` identity, saves to SQLite3 first (`COMPLETED`), runs atomic draft-only Strapi sync, invalidates `STALE_ATTACHMENT` rows, and promotes confirmed rows to `SYNCED_TO_STRAPI`. |
+| `coordinator_service/utils.py` | Utilities | `StrapiAckClient` (draft-first paginated discovery, published editorial ack check, atomic `POST /api/publications/{documentId}/acknowledgment-draft` writeback) and size-bounded streaming SHA-256 hashing (`PDFSizeLimitError`). |
 | `coordinator_service/requirements.txt` | Dependencies | Lightweight dependencies: `pydantic`, `pika`, `httpx`, `python-dotenv`. |
 | **`worker_service/`** | | **Microservice 2: On-demand watcher, PDF chunking, Two-Stage AI & SLM Cleanup** |
 | `worker_service/Dockerfile` | Docker | CPU-optimized PyTorch image (no CUDA bloat), installs `watcher.py`, `main.py`, model data, and `entrypoint.sh`. |
 | `worker_service/entrypoint.sh` | Entrypoint | Launches `watcher.py` in the foreground so the container stays lightweight while waking `main.py` on demand. |
 | `worker_service/watcher.py` | Standby Daemon | Lightweight RabbitMQ queue monitor (zero AI imports) that spawns `worker_service/main.py` when tasks are queued and backs off cleanly on errors. |
 | `worker_service/main.py` | Worker Loop | Consumes from `tasks_queue`, extracts acknowledgments via AI + SLM, publishes `ResultMessage` (with `attachment_version`) to `results_queue`, and exits after idle timeout to free RAM. |
+| `worker_service/src/model_loader.py` | Model Loader | Shared cache-first loader (`local_files_only=True` with automatic download fallback) used by Bi-Encoder, Cross-Encoder, and SLM models. |
 | `worker_service/src/pdf_chunker.py` | Chunker | PyMuPDF (fitz) integration: streams remote PDFs into RAM with strict `max_bytes` enforcement, selects page 1 and the tail 33%, and normalizes line wraps/hyphenations. |
 | `worker_service/src/semantic_extractor.py`| AI Engine | Two-stage AI model: Stage 1 Bi-Encoder candidate retrieval + Stage 2 Cross-Encoder joint reranking. |
-| `worker_service/src/slm_cleaner.py` | SLM Cleaner | Stage 3 Small Language Model (`Qwen/Qwen3.5-0.8B`, text-only mode with `enable_thinking=False`) post-processor that removes PDF layout/OCR artifacts before DB storage. |
+| `worker_service/src/slm_cleaner.py` | SLM Cleaner | Stage 3 Small Language Model (`Qwen/Qwen3.5-0.8B`, text-only mode with `enable_thinking=False`, CPU `bfloat16` with `float32` fallback) post-processor that removes PDF layout/OCR artifacts before DB storage. |
 | `worker_service/semantic_data/` | Semantic Data | `semantic_anchors.json` (Stage 1), `semantic_queries.json` (Stage 2), and `slm_cleanup_prompt.txt` (Stage 3 system prompt). |
 | `worker_service/requirements.txt` | Dependencies | AI dependencies: `torch` (CPU), `transformers`, `sentence-transformers`, `pymupdf`, `numpy`, `httpx`. |
 | **`tests/`** | | **Comprehensive modular test suite** |
@@ -131,19 +136,19 @@ Both processing containers avoid holding heavy Python/PyTorch processes in RAM b
 | `tests/test_02_state_tracker.py` | Unit Test | Verifies SQLite3 lifecycle (`QUEUED` → `COMPLETED` → `SYNCED_TO_STRAPI`), `attachment_version` skip/reprocess, schema migration, timeout retries, and hash-change detection. |
 | `tests/test_03_config.py` | Unit Test | Verifies environment variable parsing, boolean/CSV helpers, and hardened safe defaults without `.env`. |
 | `tests/test_04_pdf_chunker.py` | Unit Test | Verifies chunking, candidate page indexing, hyphen rejoining, RAM-only URL loading, and PDF size limit rejection. |
-| `tests/test_05_strapi_client.py` | Unit Test | Verifies Strapi pagination, `attachment_version` computation, draft-only `PUT ?status=draft`, draft+published editorial guard, and attachment-mismatch rejection. |
+| `tests/test_05_strapi_client.py` | Unit Test | Verifies draft-first discovery, published editorial ack detection, atomic `POST .../acknowledgment-draft` outcome mapping (`updated_draft`, `preserved_existing`, `409 stale_attachment`, `404`, `403`/`500`), and strict draft URL matching. |
 | `tests/test_06_queue_manager.py` | Unit Test | Verifies Pika serialization, queue declarations, fail-fast missing credential check, and 10x10s reconnect retry logic. |
-| `tests/test_07_result_consumer.py` | Unit Test | Verifies result identity validation (`paper_id`/`file_hash`/`attachment_version`), SQLite-first persistence, Strapi sync promotion, and timeout handling. |
-| `tests/test_08_ack_sync_integration.py`| Integration | Full 1-by-1 coordinator sync loop: pre-download skip, missing/failing Strapi discovery exit `1`, oversized PDF failure exit `1`, auto-retry, Strapi sync, and batch limits. |
-| `tests/test_09_worker_loop.py` | Integration | Verifies worker loop termination, SLM artifact cleanup, idle timeout, and lightweight `watcher.py` auto-wake/backoff behavior. |
+| `tests/test_07_result_consumer.py` | Unit Test | Verifies result identity validation (`paper_id`/`file_hash`/`attachment_version`), SQLite-first persistence, Strapi sync promotion, refusal tracking, stale-attachment invalidation, and timeout handling. |
+| `tests/test_08_ack_sync_integration.py`| Integration | Full 1-by-1 coordinator sync loop: pre-download skip, missing/failing Strapi discovery exit `1`, Strapi writeback refusal exit `1` (normal & `--drain-only`), stale attachment mid-run handling, oversized PDF failure exit `1`, auto-retry, and batch limits. |
+| `tests/test_09_worker_loop.py` | Integration | Verifies worker loop termination, SLM artifact cleanup, CPU `bfloat16` loading + `float32` fallback, idle timeout, and lightweight `watcher.py` auto-wake/backoff behavior. |
 | `tests/test_10_semantic_extractor_ai.py`| AI Test | Real Bi-Encoder + Cross-Encoder inference across EU grants, national grants, and footnotes. |
-| `tests/test_11_static_config_consistency.py`| Static Sanity | Static checks ensuring config variables match across `sample.env`/`docker-compose.yml`, LF line endings, private Docker/security hardening, and no unauthorized Strapi writes. |
+| `tests/test_11_static_config_consistency.py`| Static Sanity | Static checks ensuring config variables match across `sample.env`/`docker-compose.yml`, LF line endings, `WORKER_MEM_LIMIT=5g`, private Docker/security hardening, and no unauthorized Strapi writes. |
 
 ---
 
 ## 4. State Database Schema & Querying
 
-The pipeline state database is stored at `/data/state/processed_papers.db` on the shared Docker volume `sqlite_state_data`.
+The pipeline state database is stored at `/data/state/processed_papers.db` on the persistent Docker volume `sqlite_state_data` mounted into `pdf-ack-coordinator`.
 
 ### Schema (`processed_papers`)
 
@@ -166,21 +171,21 @@ CREATE TABLE IF NOT EXISTS processed_papers (
 CREATE INDEX IF NOT EXISTS idx_processed_papers_status ON processed_papers(status);
 ```
 
-### Querying via `pdf-ack-sqlite` Container
+### Querying via `pdf-ack-coordinator` Container
 
-The dedicated `pdf-ack-sqlite` container remains permanently running. You can query the database directly from your host terminal without installing `sqlite3`:
+`pdf-ack-coordinator` ships with `sqlite3` pre-installed and stays running in lightweight `cron -f` standby. You can query the database directly from your host terminal without installing `sqlite3`:
 
 ```powershell
 # View all processed papers (including attachment_version and Strapi sync status) in a tabular layout
-docker exec -it pdf-ack-sqlite sqlite3 -header -column /data/state/processed_papers.db `
+docker exec -it pdf-ack-coordinator sqlite3 -header -column /data/state/processed_papers.db `
   "SELECT paper_id, status, attachment_version, ROUND(confidence_score, 3) AS score, retry_count, substr(acknowledgment_text, 1, 80) AS ack_preview FROM processed_papers;"
 
 # View detailed multiline records including full acknowledgment text
-docker exec -it pdf-ack-sqlite sqlite3 -line /data/state/processed_papers.db `
+docker exec -it pdf-ack-coordinator sqlite3 -line /data/state/processed_papers.db `
   "SELECT paper_id, pdf_path, attachment_version, status, confidence_score, acknowledgment_text, completed_at FROM processed_papers WHERE status IN ('COMPLETED', 'SYNCED_TO_STRAPI');"
 
 # Open an interactive SQLite3 shell
-docker exec -it pdf-ack-sqlite sqlite3 /data/state/processed_papers.db
+docker exec -it pdf-ack-coordinator sqlite3 /data/state/processed_papers.db
 ```
 
 ### Querying via Coordinator CLI
@@ -210,7 +215,7 @@ All settings are configured in `.env` (copied from `sample.env`) and wired throu
 | `RESULTS_QUEUE_NAME` | `results_queue` | Queue 2: Worker → Coordinator task outcomes. |
 | `RABBITMQ_MEM_LIMIT` | `512m` | Docker `mem_limit` for the `rabbitmq` container. |
 | `COORDINATOR_MEM_LIMIT` | `512m` | Docker `mem_limit` for the `coordinator_service` container. |
-| `WORKER_MEM_LIMIT` | `3g` | Docker `mem_limit` for the `worker_service` container. |
+| `WORKER_MEM_LIMIT` | `5g` | Docker `mem_limit` for the `worker_service` container. |
 | `STATE_DB_PATH` | `/data/state/processed_papers.db` | Absolute path to the SQLite3 state file inside containers. |
 | `PDF_STORAGE_DIR` | `./data/pdfs` | Optional directory for local test PDFs. |
 | `MODEL_CACHE_DIR` | `/app/worker_service/.model_cache` | Path for cached Transformer & SLM weights. |
@@ -239,10 +244,10 @@ All settings are configured in `.env` (copied from `sample.env`) and wired throu
 | `AI_CROSS_THRESHOLD` | `0.05` | Minimum Stage 2 Cross-Encoder probability required. |
 | `AI_TOP_K` | `5` | Maximum number of candidate paragraphs passed to Stage 2 reranking. |
 | `AI_SLM_ENABLED` | `true` | Enables Stage 3 Small Language Model cleanup of PDF extraction artifacts. |
-| `AI_SLM_MODEL` | `Qwen/Qwen3.5-0.8B` | HuggingFace CausalLM model used for Stage 3 artifact cleanup (text-only mode). |
+| `AI_SLM_MODEL` | `Qwen/Qwen3.5-0.8B` | HuggingFace CausalLM model used for Stage 3 artifact cleanup (text-only mode, CPU `bfloat16` with `float32` fallback). |
 | `AI_SLM_PROMPT_FILE` | `./worker_service/semantic_data/slm_cleanup_prompt.txt` | Path to the system prompt file instructing the SLM cleaner. |
 | `AI_SLM_MAX_NEW_TOKENS` | `512` | Maximum number of tokens generated by the SLM during cleanup. |
-| `AI_SLM_TEMPERATURE` | `0.2` | Sampling temperature for the SLM (`0.2` with `top_p=0.8`). |
+| `AI_SLM_TEMPERATURE` | `0.2` | Sampling temperature for the SLM (`0.2`). |
 
 ---
 
@@ -291,7 +296,7 @@ When a scheduled or manual batch runs, you will see:
 2. `[WATCHER WAKE] Detected 1 queued task(s) in 'tasks_queue'. Starting worker batch...`
 3. `[WORKER START] -> [WORKER DONE] confidence=...`
 4. `[PRODUCE -> results_queue] status=success`
-5. `[STRAPI DRAFT UPDATED] documentId='...' | acknowledgment saved to draft`
+5. `[STRAPI DRAFT UPDATED] documentId='...' | saved acknowledgment as draft`
 6. `[SAVED TO SQLITE DB] paper_id='...' | status='SYNCED_TO_STRAPI'`
 7. Once the queue stays empty for `WORKER_IDLE_EXIT_SECONDS`:
    - `[WATCHER STANDBY] Worker batch exited cleanly (code 0); AI memory released.`
@@ -306,7 +311,7 @@ docker top pdf-ack-worker
 ### 4. Batch Testing (5–10 Papers) vs. Full Production
 
 - **Batch testing**: Pass `--limit 5` on the CLI (or set `ACK_MAX_PAPERS_PER_RUN=5` in `.env`). The coordinator dispatches up to 5 new papers, `watcher.py` wakes the worker automatically, drafts are updated in Strapi (appearing as `Modified` with the published version untouched), and both containers return to standby.
-- **Full production sync**: Keep `ACK_MAX_PAPERS_PER_RUN=0` in `.env`. On each scheduled cron window, the coordinator scans Strapi, skips publications already containing an `acknowledgment` or unchanged `attachment_version` without re-downloading their PDFs, and processes only new or updated PDFs.
+- **Full production sync**: Keep `ACK_MAX_PAPERS_PER_RUN=0` in `.env`. On each scheduled cron window, the coordinator scans Strapi drafts, skips publications already containing an `acknowledgment` (in draft or published) or unchanged `attachment_version` without re-downloading their PDFs, and processes only new or updated PDFs.
 
 ### 5. Run On-Demand CLI Operations
 

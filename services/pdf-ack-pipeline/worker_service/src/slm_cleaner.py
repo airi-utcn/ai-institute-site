@@ -7,6 +7,8 @@ from typing import Any, Dict, Optional
 import torch
 from transformers import AutoModelForCausalLM, AutoTokenizer
 
+from .model_loader import load_local_or_download
+
 logger = logging.getLogger(__name__)
 
 DEFAULT_SLM_MODEL = "Qwen/Qwen3.5-0.8B"
@@ -40,7 +42,6 @@ class SLMCleaner:
         self,
         model_name: str = DEFAULT_SLM_MODEL,
         prompt_path: Optional[Path] = None,
-        prompt_file_path: Optional[Path] = None,
         cache_dir: Path = MODEL_CACHE_DIR,
         max_new_tokens: int = DEFAULT_SLM_MAX_NEW_TOKENS,
         temperature: float = DEFAULT_SLM_TEMPERATURE,
@@ -48,22 +49,17 @@ class SLMCleaner:
         device: Optional[str] = None,
     ) -> None:
         self.model_name = model_name
-        resolved_prompt = prompt_path or prompt_file_path or DEFAULT_PROMPT_FILE
-        self.prompt_path = Path(resolved_prompt)
-        self.prompt_file_path = self.prompt_path
+        self.prompt_path = Path(prompt_path or DEFAULT_PROMPT_FILE)
         self.cache_dir = str(cache_dir)
         self.max_new_tokens = max(32, int(max_new_tokens))
         self.temperature = float(temperature)
         self.enabled = enabled
-
-        if device:
-            self.device = device
-        else:
-            self.device = "cuda" if torch.cuda.is_available() else "cpu"
+        self.device = device or ("cuda" if torch.cuda.is_available() else "cpu")
 
         self.system_prompt = self._load_system_prompt()
         self._tokenizer: Optional[AutoTokenizer] = None
         self._model: Optional[AutoModelForCausalLM] = None
+        self._loaded_dtype: Optional[torch.dtype] = None
 
     def _load_system_prompt(self) -> str:
         path = Path(self.prompt_path)
@@ -81,53 +77,51 @@ class SLMCleaner:
             "fixing broken words, hyphenation, OCR artifacts, and stripping any unrelated text."
         )
 
+    def _load_model_with_dtype(self, dtype: torch.dtype) -> AutoModelForCausalLM:
+        model = load_local_or_download(
+            AutoModelForCausalLM.from_pretrained,
+            f"SLM Model '{self.model_name}' on '{self.device}' (dtype={dtype})",
+            self.model_name,
+            cache_dir=self.cache_dir,
+            torch_dtype=dtype,
+            low_cpu_mem_usage=True,
+            trust_remote_code=True,
+        )
+        model.to(self.device)
+        model.eval()
+        return model
+
     def _ensure_model_loaded(self) -> None:
         if self._model is not None and self._tokenizer is not None:
             return
 
         Path(self.cache_dir).mkdir(parents=True, exist_ok=True)
 
-        logger.info("Loading SLM Tokenizer '%s'...", self.model_name)
-        try:
-            self._tokenizer = AutoTokenizer.from_pretrained(
-                self.model_name,
-                cache_dir=self.cache_dir,
-                local_files_only=True,
-                trust_remote_code=True,
-            )
-        except Exception:
-            logger.info("Downloading SLM Tokenizer '%s' to cache...", self.model_name)
-            self._tokenizer = AutoTokenizer.from_pretrained(
-                self.model_name,
-                cache_dir=self.cache_dir,
-                local_files_only=False,
-                trust_remote_code=True,
-            )
+        self._tokenizer = load_local_or_download(
+            AutoTokenizer.from_pretrained,
+            f"SLM Tokenizer '{self.model_name}'",
+            self.model_name,
+            cache_dir=self.cache_dir,
+            trust_remote_code=True,
+        )
 
-        logger.info("Loading SLM Model '%s' on '%s'...", self.model_name, self.device)
-        dtype = torch.float16 if self.device == "cuda" else torch.float32
+        # On CPU, prefer bfloat16 (~50% lower RAM than float32) with automatic fallback to float32
+        # if the host CPU / PyTorch runtime does not support bfloat16.
+        preferred_dtype = torch.float16 if self.device == "cuda" else torch.bfloat16
         try:
-            self._model = AutoModelForCausalLM.from_pretrained(
-                self.model_name,
-                cache_dir=self.cache_dir,
-                torch_dtype=dtype,
-                low_cpu_mem_usage=True,
-                local_files_only=True,
-                trust_remote_code=True,
-            )
-        except Exception:
-            logger.info("Downloading SLM Model '%s' to cache...", self.model_name)
-            self._model = AutoModelForCausalLM.from_pretrained(
-                self.model_name,
-                cache_dir=self.cache_dir,
-                torch_dtype=dtype,
-                low_cpu_mem_usage=True,
-                local_files_only=False,
-                trust_remote_code=True,
-            )
-
-        self._model.to(self.device)
-        self._model.eval()
+            self._model = self._load_model_with_dtype(preferred_dtype)
+            self._loaded_dtype = preferred_dtype
+        except Exception as exc:
+            if self.device == "cpu" and preferred_dtype == torch.bfloat16:
+                logger.warning(
+                    "Failed to load SLM '%s' in bfloat16 on CPU (%s); falling back to float32.",
+                    self.model_name,
+                    exc,
+                )
+                self._model = self._load_model_with_dtype(torch.float32)
+                self._loaded_dtype = torch.float32
+            else:
+                raise
 
     @staticmethod
     def _strip_artifacts(text: str) -> str:
@@ -192,21 +186,39 @@ class SLMCleaner:
                 gen_kwargs["do_sample"] = False
 
             logger.info(
-                "[SLM START] Generating cleaned text with '%s' (input_tokens=%d, max_new_tokens=%d, temp=%.2f, device=%s)...",
+                "[SLM START] Generating cleaned text with '%s' (input_tokens=%d, max_new_tokens=%d, temp=%.2f, device=%s, dtype=%s)...",
                 self.model_name,
                 input_token_len,
                 self.max_new_tokens,
                 self.temperature,
                 self.device,
+                self._loaded_dtype,
             )
             t_start = time.perf_counter()
 
-            with torch.no_grad():
-                outputs = self._model.generate(
-                    inputs["input_ids"],
-                    attention_mask=inputs.get("attention_mask"),
-                    **gen_kwargs,
-                )
+            try:
+                with torch.no_grad():
+                    outputs = self._model.generate(
+                        inputs["input_ids"],
+                        attention_mask=inputs.get("attention_mask"),
+                        **gen_kwargs,
+                    )
+            except (RuntimeError, NotImplementedError) as gen_err:
+                if self.device == "cpu" and self._loaded_dtype == torch.bfloat16:
+                    logger.warning(
+                        "SLM CPU bfloat16 generation failed (%s); casting model to float32 and retrying once.",
+                        gen_err,
+                    )
+                    self._model = self._model.to(dtype=torch.float32)
+                    self._loaded_dtype = torch.float32
+                    with torch.no_grad():
+                        outputs = self._model.generate(
+                            inputs["input_ids"],
+                            attention_mask=inputs.get("attention_mask"),
+                            **gen_kwargs,
+                        )
+                else:
+                    raise
 
             t_elapsed = time.perf_counter() - t_start
 
@@ -239,7 +251,3 @@ class SLMCleaner:
                 exc_info=True,
             )
             return raw_input
-
-    def clean_text(self, raw_candidate_text: str) -> str:
-        """Alias for `clean()`."""
-        return self.clean(raw_candidate_text)

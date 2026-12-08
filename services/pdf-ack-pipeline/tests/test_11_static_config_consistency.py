@@ -6,7 +6,8 @@ Verifies that:
 3. Both entrypoint.sh files have Unix (LF) line endings (no Windows CRLF corruption) and end with exec cron -f.
 4. No forbidden patterns remain in the codebase:
    - No Python watchdog threads or watchdog prints
-   - Worker service never makes write/PUT calls to Strapi (only coordinator_service/utils.py may PUT acknowledgments)
+   - Worker service never makes write/PUT calls to Strapi (only coordinator_service/utils.py may write acknowledgments)
+   - Default WORKER_MEM_LIMIT is 5g so Qwen3.5-0.8B loads cleanly without OOM
 """
 
 import re
@@ -96,6 +97,8 @@ class TestStaticConfigConsistency(unittest.TestCase):
         self.assertNotIn("5672:5672", compose_active)
         self.assertIn("pdf_ack_internal", compose_active)
         self.assertIn("mem_limit:", compose_active)
+        self.assertIn("${WORKER_MEM_LIMIT:-5g}", compose_active)
+        self.assertIn("WORKER_MEM_LIMIT=5g", sample_env_active)
 
         # No silent production Strapi defaults; startup run defaults to false
         self.assertNotIn("airi.utcluj.ro", compose_active)

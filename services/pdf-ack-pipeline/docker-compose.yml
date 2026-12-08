@@ -1,44 +1,4 @@
 services:
-  # Dedicated SQLite3 container that remains permanently online so the state DB
-  # (/data/state/processed_papers.db) can be queried at any time.
-  sqlite_db:
-    image: alpine:3.20
-    container_name: pdf-ack-sqlite
-    restart: unless-stopped
-    mem_limit: 128m
-    networks:
-      - pdf_ack_internal
-    command: >
-      sh -c "apk add --no-cache sqlite &&
-             mkdir -p /data/state &&
-             sqlite3 /data/state/processed_papers.db '
-               PRAGMA journal_mode=WAL;
-               CREATE TABLE IF NOT EXISTS processed_papers (
-                 paper_id TEXT PRIMARY KEY,
-                 pdf_path TEXT NOT NULL DEFAULT \"\",
-                 attachment_version TEXT NOT NULL DEFAULT \"\",
-                 file_hash TEXT NOT NULL,
-                 status TEXT NOT NULL,
-                 acknowledgment_text TEXT,
-                 confidence_score REAL,
-                 retry_count INTEGER NOT NULL DEFAULT 0,
-                 error_message TEXT,
-                 queued_at REAL NOT NULL DEFAULT 0.0,
-                 completed_at TEXT,
-                 updated_at TEXT NOT NULL
-               );
-             ' &&
-             echo 'SQLite3 state DB initialized at /data/state/processed_papers.db' &&
-             tail -f /dev/null"
-    volumes:
-      - sqlite_state_data:/data/state
-    healthcheck:
-      test: ["CMD-SHELL", "sqlite3 /data/state/processed_papers.db 'SELECT 1;' || exit 1"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-      start_period: 5s
-
   # Private message broker: NO host port bindings, NO management UI exposed,
   # and dedicated non-guest credentials required via `.env`.
   rabbitmq:
@@ -67,7 +27,7 @@ services:
       dockerfile: ./worker_service/Dockerfile
     container_name: pdf-ack-worker
     restart: unless-stopped
-    mem_limit: ${WORKER_MEM_LIMIT:-3g}
+    mem_limit: ${WORKER_MEM_LIMIT:-5g}
     networks:
       - pdf_ack_internal
     extra_hosts:
@@ -157,8 +117,6 @@ services:
     volumes:
       - sqlite_state_data:/data/state
     depends_on:
-      sqlite_db:
-        condition: service_healthy
       rabbitmq:
         condition: service_healthy
       worker_service:

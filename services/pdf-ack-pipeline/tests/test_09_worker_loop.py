@@ -3,6 +3,7 @@ Integration tests for worker_service lifecycle and batch loop (worker_service/ma
 Verifies:
 - Worker process_task returns SUCCESS or FAILED with clean exception handling
 - Worker process_task invokes SLMCleaner when enabled and falls back cleanly
+- SLMCleaner uses torch.bfloat16 on CPU to cut memory footprint in half, with float32 fallback
 - Worker loop exits cleanly when max_papers limit is reached
 - Worker loop exits after worker_idle_exit_seconds when the queue is empty
 """
@@ -11,6 +12,8 @@ import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import MagicMock, patch
+
+import torch
 
 from helpers import WORKER_DIR, create_sample_pdf_file
 from shared.schemas import ResultMessage, TaskMessage, TaskStatus
@@ -78,6 +81,53 @@ class TestWorkerLoop(unittest.TestCase):
             SLMCleaner._strip_artifacts("```\nClean acknowledgment text.\n```"),
             "Clean acknowledgment text.",
         )
+
+    def test_slm_cleaner_prefers_bfloat16_on_cpu_with_float32_fallback(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            # 1. Default CPU load uses torch.bfloat16
+            seen_dtypes = []
+
+            def fake_load_ok(_model_name, **kwargs):
+                seen_dtypes.append(kwargs.get("torch_dtype"))
+                model = MagicMock()
+                model.to.return_value = model
+                return model
+
+            cleaner_bf16 = SLMCleaner(cache_dir=Path(tmp_dir), device="cpu")
+            with (
+                patch("worker_service.src.slm_cleaner.AutoTokenizer.from_pretrained", return_value=MagicMock()),
+                patch("worker_service.src.slm_cleaner.AutoModelForCausalLM.from_pretrained", side_effect=fake_load_ok),
+            ):
+                cleaner_bf16._ensure_model_loaded()
+
+            self.assertEqual(seen_dtypes, [torch.bfloat16])
+            self.assertEqual(cleaner_bf16._loaded_dtype, torch.bfloat16)
+
+            # 2. If bfloat16 load fails on CPU, falls back automatically to torch.float32
+            fallback_dtypes = []
+
+            def fake_load_bf16_unsupported(_model_name, **kwargs):
+                dt = kwargs.get("torch_dtype")
+                fallback_dtypes.append(dt)
+                if dt == torch.bfloat16:
+                    raise RuntimeError("bfloat16 not supported on this CPU")
+                model = MagicMock()
+                model.to.return_value = model
+                return model
+
+            cleaner_fp32 = SLMCleaner(cache_dir=Path(tmp_dir), device="cpu")
+            with (
+                patch("worker_service.src.slm_cleaner.AutoTokenizer.from_pretrained", return_value=MagicMock()),
+                patch(
+                    "worker_service.src.slm_cleaner.AutoModelForCausalLM.from_pretrained",
+                    side_effect=fake_load_bf16_unsupported,
+                ),
+            ):
+                cleaner_fp32._ensure_model_loaded()
+
+            self.assertIn(torch.bfloat16, fallback_dtypes)
+            self.assertEqual(fallback_dtypes[-1], torch.float32)
+            self.assertEqual(cleaner_fp32._loaded_dtype, torch.float32)
 
     def test_process_task_no_acknowledgment_found(self) -> None:
         with tempfile.TemporaryDirectory() as tmp_dir:

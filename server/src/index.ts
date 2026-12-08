@@ -1,6 +1,7 @@
 // import type { Core } from "@strapi/strapi";
 import { registerReservationWorkflow } from "./api/reservation/document-middleware";
 import { registerPublicationAuthorSync } from "./api/publication/document-middleware";
+import { registerPublicationAckRoute } from "./api/publication/ack-route";
 import { registerDoiLookupRoute } from "./api/publication/doi-route";
 import { registerGraphPublicationRoutes } from "./api/publication/graph-route";
 import { registerDraftAccessGuard } from "./utils/draft-access";
@@ -96,6 +97,7 @@ export default {
   async bootstrap({ strapi }: any) {
     registerDoiLookupRoute(strapi);
     registerGraphPublicationRoutes(strapi);
+    registerPublicationAckRoute(strapi);
     // 1. Set public permissions for read-only access to all content types
     const publicRole = await strapi
       .query("plugin::users-permissions.role")

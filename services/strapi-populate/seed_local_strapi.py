@@ -443,23 +443,86 @@ def find_existing_local_publication(
     local_api_url: str,
     headers: Dict[str, str],
     title: str,
+    open_alex_id: Optional[str] = None,
+    doi: Optional[str] = None,
+    slug: Optional[str] = None,
 ) -> Optional[Dict[str, Any]]:
-    """Checks if a publication with the same title already exists in local Strapi."""
-    resp = client.get(
-        f"{local_api_url}/publications",
-        headers=headers,
-        params={
-            "filters[title][$eq]": title,
-            "pagination[pageSize]": 1,
-            "fields[0]": "documentId",
-            "fields[1]": "title",
-            "populate[pdfFile][fields][0]": "id",
-            "populate[pdfFile][fields][1]": "url",
-        },
-    )
-    resp.raise_for_status()
-    data = resp.json().get("data") or []
-    return data[0] if data else None
+    """
+    Checks if a publication already exists in local Strapi by querying live drafts
+    (`status=draft`) using stable identifiers (`openAlexId`, `doi`, `slug`) first,
+    then `title`. If not found in drafts (e.g., an editor edited an unpublished draft
+    title), falls back to matching the published `title` and fetches its draft record
+    so pending edits are respected and inspected accurately.
+    """
+    base_fields = {
+        "pagination[pageSize]": 1,
+        "fields[0]": "documentId",
+        "fields[1]": "title",
+        "populate[pdfFile][fields][0]": "id",
+        "populate[pdfFile][fields][1]": "url",
+    }
+
+    lookup_filters: List[Tuple[str, str]] = []
+    for field_name, raw_val in (
+        ("openAlexId", open_alex_id),
+        ("doi", doi),
+        ("slug", slug),
+        ("title", title),
+    ):
+        clean_val = str(raw_val or "").strip()
+        if clean_val:
+            lookup_filters.append((field_name, clean_val))
+
+    for field_name, value in lookup_filters:
+        resp = client.get(
+            f"{local_api_url}/publications",
+            headers=headers,
+            params={
+                "status": "draft",
+                f"filters[{field_name}][$eq]": value,
+                **base_fields,
+            },
+        )
+        resp.raise_for_status()
+        data = resp.json().get("data") or []
+        if data:
+            return data[0]
+
+    clean_title = str(title or "").strip()
+    if clean_title:
+        resp = client.get(
+            f"{local_api_url}/publications",
+            headers=headers,
+            params={
+                "status": "published",
+                "filters[title][$eq]": clean_title,
+                **base_fields,
+            },
+        )
+        resp.raise_for_status()
+        data = resp.json().get("data") or []
+        if data:
+            pub_entry = data[0]
+            doc_id = str(pub_entry.get("documentId") or pub_entry.get("id") or "").strip()
+            if doc_id:
+                draft_resp = client.get(
+                    f"{local_api_url}/publications/{doc_id}",
+                    headers=headers,
+                    params={
+                        "status": "draft",
+                        "fields[0]": "documentId",
+                        "fields[1]": "title",
+                        "populate[pdfFile][fields][0]": "id",
+                        "populate[pdfFile][fields][1]": "url",
+                    },
+                )
+                if draft_resp.status_code == 200:
+                    draft_data = draft_resp.json().get("data")
+                    if isinstance(draft_data, dict):
+                        return draft_data
+            return pub_entry
+
+    return None
 
 
 def fetch_local_publications_with_pdfs(
@@ -467,7 +530,7 @@ def fetch_local_publications_with_pdfs(
     local_base: str,
     headers: Dict[str, str],
 ) -> List[Dict[str, Any]]:
-    """Returns all local publications that have a PDF."""
+    """Returns all local publication drafts that currently have a PDF."""
     local_api = f"{local_base}/api"
     results: List[Dict[str, Any]] = []
     page = 1
@@ -476,6 +539,7 @@ def fetch_local_publications_with_pdfs(
             f"{local_api}/publications",
             headers=headers,
             params={
+                "status": "draft",
                 "pagination[page]": page,
                 "pagination[pageSize]": 100,
                 "fields[0]": "documentId",
@@ -565,6 +629,7 @@ def seed_publications(
     token: str,
     limit: int = 0,
     timeout: int = 60,
+    transport: Optional[httpx.BaseTransport] = None,
 ) -> int:
     if not token or not token.strip():
         logger.error(
@@ -596,8 +661,12 @@ def seed_publications(
     failed_count = 0
     seeded_links: List[Tuple[str, str, bool]] = []
 
+    client_kwargs: Dict[str, Any] = {"timeout": float(timeout), "follow_redirects": True}
+    if transport is not None:
+        client_kwargs["transport"] = transport
+
     logger.info("2. Copying publications + PDFs into local Strapi (%s)...", local_base)
-    with httpx.Client(timeout=float(timeout), follow_redirects=True) as client:
+    with httpx.Client(**client_kwargs) as client:
         for idx, paper in enumerate(public_papers, start=1):
             title = paper["title"]
             pdf_url = paper["pdf_url"]
@@ -606,7 +675,15 @@ def seed_publications(
             logger.info("[%d/%d] Processing: '%s'", idx, len(public_papers), title[:75])
 
             try:
-                existing = find_existing_local_publication(client, local_api, json_headers, title)
+                existing = find_existing_local_publication(
+                    client,
+                    local_api,
+                    json_headers,
+                    title,
+                    open_alex_id=paper.get("openAlexId"),
+                    doi=paper.get("doi"),
+                    slug=paper.get("slug"),
+                )
             except httpx.HTTPStatusError as http_err:
                 logger.error(
                     "Local Strapi returned HTTP %d at %s/publications. "
@@ -678,13 +755,16 @@ def seed_publications(
 
                 if existing:
                     doc_id = existing.get("documentId") or existing.get("id")
+                    # Always target `status=draft` so attaching a PDF to an existing publication
+                    # NEVER inadvertently publishes unrelated pending draft edits (e.g. title).
                     resp = client.put(
                         f"{local_api}/publications/{doc_id}",
                         headers=json_headers,
+                        params={"status": "draft"},
                         json={"data": {"pdfFile": attachment_id}},
                     )
                     resp.raise_for_status()
-                    action = "Attached PDF to existing local publication"
+                    action = "Attached PDF to existing local publication draft"
                 else:
                     resp = client.post(
                         f"{local_api}/publications",

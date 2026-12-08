@@ -8,7 +8,9 @@ Tests the complete pipeline using in-memory queues:
 - Stale QUEUED task recovery on startup
 - Skipping already processed papers on second run WITHOUT downloading PDFs when Strapi media identity matches
 - Skipping papers that already have editorial `acknowledgment` text in Strapi without downloading PDFs
-- Full SQLite (COMPLETED) -> Strapi draft PUT -> SQLite (SYNCED_TO_STRAPI) flow
+- Full SQLite (COMPLETED) -> atomic Strapi draft POST -> SQLite (SYNCED_TO_STRAPI) flow
+- Non-zero CLI exit code (1) whenever Strapi refuses a draft update (normal run, retry, or --drain-only)
+- Clean handling of `STALE_ATTACHMENT` mid-run without writing stale text or blocking future uploads
 """
 
 import tempfile
@@ -111,6 +113,7 @@ class TestAckSyncIntegration(unittest.TestCase):
                 )
 
             self.assertEqual(stats["completed"], 1)
+            self.assertEqual(stats["failed"], 0)
             mock_strapi.find_unique_publication_by_exact_pdf_url.assert_called_once_with(pdf_url)
             self.assertEqual(mock_strapi.sync_publication_acknowledgment.call_count, 2)
 
@@ -118,6 +121,108 @@ class TestAckSyncIntegration(unittest.TestCase):
             self.assertEqual(len(records), 1)
             self.assertEqual(records[0]["pdf_path"], pdf_url)
             self.assertEqual(records[0]["status"], PaperStatus.SYNCED_TO_STRAPI)
+
+    def test_strapi_writeback_refusal_counts_failed_and_exits_nonzero(self) -> None:
+        """
+        Reproduces the bug where Strapi refused the draft update (e.g. HTTP 403/500),
+        the draft stayed blank, yet the coordinator exited with code 0.
+        """
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            tmp_path = Path(tmp_dir)
+            cfg = make_test_config(tmp_path, max_papers=0, retry_timeout=1, max_retries=2)
+            tracker = StateTracker(db_path=cfg.state_db_path)
+            bridge = InMemoryQueueBridge(worker_handler=mock_worker_success)
+
+            fixtures = [
+                {
+                    "paper_id": "doc-refused-403",
+                    "title": "Refused Draft Paper",
+                    "pdf_path": "https://airi.utcluj.ro/strapi/uploads/refused.pdf",
+                    "strapi_hash": "ref_hash",
+                    "attachment_version": "id=7|hash=ref_hash|url=/uploads/refused.pdf",
+                    "has_existing_acknowledgment": False,
+                }
+            ]
+
+            mock_strapi = MagicMock()
+            mock_strapi.iter_publications_with_pdfs.side_effect = lambda: iter(fixtures)
+            mock_strapi.sync_publication_acknowledgment.return_value = StrapiSyncOutcome.ERROR
+
+            with patch("coordinator_service.ack_sync.resolve_pdf_hash", return_value="sha256-refused"):
+                with self.assertLogs("coordinator_service.ack_sync", level="ERROR"):
+                    stats = run_ack_sync(
+                        config=cfg,
+                        tracker=tracker,
+                        queue=bridge,
+                        strapi_client=mock_strapi,
+                    )
+
+            self.assertEqual(stats["failed"], 1)
+            self.assertEqual(stats["completed"], 0)
+            # Worker should NOT be retried when extraction succeeded and only Strapi refused
+            self.assertEqual(bridge.attempts_made, 1)
+            rec = tracker.get_record("doc-refused-403")
+            self.assertEqual(rec["status"], PaperStatus.COMPLETED)
+
+            # Verify CLI main() returns exit code 1
+            with (
+                patch.object(coordinator_main, "settings", cfg),
+                patch.object(coordinator_main, "build_strapi_client", return_value=mock_strapi),
+                patch.object(coordinator_main, "run_ack_sync", return_value=stats),
+            ):
+                exit_code = coordinator_main.main([])
+                self.assertEqual(exit_code, 1)
+
+            # Verify subsequent `--drain-only` retrying the unsynced COMPLETED row also exits 1!
+            with (
+                patch.object(coordinator_main, "settings", cfg),
+                patch.object(coordinator_main, "build_strapi_client", return_value=mock_strapi),
+                patch.object(coordinator_main, "QueueManager", return_value=bridge),
+            ):
+                drain_exit = coordinator_main.main(["--drain-only"])
+                self.assertEqual(drain_exit, 1)
+
+    def test_stale_attachment_mid_run_skips_and_invalidates_sqlite_row(self) -> None:
+        """
+        Reproduces the case where an editor removes or replaces a PDF from the draft while
+        the worker is processing it: Strapi returns 409 STALE_ATTACHMENT, draft stays blank,
+        and the stale SQLite row is invalidated so re-attaching a PDF works cleanly.
+        """
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            tmp_path = Path(tmp_dir)
+            cfg = make_test_config(tmp_path, max_papers=0, retry_timeout=1, max_retries=2)
+            tracker = StateTracker(db_path=cfg.state_db_path)
+            bridge = InMemoryQueueBridge(worker_handler=mock_worker_success)
+
+            fixtures = [
+                {
+                    "paper_id": "doc-removed-midrun",
+                    "title": "PDF Removed Mid-Run",
+                    "pdf_path": "https://airi.utcluj.ro/strapi/uploads/old_midrun.pdf",
+                    "strapi_hash": "old_hash",
+                    "attachment_version": "id=21|hash=old_hash|url=/uploads/old_midrun.pdf",
+                    "has_existing_acknowledgment": False,
+                }
+            ]
+
+            mock_strapi = MagicMock()
+            mock_strapi.iter_publications_with_pdfs.side_effect = lambda: iter(fixtures)
+            mock_strapi.sync_publication_acknowledgment.return_value = StrapiSyncOutcome.STALE_ATTACHMENT
+
+            with patch("coordinator_service.ack_sync.resolve_pdf_hash", return_value="sha256-old"):
+                stats = run_ack_sync(
+                    config=cfg,
+                    tracker=tracker,
+                    queue=bridge,
+                    strapi_client=mock_strapi,
+                )
+
+            self.assertEqual(stats["skipped"], 1)
+            self.assertEqual(stats["completed"], 0)
+            self.assertEqual(stats["failed"], 0)
+            rec = tracker.get_record("doc-removed-midrun")
+            self.assertEqual(rec["status"], PaperStatus.FAILED)
+            self.assertEqual(tracker.get_unsynced_completed_papers(), [])
 
     def test_limit_rescan_skips_unchanged_and_editor_curated_strapi_pdfs_without_downloading(self) -> None:
         with tempfile.TemporaryDirectory() as tmp_dir:

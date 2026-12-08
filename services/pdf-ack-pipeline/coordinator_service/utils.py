@@ -1,31 +1,25 @@
 ﻿import hashlib
 import logging
+import sys
 from enum import Enum
 from pathlib import Path
-from typing import Any, Dict, Iterator, List, Optional, Tuple, Union
+from typing import Any, Dict, Iterator, List, Optional, Set, Tuple, Union
 from urllib.parse import urlparse
 
 import httpx
 
+PIPELINE_ROOT = Path(__file__).resolve().parent.parent
+if str(PIPELINE_ROOT) not in sys.path:
+    sys.path.insert(0, str(PIPELINE_ROOT))
+
+from shared.http_utils import (  # noqa: E402
+    PDFSizeLimitError,
+    STREAM_CHUNK_SIZE as HASH_CHUNK_SIZE,
+    is_http_url,
+    parse_content_length as _parse_content_length,
+)
+
 logger = logging.getLogger(__name__)
-
-HASH_CHUNK_SIZE = 65536  # 64 KB chunks for streaming SHA-256 without saving PDFs to disk
-
-
-class PDFSizeLimitError(ValueError):
-    """Raised when a PDF exceeds the configured MAX_PDF_SIZE_MB cap."""
-
-
-def _parse_content_length(headers: Any) -> int:
-    if not headers:
-        return 0
-    raw_value = headers.get("content-length") or headers.get("Content-Length")
-    if not raw_value:
-        return 0
-    try:
-        return int(str(raw_value).strip())
-    except (TypeError, ValueError):
-        return 0
 
 
 class StrapiSyncOutcome(str, Enum):
@@ -41,14 +35,6 @@ def normalize_base_url(url: Optional[str]) -> str:
     if not url:
         return ""
     return str(url).strip().rstrip("/")
-
-
-def is_http_url(source: Union[str, Path]) -> bool:
-    """Returns True if the given source string is an HTTP or HTTPS URL."""
-    if isinstance(source, Path):
-        return False
-    parsed = urlparse(str(source).strip())
-    return parsed.scheme in ("http", "https")
 
 
 def compute_bytes_sha256(data: bytes) -> str:
@@ -274,12 +260,13 @@ def extract_media_identity(media: Any, pdf_url: Optional[str] = None) -> str:
 class StrapiAckClient:
     """
     Handles read/write communication with Strapi for the acknowledgment pipeline:
-    - Discovers publications that have a `pdfFile` attachment.
-    - Verifies the exact `documentId` and current attachment identity (`attachment_version` / URL)
-      before writing, never matching by bare filename.
-    - Protects editor-reviewed `acknowledgment` text on both draft and published versions.
-    - Updates ONLY the draft (`PUT /api/publications/{documentId}?status=draft`) so pending
-      editorial changes (title, slug, etc.) are never inadvertently published.
+    - Discovers publications from live drafts (`status=draft`) that currently have a `pdfFile`
+      attachment, while also checking published rows for existing `acknowledgment` text.
+    - Delegates writeback to Strapi's atomic draft endpoint
+      (`POST /api/publications/{documentId}/acknowledgment-draft`), which verifies the draft
+      `pdfFile` identity and guards existing editorial `acknowledgment` text across BOTH draft
+      and published versions (all locales) inside a single DB transaction without publishing
+      pending draft edits.
     """
 
     def __init__(
@@ -316,18 +303,72 @@ class StrapiAckClient:
             kwargs["transport"] = self.transport
         return kwargs
 
+    def _iter_publication_pages(
+        self,
+        client: httpx.Client,
+        base_params: Dict[str, Any],
+    ) -> Iterator[Dict[str, Any]]:
+        """Paginates through `/api/publications` and yields raw Strapi entries one by one."""
+        page = 1
+        while True:
+            params = {
+                **base_params,
+                "pagination[page]": page,
+                "pagination[pageSize]": self.page_size,
+            }
+            response = client.get(
+                f"{self.api_url}/publications",
+                headers=self.headers,
+                params=params,
+                follow_redirects=True,
+            )
+            response.raise_for_status()
+            payload = response.json()
+            for entry in payload.get("data") or []:
+                yield entry
+
+            meta = payload.get("meta", {}).get("pagination", {})
+            page_count = meta.get("pageCount") or 0
+            if not page_count or page >= page_count:
+                break
+            page += 1
+
+    def _fetch_published_ack_document_ids(self, client: httpx.Client) -> Set[str]:
+        """
+        Collects `documentId`s of published publications that already have a non-empty
+        `acknowledgment` so discovery skips downloading PDFs even if the draft field is blank.
+        """
+        ack_doc_ids: Set[str] = set()
+        entries = self._iter_publication_pages(
+            client,
+            {
+                "status": "published",
+                "filters[acknowledgment][$notNull]": "true",
+                "fields[0]": "documentId",
+                "fields[1]": "acknowledgment",
+            },
+        )
+        for entry in entries:
+            attrs = entry.get("attributes") if isinstance(entry.get("attributes"), dict) else entry
+            doc_id = str(entry.get("documentId") or entry.get("id") or "").strip()
+            ack = str(attrs.get("acknowledgment") or "").strip()
+            if doc_id and ack:
+                ack_doc_ids.add(doc_id)
+        return ack_doc_ids
+
     def iter_publications_with_pdfs(self) -> Iterator[Dict[str, Any]]:
         """
-        Paginates through `/api/publications` and yields publications that have a PDF URL
-        one by one so no bulk PDF data is held in memory.
+        Paginates through `/api/publications?status=draft` and yields publications whose
+        live draft currently has a `pdfFile` URL, one by one so no bulk PDF data is held in memory.
+        Also checks published rows so `has_existing_acknowledgment` is True if EITHER draft OR
+        published already contains editorial acknowledgment text.
         """
-        page = 1
-
         with httpx.Client(**self._client_kwargs()) as client:
-            while True:
-                params = {
-                    "pagination[page]": page,
-                    "pagination[pageSize]": self.page_size,
+            published_ack_ids = self._fetch_published_ack_document_ids(client)
+            draft_entries = self._iter_publication_pages(
+                client,
+                {
+                    "status": "draft",
                     "fields[0]": "documentId",
                     "fields[1]": "title",
                     "fields[2]": "slug",
@@ -338,131 +379,38 @@ class StrapiAckClient:
                     "populate[pdfFile][fields][3]": "mime",
                     "populate[pdfFile][fields][4]": "size",
                     "populate[pdfFile][fields][5]": "updatedAt",
+                },
+            )
+
+            for entry in draft_entries:
+                attrs = entry.get("attributes") if isinstance(entry.get("attributes"), dict) else entry
+                document_id = str(entry.get("documentId") or entry.get("id") or "").strip()
+                if not document_id:
+                    continue
+
+                pdf_media = attrs.get("pdfFile") or attrs.get("pdf")
+                pdf_url = resolve_media_url(pdf_media, self.media_base_url)
+                if not pdf_url:
+                    continue
+
+                existing_draft_ack = str(attrs.get("acknowledgment") or "").strip()
+
+                yield {
+                    "paper_id": document_id,
+                    "title": attrs.get("title") or document_id,
+                    "pdf_path": pdf_url,
+                    "strapi_hash": extract_media_hash(pdf_media),
+                    "attachment_version": extract_media_identity(pdf_media, pdf_url),
+                    "pdf_size_kb": extract_media_size_kb(pdf_media),
+                    "has_existing_acknowledgment": bool(existing_draft_ack) or (document_id in published_ack_ids),
                 }
-                response = client.get(
-                    f"{self.api_url}/publications",
-                    headers=self.headers,
-                    params=params,
-                    follow_redirects=True,
-                )
-                response.raise_for_status()
-                payload = response.json()
-                entries: List[Dict[str, Any]] = payload.get("data") or []
-
-                for entry in entries:
-                    attrs = entry.get("attributes") if isinstance(entry.get("attributes"), dict) else entry
-                    document_id = str(entry.get("documentId") or entry.get("id") or "").strip()
-                    if not document_id:
-                        continue
-
-                    pdf_media = attrs.get("pdfFile") or attrs.get("pdf")
-                    pdf_url = resolve_media_url(pdf_media, self.media_base_url)
-                    if not pdf_url:
-                        continue
-
-                    existing_ack = str(attrs.get("acknowledgment") or "").strip()
-
-                    yield {
-                        "paper_id": document_id,
-                        "title": attrs.get("title") or document_id,
-                        "pdf_path": pdf_url,
-                        "strapi_hash": extract_media_hash(pdf_media),
-                        "attachment_version": extract_media_identity(pdf_media, pdf_url),
-                        "pdf_size_kb": extract_media_size_kb(pdf_media),
-                        "has_existing_acknowledgment": bool(existing_ack),
-                    }
-
-                meta = payload.get("meta", {}).get("pagination", {})
-                page_count = meta.get("pageCount") or 0
-                if not page_count or page >= page_count:
-                    break
-                page += 1
-
-    def _fetch_publication_state(
-        self,
-        client: httpx.Client,
-        document_id: str,
-        status: str,
-    ) -> Tuple[Optional[Dict[str, Any]], int]:
-        """Fetches a single publication version (`draft` or `published`) by exact `documentId`."""
-        params = {
-            "status": status,
-            "fields[0]": "documentId",
-            "fields[1]": "title",
-            "fields[2]": "acknowledgment",
-            "populate[pdfFile][fields][0]": "name",
-            "populate[pdfFile][fields][1]": "url",
-            "populate[pdfFile][fields][2]": "hash",
-            "populate[pdfFile][fields][3]": "mime",
-            "populate[pdfFile][fields][4]": "size",
-            "populate[pdfFile][fields][5]": "updatedAt",
-        }
-        response = client.get(
-            f"{self.api_url}/publications/{document_id}",
-            headers=self.headers,
-            params=params,
-            follow_redirects=True,
-        )
-        if response.status_code == 404:
-            return None, 404
-        response.raise_for_status()
-        payload = response.json()
-        data = payload.get("data")
-        if not isinstance(data, dict):
-            return None, response.status_code
-        return data, response.status_code
-
-    def _extract_entry_ack_and_attachment(
-        self,
-        entry: Optional[Dict[str, Any]],
-    ) -> Tuple[str, str, Optional[str]]:
-        """Returns `(acknowledgment_text, attachment_version, resolved_pdf_url)` from a Strapi entry."""
-        if not isinstance(entry, dict):
-            return "", "", None
-        attrs = entry.get("attributes") if isinstance(entry.get("attributes"), dict) else entry
-        ack = str(attrs.get("acknowledgment") or "").strip()
-        pdf_media = attrs.get("pdfFile") or attrs.get("pdf")
-        pdf_url = resolve_media_url(pdf_media, self.media_base_url)
-        att_ver = extract_media_identity(pdf_media, pdf_url) if pdf_media else ""
-        return ack, att_ver, pdf_url
-
-    @staticmethod
-    def _attachment_matches(
-        expected_attachment_version: str,
-        expected_pdf_path: str,
-        current_attachment_version: str,
-        current_pdf_url: Optional[str],
-    ) -> bool:
-        """
-        Checks whether the live Strapi attachment matches the task's originating attachment.
-        Requires `attachment_version` match when available, and exact canonical `/uploads/...`
-        path match (never bare filename!).
-        """
-        if not current_attachment_version and not current_pdf_url:
-            return False
-
-        if expected_attachment_version and current_attachment_version:
-            return expected_attachment_version == current_attachment_version
-
-        if expected_pdf_path and current_pdf_url:
-            expected_clean = expected_pdf_path.strip()
-            current_clean = current_pdf_url.strip()
-            if expected_clean == current_clean:
-                return True
-            exp_suffix = extract_pdf_url_suffix(expected_clean)
-            cur_suffix = extract_pdf_url_suffix(current_clean)
-            # Only compare full `/uploads/...` paths, never bare basenames
-            if exp_suffix and cur_suffix and exp_suffix.startswith("/uploads/"):
-                return exp_suffix == cur_suffix
-
-        return False
 
     def find_unique_publication_by_exact_pdf_url(self, pdf_path: str) -> Optional[Tuple[str, str]]:
         """
         Strict fallback used ONLY for manual `--pdf-url` CLI runs (where no Strapi `documentId`
-        was provided upfront): queries Strapi by exact `/uploads/...` path (`$eq`), NEVER by
-        basename, and returns `(documentId, attachment_version)` ONLY if a single unambiguous
-        publication owns that exact media path.
+        was provided upfront): queries Strapi drafts (`status=draft`) by exact `/uploads/...`
+        path (`$eq`), NEVER by basename, and returns `(documentId, attachment_version)` ONLY if
+        a single unambiguous publication draft owns that exact media path.
         """
         suffix = extract_pdf_url_suffix(pdf_path)
         if not suffix or not suffix.startswith("/uploads/"):
@@ -470,6 +418,7 @@ class StrapiAckClient:
 
         with httpx.Client(**self._client_kwargs()) as client:
             params = {
+                "status": "draft",
                 "filters[pdfFile][url][$eq]": suffix,
                 "pagination[pageSize]": 2,
                 "fields[0]": "documentId",
@@ -490,15 +439,18 @@ class StrapiAckClient:
                 logger.warning("Exact PDF URL lookup failed for '%s': %s", suffix, exc)
                 return None
 
-        doc_ids: List[Tuple[str, str]] = []
+        matches: List[Tuple[str, str]] = []
         for entry in entries:
             doc_id = str(entry.get("documentId") or entry.get("id") or "").strip()
             if not doc_id:
                 continue
-            _, att_ver, _ = self._extract_entry_ack_and_attachment(entry)
-            doc_ids.append((doc_id, att_ver))
+            attrs = entry.get("attributes") if isinstance(entry.get("attributes"), dict) else entry
+            pdf_media = attrs.get("pdfFile") or attrs.get("pdf")
+            pdf_url = resolve_media_url(pdf_media, self.media_base_url)
+            att_ver = extract_media_identity(pdf_media, pdf_url) if pdf_media else ""
+            matches.append((doc_id, att_ver))
 
-        unique_ids = {d for d, _ in doc_ids}
+        unique_ids = {doc_id for doc_id, _ in matches}
         if len(unique_ids) != 1:
             if len(unique_ids) > 1:
                 logger.warning(
@@ -508,7 +460,23 @@ class StrapiAckClient:
                 )
             return None
 
-        return doc_ids[0]
+        return matches[0]
+
+    @staticmethod
+    def _parse_atomic_response(response: httpx.Response) -> Tuple[str, str]:
+        """Extracts `(outcome, reason)` from Strapi's atomic acknowledgment-draft JSON payload."""
+        try:
+            body = response.json()
+        except Exception:
+            return "", ""
+        if not isinstance(body, dict):
+            return "", ""
+        data = body.get("data")
+        if not isinstance(data, dict):
+            return "", ""
+        outcome = str(data.get("outcome") or "").strip().lower()
+        reason = str(data.get("reason") or "").strip()
+        return outcome, reason
 
     def sync_publication_acknowledgment(
         self,
@@ -518,14 +486,15 @@ class StrapiAckClient:
         expected_pdf_path: str = "",
     ) -> StrapiSyncOutcome:
         """
-        Safely writes an extracted acknowledgment to Strapi:
-        1. Requires an exact `document_id` and fetches both `draft` and `published` states.
-        2. Verifies the publication's current attachment still matches `(expected_attachment_version,
-           expected_pdf_path)` so a replaced PDF is never overwritten by a stale extraction.
-        3. Guards existing editorial text: if either `draft` or `published` already has a
-           non-empty `acknowledgment`, preserves it without overwriting.
-        4. Sends `PUT /api/publications/{documentId}?status=draft` so pending draft edits
-           (e.g. unpublished title/slug changes) are NEVER published to the public API.
+        Atomically writes an extracted acknowledgment to a publication's draft via Strapi's
+        transactional endpoint `POST /api/publications/{documentId}/acknowledgment-draft`:
+        1. Strapi verifies inside a DB transaction that the publication's draft still has the
+           exact expected `pdfFile` (refusing with HTTP 409 `stale_attachment` if removed or
+           replaced in the draft, even if the published version still has the old PDF).
+        2. Strapi checks BOTH draft AND published rows (across all locales) for existing
+           editorial `acknowledgment` text (returning HTTP 200 `preserved_existing` if present).
+        3. Strapi updates ONLY the draft row(s) (`publishedAt IS NULL`) conditionally so
+           concurrent editor saves are never overwritten and pending draft edits are never published.
         """
         clean_id = str(document_id or "").strip()
         clean_ack = (acknowledgment_text or "").strip()
@@ -535,89 +504,80 @@ class StrapiAckClient:
         if not clean_ack:
             return StrapiSyncOutcome.PRESERVED_EXISTING
 
+        url = f"{self.api_url}/publications/{clean_id}/acknowledgment-draft"
+        payload = {
+            "data": {
+                "acknowledgment": clean_ack,
+                "expectedAttachmentVersion": (expected_attachment_version or "").strip(),
+                "expectedPdfUrl": extract_pdf_url_suffix(expected_pdf_path) or "",
+            }
+        }
+
         with httpx.Client(**self._client_kwargs()) as client:
             try:
-                draft_entry, _ = self._fetch_publication_state(client, clean_id, status="draft")
-                pub_entry, _ = self._fetch_publication_state(client, clean_id, status="published")
-            except httpx.HTTPStatusError as http_err:
-                logger.error(
-                    "Strapi GET /publications/%s failed with HTTP %d: %s",
-                    clean_id,
-                    http_err.response.status_code,
-                    http_err.response.text[:200],
-                )
-                return StrapiSyncOutcome.ERROR
-            except Exception as exc:
-                logger.error("Strapi GET /publications/%s connection error: %s", clean_id, exc)
-                return StrapiSyncOutcome.ERROR
-
-            if draft_entry is None and pub_entry is None:
-                logger.warning("Publication documentId='%s' no longer exists in Strapi.", clean_id)
-                return StrapiSyncOutcome.NOT_FOUND
-
-            draft_ack, draft_att, draft_url = self._extract_entry_ack_and_attachment(draft_entry)
-            pub_ack, pub_att, pub_url = self._extract_entry_ack_and_attachment(pub_entry)
-
-            # Verify attachment identity against the active document state before touching anything
-            if expected_attachment_version or expected_pdf_path:
-                # If the draft exists and has a PDF, it represents the latest attachment state;
-                # otherwise fall back to the published entry's attachment.
-                active_att = draft_att or pub_att
-                active_url = draft_url or pub_url
-                if not self._attachment_matches(
-                    expected_attachment_version=expected_attachment_version,
-                    expected_pdf_path=expected_pdf_path,
-                    current_attachment_version=active_att,
-                    current_pdf_url=active_url,
-                ):
-                    logger.warning(
-                        "[STALE ATTACHMENT] Refusing Strapi writeback for documentId='%s': "
-                        "expected attachment='%s' ('%s'), found='%s' ('%s').",
-                        clean_id,
-                        expected_attachment_version,
-                        expected_pdf_path,
-                        active_att,
-                        active_url,
-                    )
-                    return StrapiSyncOutcome.STALE_ATTACHMENT
-
-            # Guard existing editorial or previously reviewed acknowledgment text
-            if draft_ack or pub_ack:
-                logger.info(
-                    "[GUARD] Preserving existing acknowledgment on documentId='%s' "
-                    "(draft_len=%d, published_len=%d); skipping overwrite.",
-                    clean_id,
-                    len(draft_ack),
-                    len(pub_ack),
-                )
-                return StrapiSyncOutcome.PRESERVED_EXISTING
-
-            # Update ONLY the draft so unpublished edits (title, slug, etc.) stay unpublished!
-            url = f"{self.api_url}/publications/{clean_id}"
-            payload = {"data": {"acknowledgment": clean_ack}}
-            try:
-                response = client.put(
+                response = client.post(
                     url,
                     headers=self.headers,
-                    params={"status": "draft"},
                     json=payload,
                     follow_redirects=True,
                 )
-                response.raise_for_status()
+            except Exception as exc:
+                logger.error("Strapi atomic draft POST %s connection error: %s", url, exc)
+                return StrapiSyncOutcome.ERROR
+
+        outcome, reason = self._parse_atomic_response(response)
+
+        if 200 <= response.status_code < 300:
+            if outcome == StrapiSyncOutcome.UPDATED_DRAFT.value:
                 logger.info(
                     "[STRAPI DRAFT UPDATED] documentId='%s' | saved acknowledgment as draft (%d chars).",
                     clean_id,
                     len(clean_ack),
                 )
                 return StrapiSyncOutcome.UPDATED_DRAFT
-            except httpx.HTTPStatusError as http_err:
-                logger.error(
-                    "Strapi draft PUT %s failed with HTTP %d: %s",
-                    url,
-                    http_err.response.status_code,
-                    http_err.response.text[:200],
+            if outcome == StrapiSyncOutcome.PRESERVED_EXISTING.value:
+                logger.info(
+                    "[GUARD] Preserving existing acknowledgment on documentId='%s' (%s); skipping overwrite.",
+                    clean_id,
+                    reason or "existing text found",
                 )
-                return StrapiSyncOutcome.ERROR
-            except Exception as exc:
-                logger.error("Strapi draft PUT %s connection error: %s", url, exc)
-                return StrapiSyncOutcome.ERROR
+                return StrapiSyncOutcome.PRESERVED_EXISTING
+            logger.error(
+                "Strapi atomic draft POST %s returned unexpected HTTP %d payload: %s",
+                url,
+                response.status_code,
+                response.text[:200],
+            )
+            return StrapiSyncOutcome.ERROR
+
+        if response.status_code == 409:
+            logger.warning(
+                "[STALE ATTACHMENT] Strapi refused writeback for documentId='%s' (%s).",
+                clean_id,
+                reason or "draft PDF attachment was removed or changed",
+            )
+            return StrapiSyncOutcome.STALE_ATTACHMENT
+
+        if response.status_code == 404:
+            if outcome == StrapiSyncOutcome.NOT_FOUND.value:
+                logger.warning(
+                    "Publication documentId='%s' not found in Strapi (%s).",
+                    clean_id,
+                    reason or "not_found",
+                )
+                return StrapiSyncOutcome.NOT_FOUND
+            logger.error(
+                "Strapi atomic draft endpoint %s returned HTTP 404 without a publication outcome "
+                "(ensure the Strapi server includes the /acknowledgment-draft route): %s",
+                url,
+                response.text[:200],
+            )
+            return StrapiSyncOutcome.ERROR
+
+        logger.error(
+            "Strapi atomic draft POST %s failed with HTTP %d: %s",
+            url,
+            response.status_code,
+            response.text[:200],
+        )
+        return StrapiSyncOutcome.ERROR

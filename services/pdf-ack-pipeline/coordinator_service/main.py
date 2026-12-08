@@ -149,9 +149,35 @@ def main(argv: Optional[List[str]] = None) -> int:
     if args.drain_only:
         queue = QueueManager(settings)
         try:
-            count = drain_results_queue(queue, tracker, strapi_client=strapi_client)
-            sync_pending_completed_to_strapi(tracker, strapi_client)
-            logger.info("Drained %d result(s) from '%s' into SQLite3.", count, settings.results_queue)
+            drained_failures: List[str] = []
+            count = drain_results_queue(
+                queue,
+                tracker,
+                strapi_client=strapi_client,
+                failed_paper_ids=drained_failures,
+            )
+            pending_failures: List[str] = []
+            synced = sync_pending_completed_to_strapi(
+                tracker,
+                strapi_client,
+                failed_paper_ids=pending_failures,
+                skip_paper_ids=set(drained_failures),
+            )
+            all_failures = drained_failures + pending_failures
+            logger.info(
+                "Drained %d result(s) from '%s' into SQLite3 (synced=%d, strapi_failures=%d).",
+                count,
+                settings.results_queue,
+                synced,
+                len(all_failures),
+            )
+            if all_failures:
+                logger.error(
+                    "Drain finished with %d Strapi sync failure(s) (%s). Returning non-zero exit code.",
+                    len(all_failures),
+                    ", ".join(all_failures),
+                )
+                return 1
             return 0
         except Exception as exc:
             logger.error("Failed to drain results queue: %s", exc)

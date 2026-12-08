@@ -1,13 +1,18 @@
 import logging
 import sys
 from pathlib import Path
-from typing import Any, Dict, Iterator, List, Optional
+from typing import Any, Dict, Iterator, List, Optional, Set
 
 PIPELINE_ROOT = Path(__file__).resolve().parent.parent
 if str(PIPELINE_ROOT) not in sys.path:
     sys.path.insert(0, str(PIPELINE_ROOT))
 
-from result_consumer import drain_results_queue, sync_record_to_strapi, wait_for_paper_result
+from result_consumer import (
+    drain_results_queue,
+    is_strapi_sync_failure,
+    sync_record_to_strapi,
+    wait_for_paper_result,
+)
 from shared.config import PipelineConfig, settings
 from shared.queue_manager import QueueManager
 from shared.schemas import TaskMessage
@@ -15,6 +20,7 @@ from state_tracker import PaperStatus, StateTracker
 from utils import (
     PDFSizeLimitError,
     StrapiAckClient,
+    StrapiSyncOutcome,
     compute_text_sha256,
     is_http_url,
     resolve_pdf_hash,
@@ -45,45 +51,67 @@ def build_strapi_client(config: PipelineConfig = settings) -> Optional[StrapiAck
 def sync_pending_completed_to_strapi(
     tracker: StateTracker,
     strapi_client: Optional[StrapiAckClient],
+    failed_paper_ids: Optional[List[str]] = None,
+    skip_paper_ids: Optional[Set[str]] = None,
 ) -> int:
     """
     Finds any records in SQLite that have `status = 'COMPLETED'` and a non-empty
-    `acknowledgment_text`, verifies their publication and current attachment in Strapi,
-    safely updates ONLY the draft (if no editorial text exists), and promotes their
+    `acknowledgment_text`, verifies their publication and current draft attachment in Strapi,
+    atomically updates ONLY the draft (if no editorial text exists), and promotes their
     SQLite status to `SYNCED_TO_STRAPI`.
+
+    Any record whose Strapi writeback is refused (`ERROR` / `NOT_FOUND`) is appended to
+    `failed_paper_ids` (if provided) so callers can exit with a non-zero status code.
     """
     if strapi_client is None:
         return 0
 
+    skip_ids = skip_paper_ids or set()
     unsynced = tracker.get_unsynced_completed_papers()
     synced_count = 0
     for row in unsynced:
+        paper_id = row["paper_id"]
+        if paper_id in skip_ids:
+            continue
         pdf_path = row.get("pdf_path") or ""
         ack_text = (row.get("acknowledgment_text") or "").strip()
         if not pdf_path or not ack_text or not is_http_url(pdf_path):
             continue
 
-        if sync_record_to_strapi(
-            paper_id=row["paper_id"],
+        outcome = sync_record_to_strapi(
+            paper_id=paper_id,
             file_hash=row.get("file_hash") or "",
             acknowledgment_text=ack_text,
             pdf_path=pdf_path,
             attachment_version=row.get("attachment_version") or "",
             tracker=tracker,
             strapi_client=strapi_client,
-        ):
+        )
+        if outcome in (StrapiSyncOutcome.UPDATED_DRAFT, StrapiSyncOutcome.PRESERVED_EXISTING):
             synced_count += 1
             logger.info(
-                "[SYNCED_TO_STRAPI] paper_id='%s' (pdf='%s').",
-                row["paper_id"],
+                "[SYNCED_TO_STRAPI] paper_id='%s' (pdf='%s', outcome='%s').",
+                paper_id,
                 pdf_path,
+                outcome.value,
             )
-        else:
+        elif outcome == StrapiSyncOutcome.STALE_ATTACHMENT:
             logger.warning(
-                "Could not sync acknowledgment for paper_id='%s' (pdf='%s') to Strapi.",
-                row["paper_id"],
+                "[STALE ATTACHMENT] Invalidated unsynced record for paper_id='%s' (pdf='%s'): "
+                "draft PDF was removed or replaced in Strapi.",
+                paper_id,
                 pdf_path,
             )
+        elif is_strapi_sync_failure(outcome):
+            logger.error(
+                "[STRAPI SYNC FAILED] Could not sync acknowledgment for paper_id='%s' "
+                "(pdf='%s', outcome='%s').",
+                paper_id,
+                pdf_path,
+                outcome.value if outcome else "unknown",
+            )
+            if failed_paper_ids is not None:
+                failed_paper_ids.append(paper_id)
 
     return synced_count
 
@@ -155,13 +183,18 @@ def iter_candidate_papers(
         ) from exc
 
 
-def _sync_unsynced_existing_record_if_needed(
+def _handle_skipped_existing_paper(
     paper_id: str,
     pdf_path: str,
     attachment_version: str,
     tracker: StateTracker,
     strapi_client: Optional[StrapiAckClient],
-) -> None:
+    skip_reason: str,
+) -> str:
+    """
+    Retries Strapi writeback if an already-processed SQLite row is still unsynced (`COMPLETED`),
+    returning `'failed'` if Strapi refuses the write or `'skipped'` otherwise.
+    """
     existing = tracker.get_record(paper_id)
     if (
         existing
@@ -170,7 +203,7 @@ def _sync_unsynced_existing_record_if_needed(
         and strapi_client is not None
         and is_http_url(pdf_path)
     ):
-        sync_record_to_strapi(
+        sync_outcome = sync_record_to_strapi(
             paper_id=paper_id,
             file_hash=existing.get("file_hash") or "",
             acknowledgment_text=existing["acknowledgment_text"],
@@ -179,6 +212,17 @@ def _sync_unsynced_existing_record_if_needed(
             tracker=tracker,
             strapi_client=strapi_client,
         )
+        if is_strapi_sync_failure(sync_outcome):
+            logger.error(
+                "[STRAPI SYNC FAILED] paper_id='%s' | file='%s' | outcome='%s'.",
+                paper_id,
+                pdf_path,
+                sync_outcome.value if sync_outcome else "unknown",
+            )
+            return "failed"
+
+    logger.info("[SKIP] paper_id='%s' | file='%s' %s.", paper_id, pdf_path, skip_reason)
+    return "skipped"
 
 
 def process_single_paper_with_retry(
@@ -198,8 +242,9 @@ def process_single_paper_with_retry(
     4. Checks `tracker.is_already_processed(paper_id, file_hash, pdf_path, attachment_version)`.
     5. Pushes `TaskMessage` to Queue 1 (`tasks_queue`) and marks it as `QUEUED`.
     6. Waits for the matching `(paper_id, file_hash, attachment_version)` response on
-       Queue 2 (`results_queue`), persists to SQLite3 (`COMPLETED`), syncs to Strapi draft,
-       and updates SQLite3 to `SYNCED_TO_STRAPI`.
+       Queue 2 (`results_queue`), persists to SQLite3 (`COMPLETED`), atomically syncs to Strapi
+       draft, and updates SQLite3 to `SYNCED_TO_STRAPI`. If Strapi refuses the writeback
+       (`ERROR` / `NOT_FOUND`), returns `'failed'` so the CLI exits non-zero.
     7. Automatically retries up to `max_task_retries` if the worker crashes or times out.
 
     Returns one of: 'skipped', 'completed', 'failed'.
@@ -219,20 +264,14 @@ def process_single_paper_with_retry(
         attachment_version=attachment_version,
         pdf_path=pdf_path,
     ):
-        _sync_unsynced_existing_record_if_needed(
+        return _handle_skipped_existing_paper(
             paper_id=paper_id,
             pdf_path=pdf_path,
             attachment_version=attachment_version,
             tracker=tracker,
             strapi_client=strapi_client,
+            skip_reason=f"unchanged by media identity ({attachment_version[:64]}); skipped without downloading PDF",
         )
-        logger.info(
-            "[SKIP] paper_id='%s' | file='%s' unchanged by media identity (%s); skipped without downloading PDF.",
-            paper_id,
-            pdf_path,
-            attachment_version[:64],
-        )
-        return "skipped"
 
     # Fast path 2: publication already has editorial/published acknowledgment text in Strapi
     if has_existing_ack:
@@ -307,20 +346,14 @@ def process_single_paper_with_retry(
         pdf_path=pdf_path,
         attachment_version=attachment_version,
     ):
-        _sync_unsynced_existing_record_if_needed(
+        return _handle_skipped_existing_paper(
             paper_id=paper_id,
             pdf_path=pdf_path,
             attachment_version=attachment_version,
             tracker=tracker,
             strapi_client=strapi_client,
+            skip_reason=f"is already processed (hash={file_hash[:12]}...)",
         )
-        logger.info(
-            "[SKIP] paper_id='%s' | file='%s' is already processed (hash=%s...).",
-            paper_id,
-            pdf_path,
-            file_hash[:12],
-        )
-        return "skipped"
 
     while True:
         attempt = tracker.mark_as_queued(
@@ -353,6 +386,7 @@ def process_single_paper_with_retry(
             config.results_queue,
             config.task_retry_timeout_seconds,
         )
+        sync_outcomes: List[StrapiSyncOutcome] = []
         result = wait_for_paper_result(
             expected_paper_id=paper_id,
             queue=queue,
@@ -362,9 +396,30 @@ def process_single_paper_with_retry(
             strapi_client=strapi_client,
             expected_file_hash=file_hash,
             expected_attachment_version=attachment_version,
+            sync_outcomes=sync_outcomes,
         )
 
         if result is not None and result.status.value == "success":
+            if any(is_strapi_sync_failure(o) for o in sync_outcomes):
+                failed_labels = ", ".join(o.value for o in sync_outcomes if is_strapi_sync_failure(o))
+                logger.error(
+                    "[STRAPI SYNC FAILED] paper_id='%s' | file='%s' | extraction succeeded into SQLite "
+                    "but Strapi refused draft writeback (%s).",
+                    paper_id,
+                    pdf_path,
+                    failed_labels,
+                )
+                return "failed"
+
+            if StrapiSyncOutcome.STALE_ATTACHMENT in sync_outcomes:
+                logger.warning(
+                    "[STALE ATTACHMENT] paper_id='%s' | file='%s' | PDF was removed or replaced in "
+                    "Strapi draft while processing; draft left untouched.",
+                    paper_id,
+                    pdf_path,
+                )
+                return "skipped"
+
             final_rec = tracker.get_record(paper_id)
             final_status = final_rec["status"] if final_rec else PaperStatus.COMPLETED
             ack_preview = (result.acknowledgment_text or "No acknowledgment found")[:100]
@@ -441,16 +496,22 @@ def run_ack_sync(
     }
 
     try:
+        drained_failures: List[str] = []
         stats["drained_on_start"] = drain_results_queue(
             queue=active_queue,
             tracker=active_tracker,
             strapi_client=active_strapi,
+            failed_paper_ids=drained_failures,
         )
 
+        pending_failures: List[str] = []
         stats["synced_to_strapi"] = sync_pending_completed_to_strapi(
             tracker=active_tracker,
             strapi_client=active_strapi,
+            failed_paper_ids=pending_failures,
+            skip_paper_ids=set(drained_failures),
         )
+        stats["failed"] += len(drained_failures) + len(pending_failures)
 
         # First retry any stale QUEUED tasks left over from previous crashed runs
         stale_records = active_tracker.get_stale_queued_papers()

@@ -2,7 +2,7 @@ import logging
 import sys
 import time
 from pathlib import Path
-from typing import Optional
+from typing import List, Optional
 
 PIPELINE_ROOT = Path(__file__).resolve().parent.parent
 if str(PIPELINE_ROOT) not in sys.path:
@@ -17,6 +17,11 @@ from utils import StrapiAckClient, StrapiSyncOutcome, is_http_url
 logger = logging.getLogger(__name__)
 
 
+def is_strapi_sync_failure(outcome: Optional[StrapiSyncOutcome]) -> bool:
+    """Returns True if Strapi refused or failed to process the draft acknowledgment update."""
+    return outcome in (StrapiSyncOutcome.ERROR, StrapiSyncOutcome.NOT_FOUND)
+
+
 def sync_record_to_strapi(
     paper_id: str,
     file_hash: str,
@@ -25,20 +30,24 @@ def sync_record_to_strapi(
     attachment_version: str,
     tracker: StateTracker,
     strapi_client: StrapiAckClient,
-) -> bool:
+) -> Optional[StrapiSyncOutcome]:
     """
     Synchronizes an extracted acknowledgment to Strapi using strict document + attachment
-    identity verification and draft-only updates:
+    identity verification and atomic draft-only updates:
+    - Returns `None` when there is nothing to sync to Strapi (empty acknowledgment or local PDF).
     - When `paper_id` was discovered from Strapi (`attachment_version` present), writes ONLY
-      to that exact `document_id` and verifies its current attachment version.
+      to that exact `document_id` and verifies its current draft attachment version.
     - When `paper_id` is a synthetic CLI `--pdf-url` ID (`attachment_version` empty), resolves
-      the unique owning publication by exact `/uploads/...` path (`$eq`), never by filename.
-    - Marks the SQLite record as `SYNCED_TO_STRAPI` if the draft was updated or if existing
-      editor-written acknowledgment text was preserved by the guard.
+      the unique owning publication draft by exact `/uploads/...` path (`$eq`), never by filename.
+    - Marks the SQLite record as `SYNCED_TO_STRAPI` on `UPDATED_DRAFT` or `PRESERVED_EXISTING`.
+    - Invalidates the stale SQLite record on `STALE_ATTACHMENT` so removed/replaced draft PDFs
+      do not stay stuck as unsynced `COMPLETED` rows or block future attachments.
+    - Leaves SQLite at `COMPLETED` on `ERROR` / `NOT_FOUND` so callers surface the failure
+      (non-zero exit code) and can retry once Strapi recovers.
     """
     clean_ack = (acknowledgment_text or "").strip()
     if not clean_ack or not pdf_path or not is_http_url(pdf_path):
-        return False
+        return None
 
     target_doc_id = paper_id
     expected_att_ver = attachment_version or ""
@@ -54,7 +63,7 @@ def sync_record_to_strapi(
         if outcome == StrapiSyncOutcome.NOT_FOUND:
             matched = strapi_client.find_unique_publication_by_exact_pdf_url(pdf_path)
             if matched is None:
-                return False
+                return StrapiSyncOutcome.NOT_FOUND
             target_doc_id, expected_att_ver = matched
             outcome = strapi_client.sync_publication_acknowledgment(
                 document_id=target_doc_id,
@@ -71,18 +80,30 @@ def sync_record_to_strapi(
         )
 
     if outcome in (StrapiSyncOutcome.UPDATED_DRAFT, StrapiSyncOutcome.PRESERVED_EXISTING):
-        return tracker.mark_as_synced_to_strapi(
+        tracker.mark_as_synced_to_strapi(
             paper_id,
             expected_file_hash=file_hash,
         )
+        return outcome
 
-    return False
+    if outcome == StrapiSyncOutcome.STALE_ATTACHMENT:
+        tracker.mark_as_failed(
+            paper_id=paper_id,
+            file_hash=file_hash,
+            error_message="Stale attachment: PDF was removed or replaced in Strapi draft",
+            pdf_path=pdf_path,
+            attachment_version=attachment_version,
+        )
+        return outcome
+
+    return outcome
 
 
 def apply_result_message(
     result: ResultMessage,
     tracker: StateTracker,
     strapi_client: Optional[StrapiAckClient] = None,
+    sync_outcomes: Optional[List[StrapiSyncOutcome]] = None,
 ) -> bool:
     """
     Validates and applies a single ResultMessage from Queue 2 (`results_queue`):
@@ -90,9 +111,9 @@ def apply_result_message(
        against the active SQLite3 record BEFORE persisting anything. Late/stale or
        unmatched results are discarded and return False.
     2. Saves the outcome in SQLite3 (`processed_papers.db`) with status='COMPLETED' (or 'FAILED').
-    3. If `acknowledgment_text` is present and `strapi_client` is provided, safely syncs the
-       extracted acknowledgment to the publication's draft in Strapi (without publishing pending
-       edits or overwriting editorial text) and promotes SQLite3 status to 'SYNCED_TO_STRAPI'.
+    3. If `acknowledgment_text` is present and `strapi_client` is provided, atomically syncs the
+       extracted acknowledgment to the publication's draft in Strapi and records the
+       `StrapiSyncOutcome` in `sync_outcomes` (if supplied).
     """
     if not tracker.validate_result_identity(
         paper_id=result.paper_id,
@@ -118,7 +139,7 @@ def apply_result_message(
             resolved_att_ver = result.attachment_version or record.get("attachment_version", "")
 
             if resolved_pdf_path and is_http_url(resolved_pdf_path):
-                sync_record_to_strapi(
+                outcome = sync_record_to_strapi(
                     paper_id=result.paper_id,
                     file_hash=result.file_hash,
                     acknowledgment_text=ack_text,
@@ -127,6 +148,8 @@ def apply_result_message(
                     tracker=tracker,
                     strapi_client=strapi_client,
                 )
+                if outcome is not None and sync_outcomes is not None:
+                    sync_outcomes.append(outcome)
     else:
         tracker.mark_as_failed(
             paper_id=result.paper_id,
@@ -143,19 +166,29 @@ def drain_results_queue(
     queue: QueueManager,
     tracker: StateTracker,
     strapi_client: Optional[StrapiAckClient] = None,
+    failed_paper_ids: Optional[List[str]] = None,
 ) -> int:
     """
     Drains all currently available messages in `results_queue` without blocking,
     validating identity before saving into SQLite3 and syncing to Strapi.
-    Returns the number of valid results applied.
+    Returns the number of valid results applied. Any `paper_id` whose Strapi writeback
+    failed (`ERROR` / `NOT_FOUND`) is appended to `failed_paper_ids` if provided.
     """
     applied_count = 0
     while True:
         result = queue.pop_result()
         if result is None:
             break
-        if apply_result_message(result=result, tracker=tracker, strapi_client=strapi_client):
+        msg_outcomes: List[StrapiSyncOutcome] = []
+        if apply_result_message(
+            result=result,
+            tracker=tracker,
+            strapi_client=strapi_client,
+            sync_outcomes=msg_outcomes,
+        ):
             applied_count += 1
+            if failed_paper_ids is not None and any(is_strapi_sync_failure(o) for o in msg_outcomes):
+                failed_paper_ids.append(result.paper_id)
     return applied_count
 
 
@@ -168,12 +201,14 @@ def wait_for_paper_result(
     strapi_client: Optional[StrapiAckClient] = None,
     expected_file_hash: Optional[str] = None,
     expected_attachment_version: Optional[str] = None,
+    sync_outcomes: Optional[List[StrapiSyncOutcome]] = None,
 ) -> Optional[ResultMessage]:
     """
     Waits for a valid `ResultMessage` matching `(expected_paper_id, expected_file_hash,
     expected_attachment_version)` to arrive on `results_queue` (Queue 2) within `timeout_seconds`.
     Late/stale results for older hashes are safely discarded while continuing to wait.
     Returns the matching `ResultMessage` if received in time, or `None` on timeout.
+    If `sync_outcomes` is provided, appends any `StrapiSyncOutcome` recorded for the matched paper.
     """
     timeout = timeout_seconds if timeout_seconds is not None else settings.task_retry_timeout_seconds
     interval = poll_interval if poll_interval is not None else settings.coordinator_result_poll_seconds
@@ -185,7 +220,13 @@ def wait_for_paper_result(
             time.sleep(interval)
             continue
 
-        applied = apply_result_message(result=result, tracker=tracker, strapi_client=strapi_client)
+        msg_outcomes: List[StrapiSyncOutcome] = []
+        applied = apply_result_message(
+            result=result,
+            tracker=tracker,
+            strapi_client=strapi_client,
+            sync_outcomes=msg_outcomes,
+        )
         if not applied:
             continue
 
@@ -201,6 +242,9 @@ def wait_for_paper_result(
             and result.attachment_version != expected_attachment_version
         ):
             continue
+
+        if sync_outcomes is not None:
+            sync_outcomes.extend(msg_outcomes)
 
         return result
 

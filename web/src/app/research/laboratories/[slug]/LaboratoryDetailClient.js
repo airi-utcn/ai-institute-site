@@ -514,7 +514,7 @@ export default function LaboratoryDetailClient({
                             Projects
                           </Link>
                           <Link
-                            href={`/research/publications?theme=${encodeURIComponent(theme.name)}`}
+                            href={`/research/publications?theme=${encodeURIComponent(theme.slug || theme.name)}`}
                             className="text-blue-600 dark:text-blue-400 hover:underline"
                           >
                             Publications

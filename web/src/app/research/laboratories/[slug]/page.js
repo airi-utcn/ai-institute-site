@@ -11,7 +11,7 @@ import {
   getPublications,
   transformLaboratoryData,
   transformNewsData,
-  transformPublicationData,
+  transformPublicationListData,
   transformResultData,
   transformTeamData,
   getSingleType,
@@ -72,7 +72,7 @@ export default async function LaboratoryPage({ params, searchParams }) {
 
   const lab = transformLaboratoryData([labData])[0];
   const teams = transformTeamData(teamsData).filter((team) => !team.isArchived);
-  const publications = transformPublicationData(publicationsData);
+  const publications = transformPublicationListData(publicationsData);
   const results = transformResultData(resultsData).filter((result) => result.slug);
   const news = transformNewsData(newsData).filter((article) => article.slug);
 

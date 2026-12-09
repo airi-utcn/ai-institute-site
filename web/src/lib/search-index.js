@@ -195,7 +195,7 @@ function buildThemeEntries(themes) {
     const name = raw.name || "";
     return makeEntry({
       title: name,
-      route: `/research/publications?theme=${encodeURIComponent(name)}`,
+      route: `/research/publications?theme=${encodeURIComponent(raw.slug || name)}`,
       tags: ["theme", "research", name],
       snippet: raw.summary || `Research theme: ${name}`,
     });

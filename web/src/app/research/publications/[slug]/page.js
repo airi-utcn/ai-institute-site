@@ -2,17 +2,14 @@ import { canonical } from "@/lib/metadata";
 import FallbackDisclaimer from "@/components/FallbackDisclaimer";
 import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
-import { getPublications, getPublicationBySlug, transformPublicationData } from "@/lib/strapi";
+import { getCollectionSlugs, getPublicationBySlug, transformPublicationData } from "@/lib/strapi";
 import PublicationDetailClient from "./PublicationDetailClient";
 import { JsonLd, publicationJsonLd } from "@/lib/jsonld";
 
 export async function generateStaticParams() {
   try {
-    const pubsRaw = await getPublications();
-    const pubs = transformPublicationData(pubsRaw);
-    return pubs
-      .filter((p) => p.slug)
-      .map((p) => ({ slug: p.slug }));
+    const slugs = await getCollectionSlugs("/publications");
+    return slugs.map((slug) => ({ slug }));
   } catch {
     return [];
   }

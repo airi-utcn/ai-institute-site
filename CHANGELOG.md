@@ -51,6 +51,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Updated [`SETUP.md`](./SETUP.md) with i18n migration instructions for local and Docker development.
 
 ### Changed
+- **Publications listing rework**:
+  - The publications page now uses server-side pagination (25 per page), search, filtering and sorting through shareable URL query parameters.
+  - Only the current page is fetched and serialized; the filter sidebar, result counts, empty/error states and pagination were rebuilt.
+  - The search field keeps its own debounced draft state, so typing no longer re-renders the filter lists or gets overwritten by in-flight navigations.
+  - Added `research-page` Strapi fields and i18n migration mappings for all publication listing labels.
+- **Publication and department page performance**:
+  - Publication listings now request only the columns they render, dropping embedding vectors, raw import metadata and other unused fields from Strapi responses.
+  - Raw Strapi records are no longer serialized into the browser payload for transformed content.
+  - Publication collections use the Next.js Data Cache again instead of bypassing it, and cold renders fetch known pages in small parallel batches.
+  - Cached Strapi fetches carry resource tags so the revalidation webhook can invalidate every route that uses a changed collection.
+  - The sitemap is generated on demand from hourly-cached slug collections, so a production build no longer needs Strapi to be reachable and crawlers never receive a static-only sitemap.
 - **Frontend Architecture**:
   - Replaced static file-based localization across all routes with dynamic server-side and client-side Strapi CMS data fetching.
   - `RootLayout` (`web/src/app/layout.js`) dynamically reads `NEXT_LOCALE` cookie and passes localized `global` navigation and footer data to all child components.
@@ -64,3 +75,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Removed `web/next.config.mjs` Next-Intl plugin wrapper.
   - Removed legacy configuration file `web/src/i18n.js`.
   - Deleted static JSON translation files from `web/src/messages/`.
+
+### Fixed
+- **Publication listing regressions**:
+  - Research-theme cards and laboratory/search links now pass theme slugs; legacy name-based `?theme=` URLs still resolve case-insensitively.
+  - Source filtering treats publications without an explicit `sourceKind` as manual, matching the badge they render.
+  - Citation counts flow through the detail transform again, and legacy `NULL` counts are backfilled so "Most cited" sorts highest-first.
+  - Publication author filter options come from actual authors and author credits instead of the whole people directory.
+  - A failed Strapi request now shows the retry state instead of the empty state, and failed facet builds are no longer cached as empty lists for an hour.
+  - The publication search clear control uses its own localized `Clear search` label.
+  - Regenerated Strapi content-type definitions for the new `research-page` publication labels.

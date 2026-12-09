@@ -82,6 +82,26 @@ const MODEL_PATH_MAP = {
 
 const DEFAULT_PATHS = ["/"];
 
+// Collection endpoints are plural in the REST API, so the Strapi UID cannot
+// always be turned into the fetch tag by string manipulation alone.
+const MODEL_TAG_MAP = {
+  "api::person.person": ["strapi:people"],
+  "api::project.project": ["strapi:projects"],
+  "api::result.result": ["strapi:results"],
+  "api::department.department": ["strapi:departments"],
+  "api::research-theme.research-theme": ["strapi:research-themes"],
+  "api::news-article.news-article": ["strapi:news-articles"],
+  "api::event.event": ["strapi:events"],
+  "api::seminar.seminar": ["strapi:seminars"],
+  "api::publication.publication": ["strapi:publications"],
+  "api::partner.partner": ["strapi:partners"],
+  "api::team.team": ["strapi:teams"],
+  "api::laboratory.laboratory": ["strapi:laboratories"],
+  "api::resource.resource": ["strapi:resources"],
+  "api::graph-macro.graph-macro": ["strapi:graph-macros"],
+  "api::graph-link.graph-link": ["strapi:graph-links"],
+};
+
 export async function GET(req) {
   const url = new URL(req.url);
   return new Response(
@@ -113,10 +133,28 @@ function isSafePath(value) {
   );
 }
 
-function derivePathsFromPayload(payload) {
-  if (!payload || typeof payload !== "object") return [];
+function getPayloadModel(payload) {
+  if (!payload || typeof payload !== "object") return null;
   const model = payload.uid || payload.data?.uid || payload.model || payload.data?.model;
+  return typeof model === "string" ? model : null;
+}
+
+function derivePathsFromPayload(payload) {
+  const model = getPayloadModel(payload);
   return Object.hasOwn(MODEL_PATH_MAP, model) ? MODEL_PATH_MAP[model] : [];
+}
+
+function deriveTagsFromPayload(payload) {
+  const model = getPayloadModel(payload);
+  if (!model) return [];
+
+  const mappedTags = MODEL_TAG_MAP[model];
+  if (mappedTags) return mappedTags;
+
+  // Single types keep their REST endpoint name in the UID's second segment
+  // (api::home-page.home-page -> /home-page).
+  const name = model.startsWith("api::") ? model.split(".")[1] : null;
+  return name ? [`strapi:${name}`] : [];
 }
 
 async function revalidateItems({ paths = [], tags = [] }) {
@@ -128,7 +166,7 @@ async function revalidateItems({ paths = [], tags = [] }) {
   }
 
   for (const t of dedupedTags) {
-    revalidateTag(t);
+    revalidateTag(t, "max");
   }
 
   return { paths: dedupedPaths, tags: dedupedTags };
@@ -180,12 +218,16 @@ export async function POST(req) {
     ).filter((tag) => typeof tag === "string" && tag.length > 0 && tag.length <= 200);
 
     const inferredPaths = derivePathsFromPayload(body) || [];
+    const inferredTags = deriveTagsFromPayload(body) || [];
     const targets = explicitPaths.length || inferredPaths.length ? [...explicitPaths, ...inferredPaths] : DEFAULT_PATHS;
 
-    const { paths, tags } = await revalidateItems({ paths: targets, tags: explicitTags });
+    const { paths, tags } = await revalidateItems({
+      paths: targets,
+      tags: [...explicitTags, ...inferredTags],
+    });
 
     return new Response(
-      JSON.stringify({ revalidated: true, paths, tags, inferred: inferredPaths }),
+      JSON.stringify({ revalidated: true, paths, tags, inferred: inferredPaths, inferredTags }),
       {
         status: 200,
         headers: {

@@ -1,6 +1,11 @@
+import { unstable_cache } from 'next/cache';
 import { getEnv, normalizeBaseUrl, requireEnv } from './env';
 import { buildSrcSetFromFormats } from './media';
 import { AIRI_AFFILIATION, mergePublicationAuthors, normalizePublicationSourceKind, publicationExternalUrl } from './publication';
+import {
+  PUBLICATION_PAGE_SIZE,
+  PUBLICATION_SORT_OPTIONS,
+} from './publicationQuery';
 import { getPreviewSession } from './preview-session';
 import { toPublicationSlug } from './slug';
 
@@ -324,6 +329,40 @@ const PUBLICATION_AUTHOR_LIST_POPULATE = {
   fields: ['firstName', 'lastName', 'fullName', 'slug', 'type'],
 };
 
+// Listing surfaces only need the fields they render. Without an explicit root
+// `fields` list Strapi returns every column, including the 384-dimension
+// embedding vector and raw import metadata. Those columns are large enough to
+// dominate the response and push cached entries toward the Data Cache limit.
+const PUBLICATION_LIST_FIELDS = [
+  'title',
+  'slug',
+  'year',
+  'kind',
+  'description',
+  'abstract',
+  'sourceKind',
+  'openAlexId',
+  'doi',
+  'cited_by',
+];
+
+// The detail page also renders the citation, PDF/BibTeX and video links.
+const PUBLICATION_DETAIL_FIELDS = [
+  ...PUBLICATION_LIST_FIELDS,
+  'bibtex',
+  'codeUrl',
+  'videoUrl',
+];
+
+const PUBLICATION_LIST_POPULATE = {
+  authors: PUBLICATION_AUTHOR_LIST_POPULATE,
+  authorCredits: { populate: { person: PUBLICATION_AUTHOR_LIST_POPULATE } },
+  projects: { fields: ['title', 'slug'] },
+  domain: DEPARTMENT_POPULATE,
+  themes: { fields: ['name', 'slug'] },
+  pdfFile: { fields: ['name', 'url', 'mime', 'ext', 'size'] },
+};
+
 const PERSON_WITH_IMAGE_POPULATE = {
   fields: PERSON_FIELDS,
   populate: {
@@ -445,13 +484,15 @@ export async function fetchAPI(endpoint, options = {}) {
     cache = 'force-cache',
     revalidate,
     next,
+    tags: explicitTags = [],
+    preview = true,
     ...rest
   } = options;
 
   // Only a valid signed preview session may request anything other than
   // published content. A stale Next draft-mode cookie is intentionally not
   // enough: it only controls caching, not authorisation.
-  const previewSession = await getPreviewSession();
+  const previewSession = preview ? await getPreviewSession() : null;
 
   let url = `${baseUrl}/api${endpoint}`;
   if (previewSession) {
@@ -485,7 +526,22 @@ export async function fetchAPI(endpoint, options = {}) {
   }
 
   if (shouldUseNext) {
-    fetchInit.next = next || { revalidate: typeof revalidate === 'number' ? revalidate : DEFAULT_REVALIDATE_SECONDS };
+    const nextConfig = next
+      ? { ...next }
+      : { revalidate: typeof revalidate === 'number' ? revalidate : DEFAULT_REVALIDATE_SECONDS };
+
+    // Tag every cached collection so the Strapi webhook can invalidate data
+    // across every route that uses it, not just the one that happened to
+    // populate the cache entry first.
+    const resource = endpoint.split('?')[0].split('/').filter(Boolean)[0];
+    const tags = new Set([
+      ...(Array.isArray(nextConfig.tags) ? nextConfig.tags : []),
+      ...(Array.isArray(explicitTags) ? explicitTags : []),
+      ...(resource ? [`strapi:${resource}`] : []),
+    ]);
+    if (tags.size) nextConfig.tags = [...tags];
+
+    fetchInit.next = nextConfig;
   }
 
   try {
@@ -513,8 +569,10 @@ export async function fetchAPI(endpoint, options = {}) {
       stack: error.stack,
     });
 
-    // Return empty data structure instead of throwing to prevent crashes
-    return { data: [], meta: {}, errorStatus: error.status };
+    // Return empty data structure instead of throwing to prevent crashes.
+    // Network failures have no HTTP status, so report them as a server error
+    // instead of `undefined` so pages show the retry state.
+    return { data: [], meta: {}, errorStatus: error.status || 500 };
   }
 }
 
@@ -524,10 +582,75 @@ async function fetchAllEntries(endpoint, baseOptions = {}, pageSize = 100, fetch
   const safePageSize = Math.max(1, Math.min(Number(pageSize) || 100, 100));
   const results = [];
   const seen = new Set();
-  let page = 1;
   let expectedTotal = 0;
   let emptyRetries = 0;
   const maxPages = 10000;
+  // A cold render needs every page. Fetching the known pages in small parallel
+  // batches turns a long chain of round trips into a few; the cache then keeps
+  // the normal request path off Strapi entirely.
+  const concurrency = 4;
+
+  const fetchPage = async (page) => {
+    const params = createParams({
+      ...baseOptions,
+      pagination: { page, pageSize: safePageSize },
+    });
+
+    const data = await fetchAPI(`${endpoint}?${params.toString()}`, fetchOptions);
+    if (fetchOptions.throwOnError && data?.errorStatus) {
+      const error = new Error(
+        `Strapi collection fetch failed: ${endpoint} (${data.errorStatus})`,
+      );
+      error.status = data.errorStatus;
+      throw error;
+    }
+    const rows = Array.isArray(data?.data) ? data.data : [];
+    const total = Number(data?.meta?.pagination?.total);
+    return { rows, total: Number.isFinite(total) ? total : null };
+  };
+
+  const collect = (batch) => {
+    if (batch.total !== null && batch.total > expectedTotal) {
+      expectedTotal = batch.total;
+    }
+
+    for (const row of batch.rows) {
+      const key = row?.documentId ?? row?.id;
+      if (key != null) {
+        if (seen.has(key)) continue;
+        seen.add(key);
+      }
+      results.push(row);
+    }
+  };
+
+  const first = await fetchPage(1);
+  collect(first);
+  if (first.rows.length === 0) return results;
+  if (expectedTotal > 0 && results.length >= expectedTotal) return results;
+
+  let page = 2;
+  if (expectedTotal > 0) {
+    const lastPage = Math.min(Math.ceil(expectedTotal / safePageSize), maxPages);
+    for (let start = 2; start <= lastPage; start += concurrency) {
+      const pages = [];
+      for (let next = start; next <= Math.min(start + concurrency - 1, lastPage); next += 1) {
+        pages.push(next);
+      }
+      const batches = await Promise.all(pages.map(fetchPage));
+      batches.forEach(collect);
+    }
+    page = lastPage + 1;
+
+    // A page can come back empty or short while content is being replaced.
+    // Fall back to the original sequential sweep (the seen set deduplicates
+    // any pages already collected) rather than leaving a hole in the list.
+    if (results.length < expectedTotal) {
+      page = 2;
+    }
+  }
+
+  if (expectedTotal > 0 && results.length >= expectedTotal) return results;
 
   // Pagination metadata is not a safe stopping condition on its own. A graph
   // rebuild replaces links while a page is being rendered, so a page can come
@@ -535,20 +658,9 @@ async function fetchAllEntries(endpoint, baseOptions = {}, pageSize = 100, fetch
   // largest total we have seen and only stop on an empty page that we cannot
   // explain (or after we have collected that many unique rows).
   while (page <= maxPages) {
-    const params = createParams({
-      ...baseOptions,
-      pagination: { page, pageSize: safePageSize },
-    });
+    const batch = await fetchPage(page);
 
-    const data = await fetchAPI(`${endpoint}?${params.toString()}`, fetchOptions);
-    const rows = Array.isArray(data?.data) ? data.data : [];
-
-    const total = Number(data?.meta?.pagination?.total);
-    if (Number.isFinite(total) && total > expectedTotal) {
-      expectedTotal = total;
-    }
-
-    if (rows.length === 0) {
+    if (batch.rows.length === 0) {
       if (expectedTotal > results.length && emptyRetries < 3) {
         emptyRetries += 1;
         await new Promise((resolve) => setTimeout(resolve, 150 * emptyRetries));
@@ -558,14 +670,7 @@ async function fetchAllEntries(endpoint, baseOptions = {}, pageSize = 100, fetch
     }
 
     emptyRetries = 0;
-    for (const row of rows) {
-      const key = row?.documentId ?? row?.id;
-      if (key != null) {
-        if (seen.has(key)) continue;
-        seen.add(key);
-      }
-      results.push(row);
-    }
+    collect(batch);
 
     if (expectedTotal > 0 && results.length >= expectedTotal) {
       break;
@@ -575,6 +680,30 @@ async function fetchAllEntries(endpoint, baseOptions = {}, pageSize = 100, fetch
   }
 
   return results;
+}
+
+/**
+ * Fetch only the slugs for a collection. Sitemap generation does not need the
+ * full records. Pass `strict` to throw on a failed page instead of returning
+ * a partial list, so callers do not cache incomplete results.
+ */
+export async function getCollectionSlugs(endpoint, options = {}) {
+  const { filters = null, locale = null, strict = false } = options;
+  const rows = await fetchAllEntries(
+    endpoint,
+    {
+      fields: ['slug'],
+      filters,
+      locale,
+      sort: 'id:asc',
+    },
+    100,
+    { preview: false, revalidate: 3600, throwOnError: strict },
+  );
+
+  return rows
+    .map((row) => row?.slug ?? row?.attributes?.slug)
+    .filter(Boolean);
 }
 
 /**
@@ -1707,7 +1836,6 @@ export function transformGraphPublicationData(strapiPublications) {
         graphMacroTags,
         graphMesoPrimary,
         graphMesoTags,
-        _strapi: publication,
       };
     })
     .filter((publication) => publication.id !== null && publication.title);
@@ -1801,23 +1929,350 @@ export async function getPublications(options = {}) {
       sort: 'year:desc',
       filters: Object.keys(filters).length ? filters : null,
       locale,
-      populate: {
-        authors: PUBLICATION_AUTHOR_LIST_POPULATE,
-        authorCredits: { populate: { person: PUBLICATION_AUTHOR_LIST_POPULATE } },
-        projects: { fields: ['title', 'slug'] },
-        domain: DEPARTMENT_POPULATE,
-        themes: { fields: ['name', 'slug'] },
-        pdfFile: { fields: ['name', 'url', 'mime', 'ext', 'size'] },
-        bibFile: { fields: ['name', 'url', 'mime', 'ext', 'size'] },
-        attachments: { fields: ['name', 'url', 'mime', 'ext', 'size'] }
-      }
+      fields: PUBLICATION_LIST_FIELDS,
+      populate: PUBLICATION_LIST_POPULATE,
     };
-    // The complete publication collection can exceed Next.js's 2 MB Data Cache
-    // entry limit because it includes authors, relations, and media metadata.
-    return await fetchAllEntries('/publications', baseOptions, 100, { cache: 'no-store' });
+    // Each page of 100 listing records stays well under the 2 MB Data Cache
+    // entry limit once the unused publication columns are excluded.
+    return await fetchAllEntries('/publications', baseOptions, 100);
   } catch (error) {
     console.error('Failed to fetch publications:', error);
     return [];
+  }
+}
+
+// Values accepted by normalizePublicationSourceKind. The listing filter has to
+// match the normalized value the UI renders, not just the raw column value.
+const MANUAL_SOURCE_KINDS = ['manual', 'curated', 'handmade'];
+const OPENALEX_SOURCE_KINDS = [
+  'openAlexAutomated',
+  'openalex',
+  'openalexautomated',
+  'open_alex_automated',
+  'openalex_automated',
+  'merged',
+];
+
+/**
+ * Old imports left `sourceKind` empty on manually curated publications. Those
+ * rows render as "Manual" once normalized, so filtering by the raw empty value
+ * would silently hide them.
+ */
+function buildPublicationSourceFilter(source) {
+  if (source === 'manual') {
+    return {
+      $or: [
+        { sourceKind: { $in: MANUAL_SOURCE_KINDS } },
+        {
+          $and: [
+            { sourceKind: { $null: true } },
+            { openAlexId: { $null: true } },
+          ],
+        },
+      ],
+    };
+  }
+
+  if (source === 'openAlexAutomated') {
+    return {
+      $or: [
+        { sourceKind: { $in: OPENALEX_SOURCE_KINDS } },
+        {
+          $and: [
+            { sourceKind: { $null: true } },
+            { openAlexId: { $notNull: true } },
+          ],
+        },
+        {
+          $and: [
+            { sourceKind: { $notIn: MANUAL_SOURCE_KINDS } },
+            { openAlexId: { $notNull: true } },
+          ],
+        },
+      ],
+    };
+  }
+
+  return null;
+}
+
+/**
+ * Build the Strapi filter object for the publication listing. Multi-term
+ * search is an AND of OR clauses so each term can match any searchable field.
+ */
+function buildPublicationSearchFilters(filters = {}) {
+  const result = {};
+  const andConditions = [];
+
+  if (filters.year) result.year = { $eq: Number(filters.year) };
+  if (filters.domain) result.domain = { slug: { $eq: filters.domain } };
+  if (filters.kind) result.kind = { $eq: filters.kind };
+  if (filters.project) result.projects = { slug: { $eq: filters.project } };
+
+  if (filters.author) {
+    andConditions.push({
+      $or: [
+        { authors: { slug: { $eq: filters.author } } },
+        { authorCredits: { person: { slug: { $eq: filters.author } } } },
+      ],
+    });
+  }
+
+  if (filters.theme) {
+    andConditions.push({
+      $or: [
+        { themes: { slug: { $eq: filters.theme } } },
+        { themes: { name: { $eqi: filters.theme } } },
+      ],
+    });
+  }
+
+  const sourceFilter = buildPublicationSourceFilter(filters.source);
+  if (sourceFilter) andConditions.push(sourceFilter);
+
+  const terms = String(filters.q || '')
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 4)
+    .map((term) => term.slice(0, 60));
+
+  if (terms.length) {
+    andConditions.push(
+      ...terms.map((term) => ({
+        $or: [
+          { title: { $containsi: term } },
+          { abstract: { $containsi: term } },
+          { description: { $containsi: term } },
+          { authors: { firstName: { $containsi: term } } },
+          { authors: { lastName: { $containsi: term } } },
+          { projects: { title: { $containsi: term } } },
+          { themes: { name: { $containsi: term } } },
+        ],
+      })),
+    );
+  }
+
+  if (andConditions.length) result.$and = andConditions;
+
+  return Object.keys(result).length ? result : null;
+}
+
+/**
+ * Fetch one page of publications for the listing page. The caller gets only
+ * the compact list shape; the full collection never reaches the browser.
+ */
+export async function getPublicationPage(options = {}) {
+  const {
+    locale = null,
+    page = 1,
+    pageSize = PUBLICATION_PAGE_SIZE,
+    sort = 'year-desc',
+    filters = {},
+  } = options;
+  const sortOption =
+    PUBLICATION_SORT_OPTIONS.find((option) => option.value === sort) ||
+    PUBLICATION_SORT_OPTIONS[0];
+  const safePage = Math.max(1, Number(page) || 1);
+  const safePageSize = Math.max(1, Math.min(Number(pageSize) || PUBLICATION_PAGE_SIZE, 100));
+  const strapiFilters = buildPublicationSearchFilters(filters);
+
+  const fetchPage = async (pageNumber) => {
+    const params = createParams({
+      locale,
+      fields: PUBLICATION_LIST_FIELDS,
+      populate: PUBLICATION_LIST_POPULATE,
+      sort: sortOption.strapi,
+      pagination: { page: pageNumber, pageSize: safePageSize },
+      filters: strapiFilters,
+    });
+    const data = await fetchAPI(`/publications?${params.toString()}`);
+    const total = Number(data?.meta?.pagination?.total) || 0;
+    return {
+      data,
+      rows: Array.isArray(data?.data) ? data.data : [],
+      total,
+      pageCount: Math.max(1, Math.ceil(total / safePageSize)),
+    };
+  };
+
+  const first = await fetchPage(safePage);
+  const resolvedPage = Math.min(safePage, first.pageCount);
+  const result = resolvedPage === safePage ? first : await fetchPage(resolvedPage);
+
+  return {
+    items: transformPublicationListData(result.rows),
+    total: result.total,
+    page: resolvedPage,
+    pageCount: result.pageCount,
+    pageSize: safePageSize,
+    errorStatus: result.data?.errorStatus || null,
+  };
+}
+
+async function fetchLocalizedRows(endpoint, options, locale, fetchOptions = {}) {
+  const rows = await fetchAllEntries(
+    endpoint,
+    { ...options, locale },
+    100,
+    { preview: false, ...fetchOptions },
+  );
+
+  if (rows.length || !locale || locale === 'en') return rows;
+
+  return fetchAllEntries(
+    endpoint,
+    { ...options, locale: 'en' },
+    100,
+    { preview: false, ...fetchOptions },
+  );
+}
+
+function normalizeFacetAuthor(person, fallbackName = '') {
+  const data = person?.attributes ?? person ?? {};
+  const slug = String(data.slug || '').trim();
+  const name = String(
+    fallbackName ||
+      data.fullName ||
+      `${data.firstName || ''} ${data.lastName || ''}`,
+  ).trim();
+  return slug && name ? { slug, name } : null;
+}
+
+async function buildPublicationFacets(locale) {
+  const strict = { throwOnError: true };
+  const [publicationRows, departmentRows, projectRows, themeRows] =
+    await Promise.all([
+      fetchLocalizedRows(
+        '/publications',
+        {
+          fields: ['year', 'kind'],
+          sort: 'year:desc',
+          // Author options must come from real authors (including explicit
+          // credits), not every person in the directory. Staying on the
+          // publication collection also keeps credit-only authors visible.
+          populate: {
+            authors: { fields: ['firstName', 'lastName', 'slug'] },
+            authorCredits: {
+              populate: {
+                person: { fields: ['firstName', 'lastName', 'slug'] },
+              },
+            },
+          },
+        },
+        locale,
+        strict,
+      ),
+      fetchLocalizedRows(
+        '/departments',
+        { fields: ['name', 'slug'], sort: 'name:asc' },
+        locale,
+        strict,
+      ),
+      fetchLocalizedRows(
+        '/projects',
+        { fields: ['title', 'slug'], sort: 'title:asc' },
+        locale,
+        strict,
+      ),
+      fetchLocalizedRows(
+        '/research-themes',
+        { fields: ['name', 'slug'], sort: 'name:asc' },
+        locale,
+        strict,
+      ),
+    ]);
+
+  const years = Array.from(
+    new Set(publicationRows.map((row) => row.year).filter((year) => Number.isFinite(year))),
+  )
+    .sort((a, b) => b - a)
+    .map(String);
+
+  const kinds = Array.from(
+    new Set(publicationRows.map((row) => row.kind).filter(Boolean)),
+  ).sort((a, b) => a.localeCompare(b));
+
+  const authorsBySlug = new Map();
+  publicationRows.forEach((row) => {
+    toArray(row.authors?.data ?? row.authors).forEach((person) => {
+      const author = normalizeFacetAuthor(person);
+      if (author) authorsBySlug.set(author.slug, author);
+    });
+    toArray(row.authorCredits?.data ?? row.authorCredits).forEach((credit) => {
+      const creditData = credit?.attributes ?? credit ?? {};
+      const person = creditData.person?.data ?? creditData.person;
+      const author = normalizeFacetAuthor(person, creditData.name);
+      if (author) authorsBySlug.set(author.slug, author);
+    });
+  });
+  const authors = Array.from(authorsBySlug.values()).sort((a, b) =>
+    a.name.localeCompare(b.name),
+  );
+
+  const domains = departmentRows
+    .map((department) => ({
+      slug: department.slug || '',
+      name: department.name || '',
+    }))
+    .filter((department) => department.slug && department.name)
+    .sort((a, b) => a.name.localeCompare(b.name));
+
+  const projects = projectRows
+    .map((project) => ({
+      slug: project.slug || '',
+      title: project.title || '',
+    }))
+    .filter((project) => project.slug && project.title)
+    .sort((a, b) => a.title.localeCompare(b.title));
+
+  const themes = themeRows
+    .map((theme) => ({
+      slug: theme.slug || '',
+      name: theme.name || '',
+    }))
+    .filter((theme) => theme.slug && theme.name)
+    .sort((a, b) => a.name.localeCompare(b.name));
+
+  return { years, authors, domains, kinds, projects, themes };
+}
+
+const cachedPublicationFacets = unstable_cache(
+  buildPublicationFacets,
+  ['publication-facets'],
+  {
+    revalidate: 3600,
+    tags: [
+      'strapi:publications',
+      'strapi:departments',
+      'strapi:projects',
+      'strapi:research-themes',
+    ],
+  },
+);
+
+/**
+ * Filter options for the publication page. This is intentionally public-only:
+ * previews still get the full publication query, but the option lists are
+ * served from the published catalog and cached for an hour.
+ *
+ * A failed facet build must not be cached as an empty option list. The strict
+ * fetch above throws, `unstable_cache` skips storing the rejection, and this
+ * fallback keeps the listing usable while the next request retries Strapi.
+ */
+export async function getPublicationFacets(locale = 'en') {
+  try {
+    return await cachedPublicationFacets(locale || 'en');
+  } catch (error) {
+    console.error('Failed to build publication facets:', error);
+    return {
+      years: [],
+      authors: [],
+      domains: [],
+      kinds: [],
+      projects: [],
+      themes: [],
+    };
   }
 }
 
@@ -1833,6 +2288,7 @@ export async function getPublicationBySlug(slug, locale = null) {
     if (locale) params.set('locale', locale);
     params.set('filters[slug][$eq]', slug);
     params.set('sort', 'year:desc');
+    appendFields(params, PUBLICATION_DETAIL_FIELDS);
     setPopulate(params, 'populate[authors]', PUBLICATION_AUTHOR_POPULATE);
     setPopulate(params, 'populate[authorCredits]', { populate: { person: PUBLICATION_AUTHOR_POPULATE } });
     setPopulate(params, 'populate[videoFile]', { fields: ['name', 'url', 'mime', 'ext', 'size'] });
@@ -2453,7 +2909,6 @@ export function transformStaffData(strapiStaff) {
       bioMarkdown: typeof attributes.bio === 'string' ? attributes.bio : '',
       socialLinks,
       publications,
-      _strapi: person,
       _isFallback: person._isFallback || false,
     };
   });
@@ -2472,6 +2927,38 @@ export function groupStaffByType(staffList) {
     acc[bucket].push(person);
     return acc;
   }, {});
+}
+
+const PUBLICATION_LIST_DESCRIPTION_LIMIT = 320;
+
+/**
+ * Trim the publication shape down to what listing surfaces render. Detail
+ * pages keep the full transform so citations, attachments and media still work.
+ */
+export function transformPublicationListData(strapiPubs) {
+  return transformPublicationData(strapiPubs).map((publication) => ({
+    id: publication.id,
+    slug: publication.slug,
+    title: publication.title,
+    year: publication.year,
+    kind: publication.kind,
+    sourceKind: publication.sourceKind,
+    openAlexId: publication.openAlexId,
+    doi: publication.doi,
+    cited_by: publication.cited_by,
+    domain: publication.domain,
+    description:
+      publication.description.length > PUBLICATION_LIST_DESCRIPTION_LIMIT
+        ? `${publication.description.slice(0, PUBLICATION_LIST_DESCRIPTION_LIMIT).trimEnd()}…`
+        : publication.description,
+    // Listing cards only render author names; portraits and affiliations are
+    // fetched by the detail page.
+    authors: publication.authors.map(({ slug, name }) => ({ slug, name })),
+    pdfFile: publication.pdfFile?.url ? { url: publication.pdfFile.url } : null,
+    projects: publication.projects.map(({ slug, title }) => ({ slug, title })),
+    themes: publication.themes.map(({ slug, name }) => ({ slug, name })),
+    _isFallback: publication._isFallback,
+  }));
 }
 
 /**
@@ -2595,6 +3082,7 @@ export function transformPublicationData(strapiPubs) {
       sourceKind: normalizePublicationSourceKind(attributes.sourceKind, attributes.openAlexId),
       openAlexId: attributes.openAlexId || '',
       doi: attributes.doi || '',
+      cited_by: Number.isFinite(Number(attributes.cited_by)) ? Number(attributes.cited_by) : 0,
       year: attributes.year ?? null,
       domain,
       kind: attributes.kind || '',
@@ -2611,7 +3099,6 @@ export function transformPublicationData(strapiPubs) {
       resources,
       attachments,
       projects,
-      _strapi: pub,
       _isFallback: pub._isFallback || false,
     };
   });
@@ -2709,7 +3196,6 @@ export function transformResultData(strapiResults) {
       laboratories,
       attachments,
       body,
-      _strapi: result,
       _isFallback: result._isFallback || false,
     };
   });
@@ -2812,7 +3298,7 @@ export function transformNewsData(strapiNews) {
           };
         }),
         featuredPeople: toArray(rawPeople).map(normalizePerson).filter(Boolean),
-        _strapi: item,      _isFallback: item._isFallback || false,
+        _isFallback: item._isFallback || false,
       };
     });
 }
@@ -3190,7 +3676,6 @@ export function transformProjectData(strapiProjects) {
       resources,
       news,
       events,
-      _strapi: project,
       _isFallback: project._isFallback || false,
     };
   });
@@ -3359,7 +3844,6 @@ export function transformTeamData(strapiTeams) {
       members,
       projects,
       isArchived,
-      _strapi: team,
     };
   });
 }
@@ -3462,7 +3946,6 @@ export function transformDepartmentData(strapiDepartments) {
       coCoordinator,
       coCoordinatorSlug: coCoordinatorData.slug || '',
       coordinatorSlug: coordinatorData.slug || '',
-      _strapi: department,
       _isFallback: department._isFallback || false,
     };
   });
@@ -3614,7 +4097,6 @@ export function transformEventData(strapiEvents) {
       imageHeight: resolveMediaData(attributes.heroImage)?.height || null,
       focalPoint: attributes.heroImage?.data?.attributes?.focalPoint ?? attributes.heroImage?.focalPoint ?? null,
       body: attributes.body || [],
-      _strapi: evt,
       _isFallback: evt._isFallback || false,
     };
   });
@@ -3633,7 +4115,6 @@ export function transformSeminarData(strapiSeminars) {
       about: attributes.summary ? [attributes.summary] : [],
       modules,
       url: attributes.ctaUrl || '',
-      _strapi: sem,
       _isFallback: sem._isFallback || false,
     };
   });
@@ -3730,7 +4211,7 @@ export function transformResourceData(strapiResources) {
       featured: attributes.featured || false,
       maintainers,
       department,
-      _strapi: res,      _isFallback: res._isFallback || false,
+      _isFallback: res._isFallback || false,
     };
   });
 }
@@ -3844,7 +4325,6 @@ export function transformPartnerData(strapiPartners) {
       isCurrentPartner: isCurrent,
       isFormer,
       isArchived: isFormer,
-      _strapi: partner,
       _isFallback: partner._isFallback || false,
     };
   });
@@ -3961,7 +4441,6 @@ export function transformLaboratoryData(strapiLaboratories) {
       contactEmail: attributes.contactEmail || '',
       bookingUrl: attributes.bookingUrl || '',
       openHours: attributes.openHours || '',
-      _strapi: lab,
       _isFallback: lab._isFallback || false,
     };
   });

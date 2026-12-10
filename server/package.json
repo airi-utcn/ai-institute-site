@@ -19,6 +19,7 @@
     "test:slug": "node --test tests/slug.test.mjs",
     "test:news": "node --test tests/news-publication.test.cjs",
     "test:publication-details": "node --test tests/publication-details.test.cjs",
+    "test:publication-ack": "node --test tests/publication-acknowledgment-draft.test.mjs",
     "test:doi-autofill": "node --test tests/doi-autofill.test.cjs",
     "strapi": "strapi",
     "upgrade": "npx @strapi/upgrade latest",

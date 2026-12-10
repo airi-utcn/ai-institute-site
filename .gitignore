@@ -3,6 +3,12 @@
 # IDE
 .idea/
 
+# agents
+.agents/
+
+.model
+
+
 # dependencies
 /node_modules
 /.pnp
@@ -55,3 +61,7 @@ web/src/app/people/staff/\[slug]/page.js.backup
 # Sync log files
 log-*.txt
 docs/paper-graph-validation-*.md
+
+# python
+__pycache__/
+*.py[cod]

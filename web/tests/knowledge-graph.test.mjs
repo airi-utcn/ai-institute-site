@@ -4,7 +4,17 @@ import { test } from 'node:test';
 import { EDGE_TYPES, NODE_TYPES, buildKnowledgeGraph, indexGraph } from '../src/lib/knowledge-graph/model.js';
 import { resolveScope } from '../src/lib/knowledge-graph/scope.js';
 import { parseGraphQuery, runKnowledgeGraphQuery } from '../src/lib/knowledge-graph/query.js';
-import { DEFAULT_GRAPH_HELP, resolveGraphHelp } from '../src/lib/knowledge-graph/help.js';
+import {
+  DEFAULT_GRAPH_HELP,
+  DEFAULT_GRAPH_HELP_RO,
+  resolveGraphHelp,
+} from '../src/lib/knowledge-graph/help.js';
+import {
+  formatGraphText,
+  getGraphUi,
+  localizeMatchReason,
+  localizeNodeSubtitle,
+} from '../src/lib/knowledge-graph/ui.js';
 
 const person = (id, firstName, lastName, slug, departmentSlug = 'ai') => ({
   documentId: id,
@@ -456,3 +466,44 @@ test('graph help falls back to built-in copy and trims editor text', () => {
   assert.equal(custom.body, 'Custom **body**.');
 });
 
+test('graph help localizes the built-in copy', () => {
+  const ro = resolveGraphHelp(null, 'ro');
+  assert.equal(ro.label, DEFAULT_GRAPH_HELP_RO.label);
+  assert.equal(ro.title, DEFAULT_GRAPH_HELP_RO.title);
+  assert.equal(ro.body, DEFAULT_GRAPH_HELP_RO.body);
+
+  // Editor copy still wins over the localized default.
+  const custom = resolveGraphHelp({ label: '  Cum se citește harta  ' }, 'ro');
+  assert.equal(custom.label, 'Cum se citește harta');
+  assert.equal(custom.title, DEFAULT_GRAPH_HELP_RO.title);
+});
+
+test('graph ui localizes chrome, plurals, and structural subtitles', () => {
+  const en = getGraphUi('en');
+  const ro = getGraphUi('ro');
+
+  assert.equal(en.types.person.label, 'People');
+  assert.equal(ro.types.person.label, 'Persoane');
+  assert.equal(ro.edges.similarTo, 'Publicație similară');
+
+  assert.equal(formatGraphText(en.matches, { count: 3 }), '3 matches');
+  assert.equal(formatGraphText(ro.matches, { count: 3 }), '3 potriviri');
+  assert.equal(
+    formatGraphText(en.connectionsFull, { degree: 8, shown: 5 }),
+    '8 connections in the full graph · showing 5 in this view',
+  );
+
+  // Canonical Strapi subtitles are translated; a department name or year is
+  // passed through unchanged.
+  assert.equal(localizeNodeSubtitle({ subtitle: 'Research domain' }, ro), 'Domeniu de cercetare');
+  assert.equal(localizeNodeSubtitle({ subtitle: 'Laboratory' }, ro), 'Laborator');
+  assert.equal(localizeNodeSubtitle({ subtitle: '2024' }, ro), '2024');
+  assert.equal(localizeNodeSubtitle({ subtitle: 'AI' }, ro), 'AI');
+  assert.equal(localizeNodeSubtitle({ subtitle: 'Department' }, en), 'Department');
+
+  assert.equal(
+    localizeMatchReason('name or title match', ro),
+    'potrivire după nume sau titlu',
+  );
+  assert.equal(localizeMatchReason('unexpected reason', ro), 'unexpected reason');
+});

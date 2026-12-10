@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { FaTimes } from "react-icons/fa";
+import { useLocale } from "@/context/LocaleContext";
 
 const FOCUSABLE_SELECTOR = [
   "a[href]",
@@ -20,6 +21,7 @@ export default function InfoModal({
   children,
   className = "",
 }) {
+  const locale = useLocale();
   const titleId = useId();
   const panelRef = useRef(null);
   const closeRef = useRef(null);
@@ -102,7 +104,7 @@ export default function InfoModal({
             type="button"
             onClick={onClose}
             className="rounded-lg p-2 text-gray-400 transition hover:bg-gray-100 hover:text-gray-700 dark:hover:bg-white/10 dark:hover:text-white"
-            aria-label="Close"
+            aria-label={locale === "ro" ? "Închide" : "Close"}
           >
             <FaTimes aria-hidden="true" />
           </button>

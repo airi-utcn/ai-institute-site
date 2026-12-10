@@ -98,15 +98,22 @@ const EmptyState = ({ children }) => (
   </div>
 );
 
+function GraphLoading() {
+  const locale = useLocale();
+  return (
+    <div className="flex min-h-[560px] items-center justify-center rounded-2xl border border-gray-200 bg-gray-50 text-sm text-gray-500 dark:border-gray-800 dark:bg-slate-900 dark:text-gray-400">
+      {locale === 'ro'
+        ? 'Se încarcă graful laboratorului…'
+        : 'Loading the laboratory graph…'}
+    </div>
+  );
+}
+
 const KnowledgeGraphView = dynamic(
   () => import('@/components/knowledge-graph/KnowledgeGraphView'),
   {
     ssr: false,
-    loading: () => (
-      <div className="flex min-h-[560px] items-center justify-center rounded-2xl border border-gray-200 bg-gray-50 text-sm text-gray-500 dark:border-gray-800 dark:bg-slate-900 dark:text-gray-400">
-        Loading the laboratory graph…
-      </div>
-    ),
+    loading: () => <GraphLoading />,
   },
 );
 
@@ -706,8 +713,16 @@ export default function LaboratoryDetailClient({
                 fixedScope={`laboratory:${lab.slug}`}
                 compact
                 syncUrl={false}
-                title={`${lab.title} research graph`}
-                subtitle="Lab members, their publications, and the topics that connect them."
+                title={
+                  locale === 'ro'
+                    ? `Graful de cercetare al ${lab.title}`
+                    : `${lab.title} research graph`
+                }
+                subtitle={
+                  locale === 'ro'
+                    ? 'Membrii laboratorului, publicațiile lor și temele care îi conectează.'
+                    : 'Lab members, their publications, and the topics that connect them.'
+                }
                 help={graphHelp}
               />
             </motion.div>

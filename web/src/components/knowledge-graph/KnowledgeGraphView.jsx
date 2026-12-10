@@ -6,6 +6,13 @@ import Link from "next/link";
 import InfoModal from "@/components/shared/InfoModal";
 import RichMarkdown from "@/components/shared/RichMarkdown";
 import { resolveGraphHelp } from "@/lib/knowledge-graph/help";
+import { useLocale } from "@/context/LocaleContext";
+import {
+  formatGraphText,
+  getGraphUi,
+  localizeMatchReason,
+  localizeNodeSubtitle,
+} from "@/lib/knowledge-graph/ui";
 import {
   FaBook,
   FaCompress,
@@ -27,26 +34,26 @@ const ForceGraph2D = dynamic(() => import("react-force-graph-2d"), {
 const BG_COLOR = "#070b14";
 
 const NODE_META = {
-  person: { label: "People", singular: "Person", color: "#ff922b", icon: FaUser },
-  publication: { label: "Publications", singular: "Publication", color: "#74c0fc", icon: FaBook },
-  laboratory: { label: "Laboratories", singular: "Laboratory", color: "#ffd43b", icon: FaFlask },
-  project: { label: "Projects", singular: "Project", color: "#69db7c", icon: FaProjectDiagram },
-  team: { label: "Teams", singular: "Team", color: "#38d9a9", icon: FaProjectDiagram },
-  department: { label: "Departments", singular: "Department", color: "#b197fc", icon: FaProjectDiagram },
-  topic: { label: "Topics", singular: "Topic", color: "#f783ac", icon: FaLayerGroup },
+  person: { color: "#ff922b", icon: FaUser },
+  publication: { color: "#74c0fc", icon: FaBook },
+  laboratory: { color: "#ffd43b", icon: FaFlask },
+  project: { color: "#69db7c", icon: FaProjectDiagram },
+  team: { color: "#38d9a9", icon: FaProjectDiagram },
+  department: { color: "#b197fc", icon: FaProjectDiagram },
+  topic: { color: "#f783ac", icon: FaLayerGroup },
 };
 
 const EDGE_META = {
-  authored: { label: "Authored", color: "#74c0fc", priority: 0 },
-  labPublication: { label: "Lab publication", color: "#ffd43b", priority: 1 },
-  memberOf: { label: "Member of", color: "#ffd43b", priority: 2 },
-  taggedWith: { label: "Topic", color: "#f783ac", priority: 3 },
-  contributesTo: { label: "Contributes to", color: "#69db7c", priority: 4 },
-  teamMember: { label: "Team member", color: "#38d9a9", priority: 4 },
-  projectTeam: { label: "Team project", color: "#38d9a9", priority: 4 },
-  belongsTo: { label: "Belongs to", color: "#ffd43b", priority: 3 },
-  inDepartment: { label: "Department", color: "#b197fc", priority: 5 },
-  similarTo: { label: "Similar paper", color: "#c084fc", priority: 9 },
+  authored: { color: "#74c0fc", priority: 0 },
+  labPublication: { color: "#ffd43b", priority: 1 },
+  memberOf: { color: "#ffd43b", priority: 2 },
+  taggedWith: { color: "#f783ac", priority: 3 },
+  contributesTo: { color: "#69db7c", priority: 4 },
+  teamMember: { color: "#38d9a9", priority: 4 },
+  projectTeam: { color: "#38d9a9", priority: 4 },
+  belongsTo: { color: "#ffd43b", priority: 3 },
+  inDepartment: { color: "#b197fc", priority: 5 },
+  similarTo: { color: "#c084fc", priority: 9 },
 };
 
 const TYPE_ORDER = ["person", "publication", "laboratory", "project", "team", "department", "topic"];
@@ -175,10 +182,17 @@ export default function KnowledgeGraphView({
   fixedScope = null,
   compact = false,
   syncUrl = true,
-  title = "Knowledge Graph",
-  subtitle = "Explore AIRi people, publications, laboratories, and topics. Everything is connected through authorship, membership, and research similarity.",
+  title = null,
+  subtitle = null,
   help = null,
 }) {
+  const locale = useLocale();
+  const ui = getGraphUi(locale);
+  const t = (key, values) => formatGraphText(ui[key], values);
+  const typeLabel = (type) => ui.types[type]?.label ?? type;
+  const edgeLabel = (type) => ui.edges[type] ?? type;
+  const heading = title ?? ui.title;
+  const subheading = subtitle ?? ui.subtitle;
   const queryDefaults = initialQuery || initialData?.query || {};
   const defaultScope = fixedScope || queryDefaults.scope || "global";
   const defaultLabScope = defaultScope.startsWith("laboratory:");
@@ -219,7 +233,7 @@ export default function KnowledgeGraphView({
   const [showHelp, setShowHelp] = useState(false);
   const [size, setSize] = useState({ width: 0, height: 0 });
 
-  const helpCopy = resolveGraphHelp(help);
+  const helpCopy = resolveGraphHelp(help, locale);
 
   const fgRef = useRef(null);
   const containerRef = useRef(null);
@@ -281,8 +295,10 @@ export default function KnowledgeGraphView({
     })
       .then(async (response) => {
         if (!response.ok) {
-          const body = await response.json().catch(() => ({}));
-          throw new Error(body?.error || `Request failed (${response.status})`);
+          // Drain the body so the connection can be reused, then show copy in
+          // the reader's language instead of the server's English fallback.
+          await response.json().catch(() => ({}));
+          throw new Error(t("requestFailed", { status: response.status }));
         }
         return response.json();
       })
@@ -298,7 +314,7 @@ export default function KnowledgeGraphView({
       })
       .catch((fetchError) => {
         if (fetchError.name === "AbortError") return;
-        setError(fetchError.message || "Failed to load the knowledge graph.");
+        setError(fetchError.message || ui.loadFailed);
       })
       .finally(() => {
         if (!controller.signal.aborted) setLoading(false);
@@ -526,11 +542,10 @@ export default function KnowledgeGraphView({
   const linkLabel = (edge) => {
     const source = nodeById.get(getId(edge.source))?.label || "?";
     const target = nodeById.get(getId(edge.target))?.label || "?";
-    const meta = EDGE_META[edge.type] || EDGE_META.authored;
     const provenance = (edge.provenance || []).join(" · ");
     return `<div style="max-width:300px;padding:6px 8px;border-radius:6px;background:#0e1320;color:#fff;font-size:12px;line-height:1.4;border:1px solid rgba(255,255,255,0.15)">
       <div style="font-weight:600;margin-bottom:2px">${escapeHtml(source)} &harr; ${escapeHtml(target)}</div>
-      <div style="color:rgba(255,255,255,0.72)">${escapeHtml(meta.label)}${provenance ? ` · ${escapeHtml(provenance)}` : ""}</div>
+      <div style="color:rgba(255,255,255,0.72)">${escapeHtml(edgeLabel(edge.type))}${provenance ? ` · ${escapeHtml(provenance)}` : ""}</div>
     </div>`;
   };
 
@@ -603,7 +618,7 @@ export default function KnowledgeGraphView({
     (topic ? 1 : 0);
 
   const scopeLabel =
-    scope === "global" ? "Whole institute" : data?.scope?.label || "Loading…";
+    scope === "global" ? ui.scopeWhole : data?.scope?.label || ui.loading;
   const graphHeight = compact ? "min-h-[560px] h-[64vh]" : "min-h-[620px] h-[calc(100vh-15rem)]";
 
   return (
@@ -611,27 +626,32 @@ export default function KnowledgeGraphView({
       <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
         <div>
           <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight text-blue-600 dark:text-yellow-400">
-            {title}
+            {heading}
           </h1>
           <p className="mt-1 max-w-3xl text-sm text-slate-600 dark:text-slate-400">
-            {subtitle}
+            {subheading}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2 text-xs">
           {data?.scope?.kind === "laboratory" && (
             <span className="rounded-full border border-gray-200 bg-white px-3 py-1 text-gray-600 dark:border-gray-700 dark:bg-slate-900 dark:text-gray-300">
-              {data.scope.meta?.memberCount || 0} members ·{" "}
-              {data.scope.meta?.publicationCount || 0} papers
+              {t("membersPapers", {
+                count: data.scope.meta?.memberCount || 0,
+                papers: data.scope.meta?.publicationCount || 0,
+              })}
             </span>
           )}
           {data?.stats && (
             <span className="rounded-full border border-gray-200 bg-white px-3 py-1 text-gray-600 dark:border-gray-700 dark:bg-slate-900 dark:text-gray-300">
-              {data.stats.returnedNodes} nodes · {data.stats.returnedEdges} links
+              {t("nodesLinks", {
+                nodes: data.stats.returnedNodes,
+                links: data.stats.returnedEdges,
+              })}
             </span>
           )}
           {loading && (
             <span className="rounded-full bg-amber-100 px-3 py-1 font-medium text-amber-800 dark:bg-amber-950/40 dark:text-amber-300">
-              Updating…
+              {ui.updating}
             </span>
           )}
         </div>
@@ -641,12 +661,12 @@ export default function KnowledgeGraphView({
         <div className="border-b border-gray-200 p-3 dark:border-gray-800">
           <div className="flex flex-col gap-2 xl:flex-row xl:items-center">
             <label className="relative block flex-1">
-              <span className="sr-only">Search the knowledge graph</span>
+              <span className="sr-only">{ui.searchLabel}</span>
               <FaSearch className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
               <input
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
-                placeholder="Search people, publications, labs, projects, or topics…"
+                placeholder={ui.searchPlaceholder}
                 className="w-full rounded-xl border border-gray-200 bg-gray-50 py-2.5 pl-9 pr-9 text-sm text-gray-900 outline-none transition focus:border-blue-400 focus:bg-white dark:border-gray-700 dark:bg-slate-900 dark:text-gray-100 dark:focus:border-yellow-500/60"
               />
               {query && (
@@ -654,7 +674,7 @@ export default function KnowledgeGraphView({
                   type="button"
                   onClick={() => setQuery("")}
                   className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-1 text-gray-400 hover:bg-gray-200 hover:text-gray-600 dark:hover:bg-slate-800 dark:hover:text-gray-200"
-                  aria-label="Clear search"
+                  aria-label={ui.clearSearch}
                 >
                   <FaTimes />
                 </button>
@@ -672,7 +692,7 @@ export default function KnowledgeGraphView({
               aria-expanded={showFilters}
             >
               <FaFilter />
-              Filters
+              {ui.filters}
               {activeFilterCount > 0 && (
                 <span className="rounded-full bg-blue-600 px-1.5 text-[10px] font-bold text-white dark:bg-yellow-500 dark:text-slate-950">
                   {activeFilterCount}
@@ -682,7 +702,7 @@ export default function KnowledgeGraphView({
           </div>
 
           <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
-            <span className="text-gray-500 dark:text-gray-400">Scope</span>
+            <span className="text-gray-500 dark:text-gray-400">{ui.scope}</span>
             <span className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-gray-200 bg-gray-50 px-2.5 py-1 font-medium text-gray-700 dark:border-gray-700 dark:bg-slate-900 dark:text-gray-200">
               <span className="truncate">{scopeLabel}</span>
               {!fixedScope && scope !== "global" && (
@@ -690,8 +710,8 @@ export default function KnowledgeGraphView({
                   type="button"
                   onClick={clearScope}
                   className="rounded-full p-0.5 text-gray-400 transition hover:bg-gray-200 hover:text-gray-700 dark:hover:bg-slate-800 dark:hover:text-gray-100"
-                  aria-label="Clear scope"
-                  title="Clear scope"
+                  aria-label={ui.clearScope}
+                  title={ui.clearScope}
                 >
                   <FaTimes className="text-[10px]" />
                 </button>
@@ -720,7 +740,7 @@ export default function KnowledgeGraphView({
                       style={active ? { backgroundColor: meta.color } : undefined}
                     >
                       <TypeIcon aria-hidden="true" />
-                      {meta.label}
+                      {typeLabel(type)}
                       {count != null && <span className="opacity-70">{count}</span>}
                     </button>
                   );
@@ -729,21 +749,19 @@ export default function KnowledgeGraphView({
 
               {!types.includes("publication") && (
                 <p className="text-[11px] leading-relaxed text-gray-500 dark:text-gray-400">
-                  Publications are hidden. Remaining links come from membership,
-                  projects, teams, and departments; topics need publications to
-                  appear, so they stay out of this view.
+                  {ui.publicationsHidden}
                 </p>
               )}
 
               <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
                 <label className="text-xs font-medium text-gray-600 dark:text-gray-400">
-                  From year
+                  {ui.fromYear}
                   <select
                     value={yearMin}
                     onChange={(event) => setYearMin(event.target.value)}
                     className="mt-1 w-full rounded-lg border border-gray-200 bg-white px-2 py-1.5 text-sm text-gray-800 dark:border-gray-700 dark:bg-slate-950 dark:text-gray-200"
                   >
-                    <option value="">Any</option>
+                    <option value="">{ui.any}</option>
                     {(data?.graphOptions?.years || facets.years || []).map(
                       (entry) => {
                         const year = typeof entry === "object" ? entry.value : entry;
@@ -757,13 +775,13 @@ export default function KnowledgeGraphView({
                   </select>
                 </label>
                 <label className="text-xs font-medium text-gray-600 dark:text-gray-400">
-                  To year
+                  {ui.toYear}
                   <select
                     value={yearMax}
                     onChange={(event) => setYearMax(event.target.value)}
                     className="mt-1 w-full rounded-lg border border-gray-200 bg-white px-2 py-1.5 text-sm text-gray-800 dark:border-gray-700 dark:bg-slate-950 dark:text-gray-200"
                   >
-                    <option value="">Any</option>
+                    <option value="">{ui.any}</option>
                     {(data?.graphOptions?.years || facets.years || []).map(
                       (entry) => {
                         const year = typeof entry === "object" ? entry.value : entry;
@@ -777,13 +795,13 @@ export default function KnowledgeGraphView({
                   </select>
                 </label>
                 <label className="text-xs font-medium text-gray-600 dark:text-gray-400">
-                  Laboratory
+                  {ui.laboratory}
                   <select
                     value={lab}
                     onChange={(event) => setLab(event.target.value)}
                     className="mt-1 w-full rounded-lg border border-gray-200 bg-white px-2 py-1.5 text-sm text-gray-800 dark:border-gray-700 dark:bg-slate-950 dark:text-gray-200"
                   >
-                    <option value="">All laboratories</option>
+                    <option value="">{ui.allLaboratories}</option>
                     {(data?.graphOptions?.labs || facets.labs || []).map((entry) => (
                       <option key={entry.value} value={entry.value}>
                         {entry.label}
@@ -792,13 +810,13 @@ export default function KnowledgeGraphView({
                   </select>
                 </label>
                 <label className="text-xs font-medium text-gray-600 dark:text-gray-400">
-                  Department
+                  {ui.department}
                   <select
                     value={department}
                     onChange={(event) => setDepartment(event.target.value)}
                     className="mt-1 w-full rounded-lg border border-gray-200 bg-white px-2 py-1.5 text-sm text-gray-800 dark:border-gray-700 dark:bg-slate-950 dark:text-gray-200"
                   >
-                    <option value="">All departments</option>
+                    <option value="">{ui.allDepartments}</option>
                     {(data?.graphOptions?.departments || facets.departments || []).map(
                       (entry) => (
                         <option key={entry.value} value={entry.value}>
@@ -809,13 +827,13 @@ export default function KnowledgeGraphView({
                   </select>
                 </label>
                 <label className="text-xs font-medium text-gray-600 dark:text-gray-400">
-                  Project
+                  {ui.project}
                   <select
                     value={project}
                     onChange={(event) => setProject(event.target.value)}
                     className="mt-1 w-full rounded-lg border border-gray-200 bg-white px-2 py-1.5 text-sm text-gray-800 dark:border-gray-700 dark:bg-slate-950 dark:text-gray-200"
                   >
-                    <option value="">All projects</option>
+                    <option value="">{ui.allProjects}</option>
                     {(data?.graphOptions?.projects || []).map((entry) => (
                       <option key={entry.value} value={entry.value}>
                         {entry.label}
@@ -824,13 +842,13 @@ export default function KnowledgeGraphView({
                   </select>
                 </label>
                 <label className="text-xs font-medium text-gray-600 dark:text-gray-400">
-                  Topic
+                  {ui.topic}
                   <select
                     value={topic}
                     onChange={(event) => setTopic(event.target.value)}
                     className="mt-1 w-full rounded-lg border border-gray-200 bg-white px-2 py-1.5 text-sm text-gray-800 dark:border-gray-700 dark:bg-slate-950 dark:text-gray-200"
                   >
-                    <option value="">All topics</option>
+                    <option value="">{ui.allTopics}</option>
                     {(data?.graphOptions?.topics || facets.topics || []).map(
                       (entry) => (
                         <option
@@ -856,11 +874,10 @@ export default function KnowledgeGraphView({
                     />
                     <span>
                       <span className="font-medium text-gray-700 dark:text-gray-200">
-                        Similar papers
+                        {ui.similarPapers}
                       </span>
                       <span className="block text-[11px] leading-snug text-gray-500 dark:text-gray-400">
-                        Add links between papers with related content, even when
-                        they share no authors or topics.
+                        {ui.similarPapersHint}
                       </span>
                     </span>
                   </label>
@@ -874,10 +891,10 @@ export default function KnowledgeGraphView({
                       />
                       <span>
                         <span className="font-medium text-gray-700 dark:text-gray-200">
-                          External co-authors
+                          {ui.externalCoauthors}
                         </span>
                         <span className="block text-[11px] leading-snug text-gray-500 dark:text-gray-400">
-                          Include authors from outside this laboratory.
+                          {ui.externalCoauthorsHint}
                         </span>
                       </span>
                     </label>
@@ -888,7 +905,7 @@ export default function KnowledgeGraphView({
                   onClick={clearFilters}
                   className="self-start font-semibold text-blue-600 hover:underline dark:text-yellow-400"
                 >
-                  Clear filters
+                  {ui.clearFilters}
                 </button>
               </div>
             </div>
@@ -904,14 +921,14 @@ export default function KnowledgeGraphView({
         <div className="border-b border-gray-200 dark:border-gray-800">
           <div className="flex items-center justify-between px-4 py-2.5">
             <div className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
-              {data?.stats?.matchCount || 0} matches
+              {t("matches", { count: data?.stats?.matchCount || 0 })}
             </div>
             {data?.truncated && (
               <span
-                title="Large result sets are bounded. Open a node and choose Scope to see all links."
+                title={ui.viewLimitedTitle}
                 className="text-[10px] font-medium text-amber-600 dark:text-amber-400"
               >
-                view limited
+                {ui.viewLimited}
               </span>
             )}
           </div>
@@ -922,6 +939,7 @@ export default function KnowledgeGraphView({
               nodeById={nodeById}
               onSelect={focusNode}
               selectedId={selectedId}
+              ui={ui}
             />
           </div>
         </div>
@@ -966,16 +984,16 @@ export default function KnowledgeGraphView({
                 <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 p-8 text-center text-sm text-white/50">
                   <FaInfoCircle className="text-2xl text-white/30" />
                   {loading ? (
-                    <p>Loading the knowledge graph…</p>
+                    <p>{ui.loadingGraph}</p>
                   ) : (
                     <>
-                      <p>No nodes match this view.</p>
+                      <p>{ui.noNodes}</p>
                       <button
                         type="button"
                         onClick={clearFilters}
                         className="text-xs font-semibold text-amber-300 hover:underline"
                       >
-                        Clear filters
+                        {ui.clearFilters}
                       </button>
                     </>
                   )}
@@ -986,7 +1004,7 @@ export default function KnowledgeGraphView({
             <div className="pointer-events-none absolute left-4 top-3 z-10 hidden max-w-sm text-white/80 sm:block">
               <div className="text-sm font-semibold">{scopeLabel}</div>
               <div className="text-[11px] text-white/45">
-                Drag to pan · scroll to zoom · hover for labels · click to inspect
+                {ui.dragHint}
               </div>
             </div>
 
@@ -995,8 +1013,8 @@ export default function KnowledgeGraphView({
                 type="button"
                 onClick={() => fgRef.current?.zoomToFit(400, 60)}
                 className="rounded p-2 text-white/70 hover:bg-white/10 hover:text-white"
-                aria-label="Fit graph"
-                title="Fit graph"
+                aria-label={ui.fitGraph}
+                title={ui.fitGraph}
               >
                 <FaCompress />
               </button>
@@ -1007,8 +1025,8 @@ export default function KnowledgeGraphView({
                   if (graph) graph.zoom(graph.zoom() * 1.35, 250);
                 }}
                 className="rounded p-2 text-white/70 hover:bg-white/10 hover:text-white"
-                aria-label="Zoom in"
-                title="Zoom in"
+                aria-label={ui.zoomIn}
+                title={ui.zoomIn}
               >
                 <FaExpandArrowsAlt />
               </button>
@@ -1020,12 +1038,12 @@ export default function KnowledgeGraphView({
                 onClick={() => setShowLegend((current) => !current)}
                 className="rounded-md border border-white/15 bg-black/50 px-2.5 py-1.5 text-[11px] font-medium text-white/70 backdrop-blur hover:text-white"
               >
-                {showLegend ? "Hide" : "Show"} legend
+                {showLegend ? ui.hideLegend : ui.showLegend}
               </button>
               {showLegend && (
                 <div className="mt-2 w-56 rounded-md border border-white/10 bg-[#0b1220]/95 p-3 text-[11px] text-white/70 backdrop-blur">
                   <div className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-white/35">
-                    Nodes
+                    {ui.legendNodes}
                   </div>
                   <ul className="space-y-1">
                     {TYPE_ORDER.map((type) => (
@@ -1040,12 +1058,12 @@ export default function KnowledgeGraphView({
                           }`}
                           style={{ backgroundColor: NODE_META[type].color }}
                         />
-                        {NODE_META[type].label}
+                        {typeLabel(type)}
                       </li>
                     ))}
                   </ul>
                   <div className="mb-1 mt-3 text-[10px] font-semibold uppercase tracking-wide text-white/35">
-                    Links
+                    {ui.legendLinks}
                   </div>
                   <ul className="space-y-1">
                     {Object.entries(EDGE_META).map(([type, meta]) => (
@@ -1054,7 +1072,7 @@ export default function KnowledgeGraphView({
                           className="inline-block h-0.5 w-4"
                           style={{ backgroundColor: meta.color }}
                         />
-                        {meta.label}
+                        {edgeLabel(type)}
                       </li>
                     ))}
                   </ul>
@@ -1066,6 +1084,7 @@ export default function KnowledgeGraphView({
               <NodePanel
                 node={selectedNode}
                 neighbors={selectedNeighbors}
+                ui={ui}
                 onClose={() => setSelectedId(null)}
                 onSelectNeighbor={focusNode}
                 onScope={(node) => {
@@ -1110,7 +1129,7 @@ export default function KnowledgeGraphView({
   );
 }
 
-function ResultList({ data, nodeById, onSelect, selectedId }) {
+function ResultList({ data, nodeById, onSelect, selectedId, ui }) {
   if (!data) {
     return (
       <div className="flex gap-2">
@@ -1128,7 +1147,7 @@ function ResultList({ data, nodeById, onSelect, selectedId }) {
   if (!matches.length) {
     return (
       <div className="p-6 text-center text-sm text-gray-500 dark:text-gray-400">
-        No entities match this view. Try another search or clear the filters.
+        {ui.noEntities}
       </div>
     );
   }
@@ -1161,15 +1180,15 @@ function ResultList({ data, nodeById, onSelect, selectedId }) {
                     {node.label}
                   </span>
                   <span className="shrink-0 rounded bg-gray-100 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-gray-500 dark:bg-slate-800 dark:text-gray-400">
-                    {meta.singular}
+                    {ui.types[node.type]?.singular ?? node.type}
                   </span>
                 </span>
                 <span className="mt-0.5 line-clamp-2 block text-xs text-gray-500 dark:text-gray-400">
-                  {node.subtitle}
+                  {localizeNodeSubtitle(node, ui)}
                 </span>
                 {match.reason && (
                   <span className="mt-0.5 block text-[10px] text-gray-400 dark:text-gray-500">
-                    {match.reason}
+                    {localizeMatchReason(match.reason, ui)}
                   </span>
                 )}
               </span>
@@ -1177,12 +1196,12 @@ function ResultList({ data, nodeById, onSelect, selectedId }) {
                 <span className="mt-1 flex shrink-0 flex-col items-end gap-1 text-[9px] font-semibold uppercase tracking-wide">
                   {node.flags.explicit && (
                     <span className="rounded bg-amber-100 px-1 py-0.5 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300">
-                      lab
+                      {ui.flagLab}
                     </span>
                   )}
                   {node.flags.memberAuthored && (
                     <span className="rounded bg-emerald-100 px-1 py-0.5 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300">
-                      author
+                      {ui.flagAuthor}
                     </span>
                   )}
                 </span>
@@ -1198,6 +1217,7 @@ function ResultList({ data, nodeById, onSelect, selectedId }) {
 function NodePanel({
   node,
   neighbors,
+  ui,
   onClose,
   onSelectNeighbor,
   onScope,
@@ -1212,24 +1232,24 @@ function NodePanel({
         <div className="min-w-0">
           <div className="flex items-center gap-2 text-[10px] font-semibold uppercase tracking-wide text-white/40">
             <MetaIcon aria-hidden="true" style={{ color: meta.color }} />
-            {meta.singular}
+            {ui.types[node.type]?.singular ?? node.type}
           </div>
           <h2 className="mt-1 break-words text-lg font-semibold leading-tight">
             {node.label}
           </h2>
           {node.subtitle && (
-            <p className="mt-1 text-xs text-white/55">{node.subtitle}</p>
+            <p className="mt-1 text-xs text-white/55">{localizeNodeSubtitle(node, ui)}</p>
           )}
           {node.flags && (
             <div className="mt-2 flex flex-wrap gap-1 text-[9px] font-semibold uppercase tracking-wide">
               {node.flags.explicit && (
                 <span className="rounded bg-amber-500/15 px-1.5 py-0.5 text-amber-300">
-                  explicit lab paper
+                  {ui.panelExplicit}
                 </span>
               )}
               {node.flags.memberAuthored && (
                 <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 text-emerald-300">
-                  member-authored
+                  {ui.panelMemberAuthored}
                 </span>
               )}
             </div>
@@ -1239,33 +1259,38 @@ function NodePanel({
           type="button"
           onClick={onClose}
           className="rounded p-1.5 text-white/50 hover:bg-white/10 hover:text-white"
-          aria-label="Close details"
+          aria-label={ui.closeDetails}
         >
           <FaTimes />
         </button>
       </div>
 
       <div className="grid grid-cols-2 gap-2 border-b border-white/10 p-4 text-center">
-        <Stat label="Connections" value={neighbors.length} />
+        <Stat label={ui.connections} value={neighbors.length} />
         {node.type === "person" ? (
-          <Stat label="Publications" value={node.metrics?.publicationCount || 0} />
+          <Stat label={ui.publications} value={node.metrics?.publicationCount || 0} />
         ) : node.type === "publication" ? (
-          <Stat label="Year" value={node.meta?.year || "—"} />
+          <Stat label={ui.year} value={node.meta?.year || "—"} />
         ) : (
-          <Stat label="Type" value={meta.singular} />
+          <Stat label={ui.type} value={ui.types[node.type]?.singular ?? node.type} />
         )}
         {node.type === "publication" && (
-          <Stat label="Citations" value={node.meta?.citedBy || 0} />
+          <Stat label={ui.citations} value={node.meta?.citedBy || 0} />
         )}
         {node.type === "publication" && (
-          <Stat label="Graph" value={node.meta?.graphEligible ? "eligible" : "reference"} />
+          <Stat
+            label={ui.graph}
+            value={node.meta?.graphEligible ? ui.eligible : ui.reference}
+          />
         )}
       </div>
 
       {node.metrics?.degree > neighbors.length && (
         <p className="border-b border-white/10 px-4 py-2 text-[11px] text-white/40">
-          {node.metrics.degree} connections in the full graph · showing{" "}
-          {neighbors.length} in this view
+          {formatGraphText(ui.connectionsFull, {
+            degree: node.metrics.degree,
+            shown: neighbors.length,
+          })}
         </p>
       )}
 
@@ -1275,23 +1300,23 @@ function NodePanel({
             href={node.href}
             className="rounded-md bg-white px-3 py-1.5 text-xs font-semibold text-slate-950 hover:bg-white/90"
           >
-            Open page
+            {ui.openPage}
           </Link>
         )}
         {canScope && (
           <button
             type="button"
             onClick={() => onScope(node)}
-            title="Rebuild the graph around this node and prioritise its direct connections."
+            title={ui.scopeTitle}
             className="rounded-md border border-white/20 px-3 py-1.5 text-xs font-semibold text-white/80 hover:bg-white/10"
           >
-            Scope to see all links
+            {ui.scopeButton}
           </button>
         )}
       </div>
 
       {node.type === "publication" && node.meta?.authorNames?.length > 0 && (
-        <Section title="Authors">
+        <Section title={ui.authors}>
           <p className="text-sm leading-relaxed text-white/70">
             {node.meta.authorNames.join(", ")}
           </p>
@@ -1299,7 +1324,7 @@ function NodePanel({
       )}
 
       {neighbors.length > 0 && (
-        <Section title={`Connected (${neighbors.length})`}>
+        <Section title={formatGraphText(ui.connected, { count: neighbors.length })}>
           <ul className="max-h-80 space-y-1 overflow-y-auto pr-1">
             {neighbors.map((neighbor) => {
               const neighborMeta = NODE_META[neighbor.type] || NODE_META.publication;
@@ -1316,7 +1341,7 @@ function NodePanel({
                     />
                     <span className="truncate">{neighbor.label}</span>
                     <span className="ml-auto shrink-0 text-[10px] uppercase tracking-wide text-white/35">
-                      {neighborMeta.singular}
+                      {ui.types[neighbor.type]?.singular ?? neighbor.type}
                     </span>
                   </button>
                 </li>

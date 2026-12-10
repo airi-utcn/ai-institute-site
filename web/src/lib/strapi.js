@@ -1913,6 +1913,10 @@ export async function getKnowledgeGraphSource() {
     fields: ['firstName', 'lastName', 'fullName', 'slug', 'type', 'title'],
   };
   const relationTopic = { fields: ['name', 'slug'] };
+  // Surface a Strapi outage instead of returning an empty graph. The public
+  // API treats a failed build as a server error, so callers never mistake an
+  // outage for "the institute has no connections".
+  const strict = { throwOnError: true };
 
   try {
     const [people, publications, laboratories, teams, projects, links, exclusions] =
@@ -1927,6 +1931,7 @@ export async function getKnowledgeGraphSource() {
           },
         },
         100,
+        strict,
       ),
       fetchAllEntries(
         '/publications',
@@ -1954,6 +1959,7 @@ export async function getKnowledgeGraphSource() {
           },
         },
         100,
+        strict,
       ),
       fetchAllEntries(
         '/laboratories',
@@ -1969,6 +1975,7 @@ export async function getKnowledgeGraphSource() {
           },
         },
         100,
+        strict,
       ),
       fetchAllEntries(
         '/teams',
@@ -1982,6 +1989,7 @@ export async function getKnowledgeGraphSource() {
           },
         },
         100,
+        strict,
       ),
       fetchAllEntries(
         '/projects',
@@ -1995,6 +2003,7 @@ export async function getKnowledgeGraphSource() {
           },
         },
         100,
+        strict,
       ),
       getGraphLinks(),
       fetchAllEntries(
@@ -2004,6 +2013,7 @@ export async function getKnowledgeGraphSource() {
           fields: ['label', 'openAlexId', 'doi', 'title', 'scope'],
         },
         100,
+        strict,
       ),
     ]);
 
@@ -2018,15 +2028,7 @@ export async function getKnowledgeGraphSource() {
     };
   } catch (error) {
     console.error('Failed to fetch knowledge graph source:', error);
-    return {
-      people: [],
-      publications: [],
-      laboratories: [],
-      teams: [],
-      projects: [],
-      links: [],
-      exclusions: [],
-    };
+    throw error;
   }
 }
 

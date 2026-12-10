@@ -9,6 +9,10 @@ let cache = {
   expiresAt: 0,
 };
 let inFlight = null;
+// Bumped whenever the snapshot is invalidated. A build that started before the
+// bump must not populate the cache afterwards, otherwise a revalidation that
+// lands mid-build would be undone when that build finishes.
+let generation = 0;
 
 async function buildSnapshot() {
   const source = await getKnowledgeGraphSource();
@@ -35,15 +39,23 @@ export async function getKnowledgeGraphSnapshot() {
 
   // Collapse concurrent cold requests into one Strapi crawl + graph build.
   if (!inFlight) {
-    inFlight = buildSnapshot().finally(() => {
-      inFlight = null;
-    });
+    const builtFor = generation;
+    let pending;
+    pending = buildSnapshot()
+      .then((graph) => ({ graph, builtFor }))
+      .finally(() => {
+        // A later invalidation may already have replaced this slot; only clear
+        // it if it still belongs to this build.
+        if (inFlight === pending) inFlight = null;
+      });
+    inFlight = pending;
   }
 
-  const graph = await inFlight;
+  const { graph, builtFor } = await inFlight;
 
-  // Do not cache a transient empty/failed build for five minutes.
-  if (graph.nodes?.length) {
+  // Do not cache a transient empty/failed build, and drop the result if the
+  // graph was invalidated while this build was running.
+  if (builtFor === generation && graph.nodes?.length) {
     cache = {
       graph,
       expiresAt: Date.now() + SNAPSHOT_TTL_MS,
@@ -55,4 +67,6 @@ export async function getKnowledgeGraphSnapshot() {
 
 export function clearKnowledgeGraphSnapshot() {
   cache = { graph: null, expiresAt: 0 };
+  inFlight = null;
+  generation += 1;
 }

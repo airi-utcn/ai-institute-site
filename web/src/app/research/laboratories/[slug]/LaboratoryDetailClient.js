@@ -1,10 +1,12 @@
 'use client';
 
 import Link from 'next/link';
+import dynamic from 'next/dynamic';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   FaArrowLeft,
   FaMapMarkerAlt,
+  FaNewspaper,
   FaUsers,
   FaCalendarAlt,
   FaEnvelope,
@@ -21,6 +23,7 @@ import {
   FaTags,
   FaFilePdf,
   FaBoxOpen,
+  FaSitemap,
 } from 'react-icons/fa';
 import VideoShowcase from '@/components/laboratory/VideoShowcase';
 import SponsorPlaque from '@/components/laboratory/SponsorPlaque';
@@ -46,7 +49,9 @@ const DEFAULT_TEXTS = {
   'tabs.people': 'People',
   'tabs.projects': 'Projects',
   'tabs.publications': 'Publications',
+  'tabs.graph': 'Graph',
   'tabs.results': 'Results',
+  'tabs.news': 'News',
   'tabs.schedule': 'Room schedule',
   'tabs.equipment': 'Equipment',
   'overview.about': 'About',
@@ -66,8 +71,11 @@ const DEFAULT_TEXTS = {
   'schedule.description':
     'Current and upcoming bookings for this room, as published in the UTCN timetable.',
   'publications.noPublications': 'No publications found for this laboratory.',
+  'graph.description':
+    'Connections between this laboratory’s people, their publications, and the topics they work on. Papers linked directly to the laboratory and papers authored by its members are both included.',
   'results.noResults': 'No results have been published for this laboratory yet.',
   'results.attachments': 'Attachments',
+  'news.noNews': 'No news has been published for this laboratory yet.',
   'themes.title': 'Research Themes',
 };
 
@@ -90,12 +98,33 @@ const EmptyState = ({ children }) => (
   </div>
 );
 
+function GraphLoading() {
+  const locale = useLocale();
+  return (
+    <div className="flex min-h-[560px] items-center justify-center rounded-2xl border border-gray-200 bg-gray-50 text-sm text-gray-500 dark:border-gray-800 dark:bg-slate-900 dark:text-gray-400">
+      {locale === 'ro'
+        ? 'Se încarcă graful laboratorului…'
+        : 'Loading the laboratory graph…'}
+    </div>
+  );
+}
+
+const KnowledgeGraphView = dynamic(
+  () => import('@/components/knowledge-graph/KnowledgeGraphView'),
+  {
+    ssr: false,
+    loading: () => <GraphLoading />,
+  },
+);
+
 export default function LaboratoryDetailClient({
   lab,
   pageData,
   teams = [],
   publications = [],
   results = [],
+  news = [],
+  graphHelp = null,
   initialTab = 'overview',
 }) {
   const [activeTab, setActiveTab] = usePageState('tab', initialTab);
@@ -151,10 +180,21 @@ export default function LaboratoryDetailClient({
       count: publications.length,
     },
     {
+      id: 'graph',
+      label: t('tabs.graph'),
+      icon: FaSitemap,
+    },
+    {
       id: 'results',
       label: t('tabs.results'),
       icon: FaCog,
       count: results.length,
+    },
+    {
+      id: 'news',
+      label: t('tabs.news'),
+      icon: FaNewspaper,
+      count: news.length,
     },
     {
       id: 'schedule',
@@ -504,7 +544,7 @@ export default function LaboratoryDetailClient({
                             Projects
                           </Link>
                           <Link
-                            href={`/research/publications?theme=${encodeURIComponent(theme.name)}`}
+                            href={`/research/publications?theme=${encodeURIComponent(theme.slug || theme.name)}`}
                             className="text-blue-600 dark:text-blue-400 hover:underline"
                           >
                             Publications
@@ -658,6 +698,36 @@ export default function LaboratoryDetailClient({
             </motion.div>
           )}
 
+          {activeTab === 'graph' && (
+            <motion.div
+              key="graph"
+              variants={containerVariants}
+              initial="hidden"
+              animate="show"
+              exit={{ opacity: 0 }}
+            >
+              <p className="mb-4 text-sm text-gray-500 dark:text-gray-400">
+                {t('graph.description')}
+              </p>
+              <KnowledgeGraphView
+                fixedScope={`laboratory:${lab.slug}`}
+                compact
+                syncUrl={false}
+                title={
+                  locale === 'ro'
+                    ? `Graful de cercetare al ${lab.title}`
+                    : `${lab.title} research graph`
+                }
+                subtitle={
+                  locale === 'ro'
+                    ? 'Membrii laboratorului, publicațiile lor și temele care îi conectează.'
+                    : 'Lab members, their publications, and the topics that connect them.'
+                }
+                help={graphHelp}
+              />
+            </motion.div>
+          )}
+
           {activeTab === 'results' && (
             <motion.div
               key="results"
@@ -706,6 +776,51 @@ export default function LaboratoryDetailClient({
                 </div>
               ) : (
                 <EmptyState>{t('results.noResults')}</EmptyState>
+              )}
+            </motion.div>
+          )}
+
+          {activeTab === 'news' && (
+            <motion.div
+              key="news"
+              variants={containerVariants}
+              initial="hidden"
+              animate="show"
+              exit={{ opacity: 0 }}
+            >
+              {news.length > 0 ? (
+                <div className="grid gap-4 md:grid-cols-2">
+                  {news.map((article) => {
+                    const section = article.category === 'award' ? 'awards' : 'news';
+
+                    return (
+                      <ContentCard
+                        key={article.slug}
+                        href={`/news&events/${section}/${encodeURIComponent(article.slug)}`}
+                        title={article.title}
+                        description={article.summary}
+                        image={article.image}
+                        imageSrcSet={article.imageSrcSet}
+                        imageAlt={article.imageAlt}
+                        focalPoint={article.focalPoint}
+                        className="block h-full focus-visible:ring-2 focus-visible:ring-blue-500"
+                        animate
+                        animationVariants={itemVariants}
+                      >
+                        {article.date && (
+                          <time dateTime={article.date.slice(0, 10)} className="mt-3 block text-sm text-muted">
+                            {new Date(article.date).toLocaleDateString(locale === 'ro' ? 'ro-RO' : 'en-US', {
+                              dateStyle: 'medium',
+                              timeZone: 'UTC',
+                            })}
+                          </time>
+                        )}
+                      </ContentCard>
+                    );
+                  })}
+                </div>
+              ) : (
+                <EmptyState>{t('news.noNews')}</EmptyState>
               )}
             </motion.div>
           )}

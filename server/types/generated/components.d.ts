@@ -100,6 +100,12 @@ export interface LayoutFooter extends Struct.ComponentSchema {
         };
       }> &
       Schema.Attribute.DefaultTo<'Romania'>;
+    contactEmail: Schema.Attribute.Email &
+      Schema.Attribute.SetPluginOptions<{
+        i18n: {
+          localized: true;
+        };
+      }>;
     contactTitle: Schema.Attribute.String &
       Schema.Attribute.SetPluginOptions<{
         i18n: {
@@ -128,6 +134,38 @@ export interface LayoutFooter extends Struct.ComponentSchema {
         };
       }> &
       Schema.Attribute.DefaultTo<'Dissemination'>;
+    eertisUrl: Schema.Attribute.String &
+      Schema.Attribute.SetPluginOptions<{
+        i18n: {
+          localized: true;
+        };
+      }>;
+    eutUrl: Schema.Attribute.String &
+      Schema.Attribute.SetPluginOptions<{
+        i18n: {
+          localized: true;
+        };
+      }>;
+    hideQuickLinks: Schema.Attribute.Boolean &
+      Schema.Attribute.SetPluginOptions<{
+        i18n: {
+          localized: true;
+        };
+      }> &
+      Schema.Attribute.DefaultTo<false>;
+    hideSocialLinks: Schema.Attribute.Boolean &
+      Schema.Attribute.SetPluginOptions<{
+        i18n: {
+          localized: true;
+        };
+      }> &
+      Schema.Attribute.DefaultTo<false>;
+    mapUrl: Schema.Attribute.String &
+      Schema.Attribute.SetPluginOptions<{
+        i18n: {
+          localized: true;
+        };
+      }>;
     projectsLabel: Schema.Attribute.String &
       Schema.Attribute.SetPluginOptions<{
         i18n: {
@@ -135,6 +173,12 @@ export interface LayoutFooter extends Struct.ComponentSchema {
         };
       }> &
       Schema.Attribute.DefaultTo<'Projects'>;
+    quickLinks: Schema.Attribute.Component<'layout.footer-quick-link', true> &
+      Schema.Attribute.SetPluginOptions<{
+        i18n: {
+          localized: true;
+        };
+      }>;
     quickLinksTitle: Schema.Attribute.String &
       Schema.Attribute.SetPluginOptions<{
         i18n: {
@@ -156,6 +200,50 @@ export interface LayoutFooter extends Struct.ComponentSchema {
         };
       }> &
       Schema.Attribute.DefaultTo<'Sitemap'>;
+    socialLinks: Schema.Attribute.Component<'layout.footer-social-link', true> &
+      Schema.Attribute.SetPluginOptions<{
+        i18n: {
+          localized: true;
+        };
+      }>;
+  };
+}
+
+export interface LayoutFooterQuickLink extends Struct.ComponentSchema {
+  collectionName: 'components_layout_footer_quick_links';
+  info: {
+    description: 'Label and destination for a footer quick link';
+    displayName: 'Footer quick link';
+    icon: 'link';
+  };
+  attributes: {
+    label: Schema.Attribute.String & Schema.Attribute.Required;
+    url: Schema.Attribute.String & Schema.Attribute.Required;
+  };
+}
+
+export interface LayoutFooterSocialLink extends Struct.ComponentSchema {
+  collectionName: 'components_layout_footer_social_links';
+  info: {
+    description: 'Social platform, destination, and optional accessible label';
+    displayName: 'Footer social link';
+    icon: 'link';
+  };
+  attributes: {
+    label: Schema.Attribute.String;
+    platform: Schema.Attribute.Enumeration<
+      [
+        'LinkedIn',
+        'Flickr',
+        'YouTube',
+        'GitHub',
+        'Hugging Face',
+        'Microsoft Teams',
+        'Other',
+      ]
+    > &
+      Schema.Attribute.Required;
+    url: Schema.Attribute.String & Schema.Attribute.Required;
   };
 }
 
@@ -859,6 +947,8 @@ declare module '@strapi/strapi' {
       'about.timeline-item': AboutTimelineItem;
       'event.participant': EventParticipant;
       'layout.footer': LayoutFooter;
+      'layout.footer-quick-link': LayoutFooterQuickLink;
+      'layout.footer-social-link': LayoutFooterSocialLink;
       'layout.navbar': LayoutNavbar;
       'project.contact-entry': ProjectContactEntry;
       'project.contact-info': ProjectContactInfo;

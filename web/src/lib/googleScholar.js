@@ -51,6 +51,9 @@ function writeCache(data) {
 // URL helpers
 // ---------------------------------------------------------------------------
 
+const SCHOLAR_USER_ID = /^[A-Za-z0-9_-]+$/;
+const SCHOLAR_HOST = /^scholar\.google\.(?:com|[a-z]{2}|(?:co|com)\.[a-z]{2})$/;
+
 /**
  * Extracts the Scholar user ID from a full profile URL.
  * e.g. https://scholar.google.com/citations?user=abcd1234&hl=en → "abcd1234"
@@ -58,7 +61,15 @@ function writeCache(data) {
 export function extractGoogleScholarUserId(url) {
   if (!url || typeof url !== "string") return "";
   try {
-    return new URL(url).searchParams.get("user") || "";
+    const profile = new URL(url);
+    if (
+      !/^https?:$/.test(profile.protocol) ||
+      !SCHOLAR_HOST.test(profile.hostname) ||
+      !/^\/citations\/?$/.test(profile.pathname)
+    ) return "";
+
+    const userId = profile.searchParams.get("user") || "";
+    return SCHOLAR_USER_ID.test(userId) ? userId : "";
   } catch {
     return "";
   }
@@ -74,32 +85,29 @@ export function buildGoogleScholarProfileUrl(userId) {
 
 /**
  * Resolves a Scholar profile URL from:
- *   1. person.scholarId  (dedicated Strapi field — most reliable)
- *   2. socialLinks array (label or URL matching)
+ *   1. person.scholarId (bare ID or full profile URL)
+ *   2. socialLinks array (preferring valid profiles labeled "Google Scholar")
  *
  * Returns an empty string if nothing is found.
  */
 export function resolveScholarUrl(person) {
-  // 1. Dedicated field
-  if (person?.scholarId) {
-    return buildGoogleScholarProfileUrl(person.scholarId.trim());
-  }
+  const scholarId = typeof person?.scholarId === "string" ? person.scholarId.trim() : "";
+  const userId = SCHOLAR_USER_ID.test(scholarId)
+    ? scholarId
+    : extractGoogleScholarUserId(scholarId);
+  if (userId) return buildGoogleScholarProfileUrl(userId);
 
-  // 2. socialLinks fallback
   const links = Array.isArray(person?.socialLinks) ? person.socialLinks : [];
-  const match =
-    links.find(
-      (l) =>
-        typeof l?.label === "string" &&
-        l.label.toLowerCase().includes("google scholar")
-    ) ||
-    links.find(
-      (l) =>
-        typeof l?.url === "string" &&
-        l.url.toLowerCase().includes("scholar.google.com")
-    );
-
-  return match?.url || "";
+  let fallbackId = "";
+  for (const link of links) {
+    const linkId = extractGoogleScholarUserId(link?.url);
+    if (!linkId) continue;
+    if (typeof link.label === "string" && link.label.toLowerCase().includes("google scholar")) {
+      return buildGoogleScholarProfileUrl(linkId);
+    }
+    fallbackId ||= linkId;
+  }
+  return buildGoogleScholarProfileUrl(fallbackId);
 }
 
 // ---------------------------------------------------------------------------
@@ -137,17 +145,11 @@ const FETCH_TIMEOUT_MS = 8000;
  * Returns 0 on any failure (network error, timeout, blocked, etc.).
  */
 async function fetchCitationCount(profileUrl) {
-  if (!profileUrl) return 0;
-
-  // Normalise: always use the canonical URL format.
-  const userId = extractGoogleScholarUserId(profileUrl);
-  const url = userId ? buildGoogleScholarProfileUrl(userId) : profileUrl;
-
   try {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
 
-    const response = await fetch(url, {
+    const response = await fetch(profileUrl, {
       method: "GET",
       headers: {
         "User-Agent":
@@ -195,14 +197,10 @@ export async function attachScholarCitationCounts(people = []) {
   const list = Array.isArray(people) ? people : [];
   if (list.length === 0) return [];
 
-  // Build a map of slug → Scholar URL for everyone who has one.
-  const urlMap = {};
-  for (const person of list) {
-    const url = resolveScholarUrl(person);
-    if (url) urlMap[person.slug] = url;
-  }
+  const profileUrls = list.map(resolveScholarUrl);
+  const uniqueUrls = [...new Set(profileUrls.filter(Boolean))];
 
-  if (Object.keys(urlMap).length === 0) {
+  if (uniqueUrls.length === 0) {
     // Nobody has a Scholar profile — skip all network work.
     return list.map((p) => ({
       ...p,
@@ -216,26 +214,18 @@ export async function attachScholarCitationCounts(people = []) {
   const now = Date.now();
   const cacheIsValid = now - cache.updatedAt < CACHE_TTL_MS;
 
-  // Decide which profiles need a fresh fetch.
-  const toFetch = Object.entries(urlMap).filter(
-    ([slug]) => !cacheIsValid || cache.data[slug] === undefined
-  );
+  // Key counts by profile URL so a corrected profile can bypass an old count.
+  const freshData = cacheIsValid ? { ...cache.data } : {};
+  const toFetch = uniqueUrls.filter((url) => freshData[url] === undefined);
 
   // Fetch missing profiles in parallel (with a concurrency cap of 5).
   const CONCURRENCY = 5;
-  const freshData = { ...cache.data };
 
   for (let i = 0; i < toFetch.length; i += CONCURRENCY) {
     const batch = toFetch.slice(i, i + CONCURRENCY);
-    const results = await Promise.all(
-      batch.map(async ([slug, url]) => {
-        const count = await fetchCitationCount(url);
-        return [slug, count];
-      })
-    );
-    for (const [slug, count] of results) {
-      freshData[slug] = count;
-    }
+    await Promise.all(batch.map(async (url) => {
+      freshData[url] = await fetchCitationCount(url);
+    }));
   }
 
   // Persist updated cache (only if we fetched anything new).
@@ -244,9 +234,9 @@ export async function attachScholarCitationCounts(people = []) {
   }
 
   // Attach results to each person.
-  return list.map((person) => ({
+  return list.map((person, index) => ({
     ...person,
-    googleScholarUrl: urlMap[person.slug] || "",
-    scholarCitationCount: freshData[person.slug] ?? 0,
+    googleScholarUrl: profileUrls[index],
+    scholarCitationCount: freshData[profileUrls[index]] ?? 0,
   }));
 }

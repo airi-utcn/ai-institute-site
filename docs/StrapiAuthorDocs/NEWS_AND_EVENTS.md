@@ -29,13 +29,13 @@ You can save an incomplete draft at any time. To **publish**, a news item needs 
 - **Published Date**
 - **Hero Image**
 - at least one **Related Department**
-- at least one **Related Project**
 - at least one **Featured Person**
 - an **Author** (a Person entry)
 
 If one is missing, Publish fails and the error names the field. Title and summary are filled in for
 each language. Hero image and date are shared by all languages. The related departments, projects,
-people and author are set in each language (see [Shared and per-language fields](#shared-and-per-language-fields)).
+laboratories, people and author are set in each language (see
+[Shared and per-language fields](#shared-and-per-language-fields)).
 
 ### Other fields
 
@@ -46,6 +46,8 @@ people and author are set in each language (see [Shared and per-language fields]
   text, Media, Slider or Quote. See [Content blocks](./CONTENT_MANAGER_BASICS.md#content-blocks-and-media).
 - **Gallery** holds extra images.
 - **Link URL** is an optional external link, for example to a press article.
+- **Related Projects** and **Related Laboratories** are optional. A published item linked to a
+  laboratory appears in the **News** tab on that laboratory's page.
 
 ## Events
 

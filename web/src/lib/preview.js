@@ -99,6 +99,7 @@ export const ALLOWED_STATIC_PATHS = new Set([
   '/',
   '/about',
   '/about/leadership',
+  '/about/procedures-regulations',
   '/collaborators',
   '/contact',
   '/engagement',

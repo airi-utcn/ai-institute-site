@@ -8,6 +8,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Knowledge graph query interface and laboratory graph**:
+  - `/search/knowledge-graph` is now a faceted, URL-shareable explorer over people, publications, laboratories, projects, teams, departments, and research topics.
+  - Supports text search, type/year/lab/department/project/topic filters, node inspection, and scope narrowing.
+  - The current scope is shown below the search bar and can be cleared from there; the similarity and external co-author toggles explain what they add.
+  - Dense views stay readable: publications use square markers and only show their labels on hover, while people use a distinct colour and structural anchors and macro topics keep their labels.
+  - Node-type filters now control the graph itself; hiding publications shows the membership, project, team, and department network, and removed types are also left out of the context added around each match.
+  - Bounded graph views keep the scope root and every visible node connected: structural links outrank topic tags when the edge limit is reached, department scopes include their affiliated teams, projects, and laboratories, and the inspector distinguishes visible from total connections.
+  - The bounded-view note is now a **How the graph works** card explaining the per-view limits, ranking, and the paper-graph alternative. Its button label, title, and Markdown body are editable and localized on the Search Page single type.
+  - New `GET /api/knowledge-graph` returns a bounded, cached projection with published content only; preview sessions bypass the shared cache.
+  - Laboratory pages have a new **Graph** tab showing the union of explicitly linked publications and papers authored by the laboratory's members, with optional similarity and external co-author overlays.
 - **Richer publication details and author credits**:
   - Ordered author credits that link AIRi profiles or keep external authors publication-only, with publication-specific affiliations.
   - Author portraits on publication detail pages and automatic synchronization of linked credits into the Authors relation.
@@ -51,6 +61,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Updated [`SETUP.md`](./SETUP.md) with i18n migration instructions for local and Docker development.
 
 ### Changed
+- **Publications listing rework**:
+  - The publications page now uses server-side pagination (25 per page), search, filtering and sorting through shareable URL query parameters.
+  - Only the current page is fetched and serialized; the filter sidebar, result counts, empty/error states and pagination were rebuilt.
+  - The search field keeps its own debounced draft state, so typing no longer re-renders the filter lists or gets overwritten by in-flight navigations.
+  - Added `research-page` Strapi fields and i18n migration mappings for all publication listing labels.
+- **Publication and department page performance**:
+  - Publication listings now request only the columns they render, dropping embedding vectors, raw import metadata and other unused fields from Strapi responses.
+  - Raw Strapi records are no longer serialized into the browser payload for transformed content.
+  - Publication collections use the Next.js Data Cache again instead of bypassing it, and cold renders fetch known pages in small parallel batches.
+  - Cached Strapi fetches carry resource tags so the revalidation webhook can invalidate every route that uses a changed collection.
+  - The sitemap is generated on demand from hourly-cached slug collections, so a production build no longer needs Strapi to be reachable and crawlers never receive a static-only sitemap.
 - **Frontend Architecture**:
   - Replaced static file-based localization across all routes with dynamic server-side and client-side Strapi CMS data fetching.
   - `RootLayout` (`web/src/app/layout.js`) dynamically reads `NEXT_LOCALE` cookie and passes localized `global` navigation and footer data to all child components.
@@ -64,3 +85,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Removed `web/next.config.mjs` Next-Intl plugin wrapper.
   - Removed legacy configuration file `web/src/i18n.js`.
   - Deleted static JSON translation files from `web/src/messages/`.
+
+### Fixed
+- **Publication listing regressions**:
+  - Research-theme cards and laboratory/search links now pass theme slugs; legacy name-based `?theme=` URLs still resolve case-insensitively.
+  - Source filtering treats publications without an explicit `sourceKind` as manual, matching the badge they render.
+  - Citation counts flow through the detail transform again, and legacy `NULL` counts are backfilled so "Most cited" sorts highest-first.
+  - Publication author filter options come from actual authors and author credits instead of the whole people directory.
+  - A failed Strapi request now shows the retry state instead of the empty state, and failed facet builds are no longer cached as empty lists for an hour.
+  - The publication search clear control uses its own localized `Clear search` label.
+  - Regenerated Strapi content-type definitions for the new `research-page` publication labels.

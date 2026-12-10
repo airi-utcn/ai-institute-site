@@ -10,12 +10,10 @@ import DepartmentsClient from "./DepartmentsClient";
 import {
   getDepartments,
   getProjects,
-  getPublications,
   getStaff,
   getSingleType,
   transformDepartmentData,
   transformProjectData,
-  transformPublicationData,
   transformStaffData,
 } from "@/lib/strapi";
 
@@ -23,25 +21,26 @@ export default async function ResearchPage() {
   const cookieStore = await cookies();
   const locale = cookieStore.get("NEXT_LOCALE")?.value || "en";
 
-  const [staffData, departmentData, projectsData, publicationsData, pageData] = await Promise.all([
+  const [staffData, departmentData, projectsData, pageData] = await Promise.all([
     getStaff(),
     getDepartments({ slim: true, locale }),
     getProjects({ locale }),
-    getPublications({ locale }),
     getSingleType("departments-page", locale),
   ]);
 
-  const staff = transformStaffData(staffData);
+  // The directory only counts members and projects per department.
+  const staff = transformStaffData(staffData).map(({ department, departmentInfo }) => ({
+    department,
+    departmentInfo: departmentInfo?.slug ? { slug: departmentInfo.slug } : null,
+  }));
   const departments = transformDepartmentData(departmentData);
-  const projects = transformProjectData(projectsData);
-  const publications = transformPublicationData(publicationsData);
+  const projects = transformProjectData(projectsData).map(({ domain }) => ({ domain }));
 
   return (
     <DepartmentsClient
       staffData={staff}
       departments={departments}
       projects={projects}
-      publications={publications}
       pageData={pageData}
     />
   );

@@ -98,6 +98,19 @@ chooses a category and republishes them.
 ## Research themes
 
 Open **Content Manager → Research Theme**. Themes are listed on `/research/themes` and used to group
-projects and publications. Each theme has a **Name**, a **Summary**, a **Color** and links to
-**Projects** and **Publications**. Linking a theme from a project or publication is enough. You
-don't need to link it from both sides.
+projects and publications. Set **Category** to Basic Research (`basicResearch`) or Applied
+Research (`appliedResearch`) to place the theme in the corresponding section. The category is
+shared across languages. Published themes with an empty category appear under **Themes awaiting
+categorization** until an editor assigns a category and republishes them.
+
+Each theme has a **Name**, a **Summary**, a **Color** and links to **Projects** and
+**Publications**. Linking a theme from a project or publication is enough.
+
+To translate the page text, open **Content Manager → Research Page** and select
+the target language. Edit the themes title, subtitle, category headings, empty
+category message, and project and publication button labels, then publish that
+language. The title and subtitle also supply the page metadata. The page has
+default copy in every language offered by the site. A localized Strapi entry
+can override these defaults field by field. Older entries that still contain
+the default English title use the translated title.
+Translate individual names and summaries under **Research Theme**.

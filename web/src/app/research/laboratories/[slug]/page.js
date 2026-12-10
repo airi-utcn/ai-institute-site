@@ -7,9 +7,11 @@ import {
   getLaboratoryBySlug,
   getLaboratoryResults,
   getLaboratoryTeams,
+  getNewsArticles,
   getPublications,
   transformLaboratoryData,
-  transformPublicationData,
+  transformNewsData,
+  transformPublicationListData,
   transformResultData,
   transformTeamData,
   getSingleType,
@@ -51,12 +53,18 @@ export default async function LaboratoryPage({ params, searchParams }) {
   const cookieStore = await cookies();
   const locale = cookieStore.get("NEXT_LOCALE")?.value || "en";
 
-  const [labData, teamsData, publicationsData, resultsData, pageData] = await Promise.all([
-    getLaboratoryBySlug(slug, locale),
+  const labDataPromise = getLaboratoryBySlug(slug, locale);
+  const [labData, teamsData, publicationsData, resultsData, newsData, pageData, searchData] = await Promise.all([
+    labDataPromise,
     getLaboratoryTeams(slug),
     getPublications({ laboratorySlug: slug, locale }),
     getLaboratoryResults(slug, locale),
+    labDataPromise.then((entry) => entry ? getNewsArticles({
+      locale: entry._isFallback ? "en" : locale,
+      filters: { relatedLaboratories: { slug: { $eq: slug } } },
+    }) : []),
     getSingleType("laboratories-page", locale),
+    getSingleType("search-page", locale),
   ]);
 
   if (!labData) {
@@ -65,12 +73,19 @@ export default async function LaboratoryPage({ params, searchParams }) {
 
   const lab = transformLaboratoryData([labData])[0];
   const teams = transformTeamData(teamsData).filter((team) => !team.isArchived);
-  const publications = transformPublicationData(publicationsData);
+  const publications = transformPublicationListData(publicationsData);
   const results = transformResultData(resultsData).filter((result) => result.slug);
+  const news = transformNewsData(newsData).filter((article) => article.slug);
+
+  const graphHelp = {
+    label: searchData?.graphHelpLabel,
+    title: searchData?.graphHelpTitle,
+    body: searchData?.graphHelpBody,
+  };
 
   return (
     <>
-      <FallbackDisclaimer isFallback={lab._isFallback || pageData?._isFallback} />
+      <FallbackDisclaimer isFallback={lab._isFallback || pageData?._isFallback || searchData?._isFallback} />
       {typeof laboratoryJsonLd === "function" && (
         <JsonLd data={laboratoryJsonLd(lab)} />
       )}
@@ -80,7 +95,9 @@ export default async function LaboratoryPage({ params, searchParams }) {
         teams={teams}
         publications={publications}
         results={results}
-        initialTab={tab === "results" ? "results" : "overview"}
+        news={news}
+        graphHelp={graphHelp}
+        initialTab={tab === "results" || tab === "news" ? tab : "overview"}
       />
     </>
   );

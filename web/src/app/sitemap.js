@@ -1,23 +1,47 @@
-import {
-  getStaff,
-  getProjects,
-  getPublications,
-  getDepartments,
-  getNewsArticles,
-  getEvents,
-  getSeminars,
-  getLaboratories,
-  transformStaffData,
-  transformProjectData,
-  transformPublicationData,
-  transformDepartmentData,
-  transformNewsData,
-  transformEventData,
-  transformSeminarData,
-  transformLaboratoryData,
-} from "@/lib/strapi";
+import { unstable_cache } from "next/cache";
+import { getCollectionSlugs } from "@/lib/strapi";
 
 const SITE_URL = "https://airi.utcluj.ro";
+
+// Strapi is often unavailable while the web image is built (CI builds the
+// frontend before the CMS is up). Generating the sitemap at build time would
+// bake in a static-only sitemap for up to an hour. Render it on demand instead,
+// and cache only successful collection reads via unstable_cache below.
+export const dynamic = "force-dynamic";
+
+const getSitemapCollections = unstable_cache(
+  async () => {
+    const [
+      staffSlugs,
+      projectSlugs,
+      publicationSlugs,
+      departmentSlugs,
+      newsSlugs,
+      eventSlugs,
+      laboratorySlugs,
+    ] = await Promise.all([
+      getCollectionSlugs("/people", { strict: true }),
+      getCollectionSlugs("/projects", { strict: true }),
+      getCollectionSlugs("/publications", { strict: true }),
+      getCollectionSlugs("/departments", { strict: true }),
+      getCollectionSlugs("/news-articles", { strict: true }),
+      getCollectionSlugs("/events", { strict: true }),
+      getCollectionSlugs("/laboratories", { strict: true }),
+    ]);
+
+    return {
+      staffSlugs,
+      projectSlugs,
+      publicationSlugs,
+      departmentSlugs,
+      newsSlugs,
+      eventSlugs,
+      laboratorySlugs,
+    };
+  },
+  ["sitemap-collections"],
+  { revalidate: 3600 },
+);
 
 const escapeXml = (value) =>
   String(value ?? "")
@@ -67,103 +91,43 @@ export default async function sitemap() {
   let dynamicPages = [];
 
   try {
-    const [staffRaw, projectsRaw, publicationsRaw, departmentsRaw, newsRaw, eventsRaw, seminarsRaw, labsRaw] =
-      await Promise.all([
-        getStaff().catch(() => []),
-        getProjects().catch(() => []),
-        getPublications().catch(() => []),
-        getDepartments().catch(() => []),
-        getNewsArticles({ pageSize: 1000 }).catch(() => []),
-        getEvents().catch(() => []),
-        getSeminars().catch(() => []),
-        getLaboratories().catch(() => []),
-      ]);
+    const {
+      staffSlugs,
+      projectSlugs,
+      publicationSlugs,
+      departmentSlugs,
+      newsSlugs,
+      eventSlugs,
+      laboratorySlugs,
+    } = await getSitemapCollections();
 
-    const staff = transformStaffData(staffRaw);
-    const projects = transformProjectData(projectsRaw);
-    const publications = transformPublicationData(publicationsRaw);
-    const departments = transformDepartmentData(departmentsRaw);
-    const news = transformNewsData(newsRaw);
-    const events = transformEventData(eventsRaw);
-    const seminars = transformSeminarData(seminarsRaw);
-    const laboratories = transformLaboratoryData(labsRaw);
+    const toPages = (slugs, path, changeFrequency, priority) =>
+      slugs.map((slug) => ({
+        url: `${SITE_URL}${path}/${slug}`,
+        changeFrequency,
+        priority,
+      }));
 
     // People profiles
-    dynamicPages.push(
-      ...staff
-        .filter((p) => p.slug)
-        .map((p) => ({
-          url: `${SITE_URL}/people/${p.slug}`,
-          changeFrequency: "monthly",
-          priority: 0.6,
-        }))
-    );
+    dynamicPages.push(...toPages(staffSlugs, "/people", "monthly", 0.6));
 
     // Departments
-    dynamicPages.push(
-      ...departments
-        .filter((d) => d.slug)
-        .map((d) => ({
-          url: `${SITE_URL}/research/departments/${d.slug}`,
-          changeFrequency: "monthly",
-          priority: 0.7,
-        }))
-    );
+    dynamicPages.push(...toPages(departmentSlugs, "/research/departments", "monthly", 0.7));
 
     // Projects
-    dynamicPages.push(
-      ...projects
-        .filter((p) => p.slug)
-        .map((p) => ({
-          url: `${SITE_URL}/research/projects/${p.slug}`,
-          changeFrequency: "monthly",
-          priority: 0.6,
-        }))
-    );
+    dynamicPages.push(...toPages(projectSlugs, "/research/projects", "monthly", 0.6));
 
     // Publications
-    dynamicPages.push(
-      ...publications
-        .filter((p) => p.slug)
-        .map((p) => ({
-          url: `${SITE_URL}/research/publications/${p.slug}`,
-          changeFrequency: "yearly",
-          priority: 0.5,
-        }))
-    );
+    dynamicPages.push(...toPages(publicationSlugs, "/research/publications", "yearly", 0.5));
 
     // Laboratories
-    dynamicPages.push(
-      ...laboratories
-        .filter((l) => l.slug)
-        .map((l) => ({
-          url: `${SITE_URL}/research/laboratories/${l.slug}`,
-          changeFrequency: "monthly",
-          priority: 0.7,
-        }))
-    );
+    dynamicPages.push(...toPages(laboratorySlugs, "/research/laboratories", "monthly", 0.7));
 
     // News articles
-    dynamicPages.push(
-      ...news
-        .filter((n) => n.slug)
-        .map((n) => ({
-          url: `${SITE_URL}/news&events/news/${n.slug}`,
-          changeFrequency: "monthly",
-          priority: 0.6,
-        }))
-    );
+    dynamicPages.push(...toPages(newsSlugs, "/news&events/news", "monthly", 0.6));
 
     // Events
-    dynamicPages.push(
-      ...events
-        .filter((e) => e.slug)
-        .map((e) => ({
-          url: `${SITE_URL}/news&events/events/${e.slug}`,
-          changeFrequency: "monthly",
-          priority: 0.6,
-        }))
-    );
+    dynamicPages.push(...toPages(eventSlugs, "/news&events/events", "monthly", 0.6));
   } catch (error) {
     console.error("Sitemap: failed to fetch dynamic content from Strapi", error);
   }

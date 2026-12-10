@@ -93,7 +93,7 @@ export default async function ProjectDetailPage({ params }) {
   const projectData = projectStrapi?.attributes ?? projectStrapi;
   const publications = transformPublicationData(
     projectData?.publications?.data ?? projectData?.publications ?? []
-  ).map(({ _strapi: _ignored, ...item }) => item);
+  );
 
   // Build flat team member list from the teams relation
   const teamMembers = (projectEntry.teams || []).flatMap((team) =>
@@ -106,8 +106,8 @@ export default async function ProjectDetailPage({ params }) {
     }))
   );
 
-  const { _strapi: _projectRaw, ...projectSerializable } = projectEntry;
-  const teamSerializable = teamMembers.map(({ _strapi: _memberRaw, ...member }) => member);
+  const projectSerializable = projectEntry;
+  const teamSerializable = teamMembers;
 
   return (
     <>

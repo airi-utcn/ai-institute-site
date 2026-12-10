@@ -68,6 +68,26 @@ The banner at the top of `/equipment` is controlled by the **Equipment Page**
 single type under **Single Types**. Edit the **Notice** field and publish to
 update the text. To hide the banner, clear the **Notice** field and publish.
 
+## Site footer
+
+Open **Content Manager → Global → Footer** and select the language you want
+to edit. Publish that version of **Global** when you are ready.
+
+- **Quick links** lets you add, remove and drag links into the order you want.
+  Enter a label and a site path such as `/research/projects` or a full
+  `https://` URL.
+- **Social links** lets you add, remove and reorder platforms. Choose a
+  platform and enter its full URL. **Other** uses a generic link icon. Add a
+  label to describe the destination for screen readers.
+- **Contact email**, **Map URL**, **EERTIS URL** and **EUT URL** change the
+  contact and partner destinations. Enter the email address by itself and a full
+  URL for each external destination.
+
+Each custom list replaces the corresponding default list. An empty list
+restores the defaults. Turn on **Hide quick links** or **Hide social links**
+to hide the corresponding list. Blank contact and partner fields use the
+existing site destinations.
+
 ## Who last edited an entry
 
 Open the entry and click the `...` button (**More actions**) at the top right, next to the language

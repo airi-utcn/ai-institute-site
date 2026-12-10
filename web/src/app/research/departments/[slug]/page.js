@@ -1,15 +1,15 @@
 import { canonical } from "@/lib/metadata";
-import { 
+import {
   getDepartments,
-  getDepartmentBySlug, 
-  getDepartmentTeams, 
-  getProjects, 
-  getPublications, 
-  getStaff, 
-  getSingleType, 
-  transformDepartmentData, 
-  transformProjectData, 
-  transformPublicationData, 
+  getDepartmentBySlug,
+  getDepartmentTeams,
+  getProjects,
+  getPublications,
+  getStaff,
+  getSingleType,
+  transformDepartmentData,
+  transformProjectData,
+  transformPublicationListData,
   transformStaffData,
   transformTeamData,
 } from "@/lib/strapi";
@@ -68,7 +68,7 @@ export default async function DepartmentPage({ params }) {
   if (!department) notFound();
 
   const projects = transformProjectData(projectsData);
-  const publications = transformPublicationData(publicationsData);
+  const publications = transformPublicationListData(publicationsData);
   const staff = transformStaffData(staffData);
   const teams = transformTeamData(rawTeams).filter((team) => !team.isArchived);
 

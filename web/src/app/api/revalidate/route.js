@@ -1,5 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
 import { revalidatePath, revalidateTag } from "next/cache";
+import { clearKnowledgeGraphSnapshot } from "@/lib/knowledge-graph/snapshot";
 
 function safeEqual(left, right) {
   if (typeof left !== "string" || typeof right !== "string") return false;
@@ -76,7 +77,12 @@ const MODEL_PATH_MAP = {
   "api::departments-page.departments-page": ["/research/departments"],
   "api::laboratories-page.laboratories-page": ["/research/laboratories"],
   "api::projects-page.projects-page": ["/research/projects"],
-  "api::search-page.search-page": ["/search"],
+  "api::search-page.search-page": [
+    "/search",
+    "/search/classic",
+    "/search/chatbot",
+    "/search/knowledge-graph",
+  ],
   "api::equipment-page.equipment-page": ["/equipment"],
 };
 
@@ -225,6 +231,12 @@ export async function POST(req) {
       paths: targets,
       tags: [...explicitTags, ...inferredTags],
     });
+
+    // The graph lives in a module-level snapshot that `revalidatePath` cannot
+    // reach. Drop it after any content change so the next request rebuilds it
+    // from the freshly published records instead of serving stale topology for
+    // up to the snapshot TTL.
+    clearKnowledgeGraphSnapshot();
 
     return new Response(
       JSON.stringify({ revalidated: true, paths, tags, inferred: inferredPaths, inferredTags }),

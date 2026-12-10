@@ -54,7 +54,7 @@ export default async function LaboratoryPage({ params, searchParams }) {
   const locale = cookieStore.get("NEXT_LOCALE")?.value || "en";
 
   const labDataPromise = getLaboratoryBySlug(slug, locale);
-  const [labData, teamsData, publicationsData, resultsData, newsData, pageData] = await Promise.all([
+  const [labData, teamsData, publicationsData, resultsData, newsData, pageData, searchData] = await Promise.all([
     labDataPromise,
     getLaboratoryTeams(slug),
     getPublications({ laboratorySlug: slug, locale }),
@@ -64,6 +64,7 @@ export default async function LaboratoryPage({ params, searchParams }) {
       filters: { relatedLaboratories: { slug: { $eq: slug } } },
     }) : []),
     getSingleType("laboratories-page", locale),
+    getSingleType("search-page", locale),
   ]);
 
   if (!labData) {
@@ -76,9 +77,15 @@ export default async function LaboratoryPage({ params, searchParams }) {
   const results = transformResultData(resultsData).filter((result) => result.slug);
   const news = transformNewsData(newsData).filter((article) => article.slug);
 
+  const graphHelp = {
+    label: searchData?.graphHelpLabel,
+    title: searchData?.graphHelpTitle,
+    body: searchData?.graphHelpBody,
+  };
+
   return (
     <>
-      <FallbackDisclaimer isFallback={lab._isFallback || pageData?._isFallback} />
+      <FallbackDisclaimer isFallback={lab._isFallback || pageData?._isFallback || searchData?._isFallback} />
       {typeof laboratoryJsonLd === "function" && (
         <JsonLd data={laboratoryJsonLd(lab)} />
       )}
@@ -89,6 +96,7 @@ export default async function LaboratoryPage({ params, searchParams }) {
         publications={publications}
         results={results}
         news={news}
+        graphHelp={graphHelp}
         initialTab={tab === "results" || tab === "news" ? tab : "overview"}
       />
     </>

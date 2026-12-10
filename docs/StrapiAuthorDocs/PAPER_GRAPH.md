@@ -350,4 +350,69 @@ This means the graph is always based on the current eligible Strapi corpus, not 
 - `graphMesoPrimary`: the main mid-level topic assignment.
 - `graphMesoTags`: additional mid-level matches.
 
-If you want, the next step can be a shorter editor-facing version for non-technical users, or a companion appendix that lists every graph-related field in table form.
+## 10. Knowledge Graph and Laboratory Graph
+
+The knowledge graph at `/search/knowledge-graph` is a read-only projection of
+the same Strapi records. It does not store another graph and it is not rebuilt by
+the Python pipeline. It joins:
+
+- people to publications through `Publication.authors`;
+- people to laboratories, teams, projects, and departments through the existing
+  relations;
+- projects to departments through `Project.domains`, and projects to teams
+  through `Project.teams`;
+- teams to their department and, when set, their laboratory;
+- publications to macros and mesos through the graph relations;
+- publications to one another through `GraphLink`.
+
+The explorer's node-type chips filter the graph itself, not only the result
+list. Turning **Publications** off leaves the organisational projection: people
+linked to laboratories, projects, teams, and departments through membership,
+contribution, and affiliation. Topics are derived from publication tags, so they
+are left out of a view that hides publications. The same filters apply to the
+context added around each match.
+
+Graph views are bounded. When the edge budget is reached, structural links
+(authorship, membership, department, project, and team relations) are kept
+ahead of topic tags, the scope root keeps its links, and every visible node
+retains at least one link. The node inspector reports how many of an entity's
+full-graph connections are shown in the current view. A department scope also
+includes the teams, projects, laboratories, and publications that declare that
+department.
+
+This means an editor's existing work is enough: there is no separate knowledge
+graph collection to maintain.
+
+The laboratory **Graph** tab uses the same projection with a laboratory scope.
+It shows the union of:
+
+1. publications explicitly linked in `Laboratory.publications`, and
+2. published papers authored by the laboratory's coordinator, co-coordinator,
+   researchers, or team members.
+
+Because of rule 2, the graph can show papers that are not present in the
+laboratory's Publications tab. The graph labels these as `member-authored` so
+the difference is visible. If you want a paper removed from a laboratory graph,
+change the authorship or the laboratory membership. `graphEligible=false`
+removes a paper from the paper-graph rebuild; an active `GraphExclusion` removes
+it from every graph view, including the knowledge graph and laboratory graph,
+while still keeping the publication page when `scope=graphOnly`.
+
+The laboratory graph can optionally show external co-authors and paper-to-paper
+similarity edges. Both are off by default because they can make a small lab
+graph noisy.
+
+### Editing the "How the graph works" card
+
+The **How the graph works** card on the knowledge-graph page and the laboratory
+Graph tab is edited in the **Search Page** single type in Strapi:
+
+- `graphHelpLabel` is the button label, for example "How the graph works".
+- `graphHelpTitle` is the card heading.
+- `graphHelpBody` is Markdown and holds the explanation itself.
+
+All three fields are localized. If a translation or an older entry is empty,
+the site falls back to the built-in English explanation, so the card never
+disappears. The card explains the per-view node and edge limits, why a paper
+can be outside a view, and that the paper graph covers the complete publication
+landscape at macro, meso, and individual-paper levels.

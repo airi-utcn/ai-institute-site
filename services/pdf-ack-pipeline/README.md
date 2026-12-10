@@ -89,10 +89,42 @@ Both processing containers avoid holding heavy Python/PyTorch processes in RAM b
 - **Container memory limits**: `docker-compose.yml` enforces `mem_limit` on all three services (`rabbitmq: 512m`, `coordinator_service: 512m`, `worker_service: 5g`).
 - **Worker byte verification**: the coordinator task carries `file_hash_kind='sha256'` when `COMPUTE_SHA256_STREAM=true`. The worker re-hashes the bytes it actually read and fails the task if they differ from the queued fingerprint, so a PDF replaced at the same URL is never attributed to the old extraction. With `COMPUTE_SHA256_STREAM=false` the coordinator only has a weak media identity (`file_hash_kind='media'`) and the worker cannot byte-verify.
 
+### Production Deployment (`compose.prod.yaml`)
+The pipeline is wired into the production stack in [`compose.prod.yaml`](../../compose.prod.yaml) as three services on the same default Compose network as `strapi`:
+
+- `pdf-ack-rabbitmq` — private broker, no host ports, ECR Public image.
+- `pdf-ack-worker` — `ghcr.io/airi-utcn/ai-institute-site/pdf-ack-worker:latest`, 5 GB memory limit, model cache in the `pdf-ack-model-cache` volume.
+- `pdf-ack-coordinator` — `ghcr.io/airi-utcn/ai-institute-site/pdf-ack-coordinator:latest`, SQLite state in the `pdf-ack-state` volume, weekly cron, waits for Strapi to become healthy.
+
+Environment wiring:
+
+- `STRAPI_URL`, `STRAPI_INTERNAL_URL`, and the media base all resolve to `http://strapi:1337`. Relative `/uploads/...` PDFs therefore never leave the Compose network.
+- `PDF_ACK_STRAPI_TOKEN` can hold a dedicated token with `api::publication.publication.update`; when empty, the existing `STRAPI_API_TOKEN` is used.
+- RabbitMQ credentials are required (`RABBITMQ_USER` / `RABBITMQ_PASSWORD`). Required and optional values are documented in [`.env.example`](../../.env.example).
+- The first worker run downloads roughly 2 GB of model weights into `pdf-ack-model-cache`; leave at least ~5 GB of RAM free for the worker while it runs.
+- Defaults keep the stack in standby: `ACK_RUN_ON_STARTUP=false` and the weekly `ACK_SYNC_CRON`. Trigger a deliberate batch with the CLI instead of enabling startup runs.
+
+Deploy order:
+
+1. Merge the wiring change. `.github/workflows/deploy.yml` builds both GHCR images for `services/pdf-ack-pipeline/**` changes.
+2. Deploy the Strapi server image that contains the acknowledgment route first, or in the same rollout. Draft writeback calls `POST /api/publications/{documentId}/acknowledgment-draft` from [`server/src/api/publication/ack-route.ts`](../../server/src/api/publication/ack-route.ts). If the route is missing, it returns `404`, the SQLite row stays `COMPLETED`, and the run exits `1`.
+3. Configure `.env` and start the pipeline services:
+   ```bash
+   docker compose -f compose.prod.yaml pull pdf-ack-rabbitmq pdf-ack-worker pdf-ack-coordinator
+   docker compose -f compose.prod.yaml up -d pdf-ack-rabbitmq pdf-ack-worker pdf-ack-coordinator
+   ```
+4. Verify the services and trigger a small batch:
+   ```bash
+   docker compose -f compose.prod.yaml ps pdf-ack-rabbitmq pdf-ack-worker pdf-ack-coordinator
+   docker compose -f compose.prod.yaml logs -f pdf-ack-coordinator pdf-ack-worker
+   docker compose -f compose.prod.yaml exec pdf-ack-coordinator python main.py --limit 1
+   ```
+
+Watchtower updates both pipeline images from `:latest`. The model cache (`pdf-ack-model-cache`) and SQLite state (`pdf-ack-state`) survive container recreation. Do not reuse another stack's RabbitMQ volume (`pdf-ack-rabbitmq-data`); the broker initializes its user only on an empty volume.
+
 ### Strapi Deployment Requirements
-- **Deploy the server route with the pipeline.** Draft writeback calls `POST /api/publications/{documentId}/acknowledgment-draft` from [`server/src/api/publication/ack-route.ts`](../../server/src/api/publication/ack-route.ts). If Strapi does not have this route (older server build), the endpoint returns `404`, the row stays `COMPLETED`, and the run exits `1`. Deploy the Strapi server before or together with the pipeline.
-- **Network reachability.** The coordinator must reach Strapi's Content API and the worker must download `/uploads/...` PDFs. On a standalone Compose host, `host.docker.internal:1337` works only when Strapi listens on a reachable host interface. For the production stack (where Strapi is bound to loopback), put both services on a shared external Docker network or expose Strapi explicitly, then set `STRAPI_URL` / `STRAPI_INTERNAL_URL` and `PUBLIC_STRAPI_URL`.
 - **Token scope.** The API token needs `api::publication.publication.update` (a Full-access token, as used by the seeding tool, works). Draft discovery additionally uses the same token to read `status=draft`.
+- **Network reachability.** Production places all three pipeline services next to `strapi` on the same Compose network, so no external network or loopback exposure is needed. The standalone development stack in this directory still uses `host.docker.internal:1337`; that is a dev convenience only.
 - **Scope of this stage.** This pipeline extracts and drafts acknowledgment text only. It does not verify that every project linked to the publication is acknowledged; that is the follow-up tracked in issue #161.
 
 ### Failure Propagation & Exit Codes
@@ -107,6 +139,8 @@ Both processing containers avoid holding heavy Python/PyTorch processes in RAM b
 | Path | Component | Description |
 |---|---|---|
 | `docker-compose.yml` | Infrastructure | Declares the 3 services (`rabbitmq`, `worker_service`, `coordinator_service`) on private network `pdf_ack_internal` with `mem_limit`, healthchecks, required RabbitMQ credentials, and persistent volumes (`rabbitmq_data`, `sqlite_state_data`, `model_cache_data`). |
+| `../../compose.prod.yaml` | Production | Adds `pdf-ack-rabbitmq`, `pdf-ack-worker`, and `pdf-ack-coordinator` to the production stack on the same network as Strapi, with GHCR images, memory limits, healthchecks, and persistent state/model-cache volumes. |
+| `../../.github/workflows/deploy.yml` | CI/CD | Builds and pushes the `pdf-ack-worker` and `pdf-ack-coordinator` GHCR images when `services/pdf-ack-pipeline/**` changes. |
 | `.env` / `sample.env` | Config | Environment variables for RabbitMQ, Strapi endpoints, memory limits, cron schedules, AI thresholds, SLM settings, PDF size cap, batch limits, and timeouts. |
 | `.dockerignore` | Build | Prevents caches, `.venv`, model weights, and tests from being sent into Docker build contexts. |
 | `.gitignore` | Git | Ignores `.env`, virtualenvs, runtime SQLite databases, and downloaded model weights. |

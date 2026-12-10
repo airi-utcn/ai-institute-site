@@ -8,10 +8,11 @@ Compose files: `compose.yaml` (local, production-like), `compose.dev.yaml` (deve
 
 - Runs on pushes to `master` and on manual dispatch.
 - Changes that cannot affect an image — Markdown, `docs/`, the compose files, `scripts/`, and tooling folders — are ignored via `paths-ignore`.
-- A `changes` job detects which service changed, so only the affected images are rebuilt: `server`, `web`, `paper-sync`, `snipe-it`. A manual dispatch rebuilds all of them.
+- A `changes` job detects which service changed, so only the affected images are rebuilt: `server`, `web`, `paper-sync`, `pdf-ack-worker`, `pdf-ack-coordinator`, `snipe-it`. A manual dispatch rebuilds all of them.
+- The two PDF acknowledgment images share the `services/pdf-ack-pipeline` build context and rebuild together when anything under that directory changes.
 - CI does not pull base images from public registries. Everything comes from GHCR:
   - `node:22-alpine`, `python:3.12-slim`, `moby/buildkit`, and `snipe/snipe-it` are mirrored into GHCR by `_mirror-images.yml`.
-  - The Dockerfiles default to `public.ecr.aws/...` for local builds; `_build-image.yml` passes `NODE_IMAGE` / `PYTHON_IMAGE` build args that point at the GHCR mirrors.
+  - The Dockerfiles default to Docker Hub or `public.ecr.aws/...` for local builds; `_build-image.yml` passes `NODE_IMAGE` / `PYTHON_IMAGE` build args that point at the GHCR mirrors. This includes both PDF acknowledgment Dockerfiles.
   - `deploy.yml` calls the mirror workflow first, so a missing tag is copied before the builds start. Once a tag exists, only GHCR is contacted.
 
 ### Bumping mirrored versions

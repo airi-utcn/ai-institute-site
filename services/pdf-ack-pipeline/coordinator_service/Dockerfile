@@ -1,4 +1,7 @@
-FROM python:3.12-slim
+# CI builds use the GHCR mirror passed by .github/workflows/_build-image.yml;
+# local builds fall back to Docker Hub.
+ARG PYTHON_IMAGE=python:3.12-slim
+FROM ${PYTHON_IMAGE}
 
 WORKDIR /app
 

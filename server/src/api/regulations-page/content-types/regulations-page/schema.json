@@ -1,0 +1,93 @@
+{
+  "kind": "singleType",
+  "collectionName": "regulations_pages",
+  "info": {
+    "singularName": "regulations-page",
+    "pluralName": "regulations-pages",
+    "displayName": "Regulations Page",
+    "description": "Procedures, regulations, policies, and reference links"
+  },
+  "options": {
+    "draftAndPublish": true
+  },
+  "pluginOptions": {
+    "i18n": {
+      "localized": true
+    }
+  },
+  "attributes": {
+    "eyebrow": {
+      "type": "string",
+      "default": "Governance",
+      "pluginOptions": {
+        "i18n": {
+          "localized": true
+        }
+      }
+    },
+    "title": {
+      "type": "string",
+      "default": "Procedures & Regulations",
+      "pluginOptions": {
+        "i18n": {
+          "localized": true
+        }
+      }
+    },
+    "subtitle": {
+      "type": "text",
+      "pluginOptions": {
+        "i18n": {
+          "localized": true
+        }
+      }
+    },
+    "tocTitle": {
+      "type": "string",
+      "default": "On this page",
+      "pluginOptions": {
+        "i18n": {
+          "localized": true
+        }
+      }
+    },
+    "backToTop": {
+      "type": "string",
+      "default": "Back to top",
+      "pluginOptions": {
+        "i18n": {
+          "localized": true
+        }
+      }
+    },
+    "emptyState": {
+      "type": "text",
+      "default": "Content coming soon.",
+      "pluginOptions": {
+        "i18n": {
+          "localized": true
+        }
+      }
+    },
+    "content": {
+      "type": "dynamiczone",
+      "pluginOptions": {
+        "i18n": {
+          "localized": true
+        }
+      },
+      "components": [
+        "shared.rich-text",
+        "shared.section",
+        "shared.card",
+        "shared.card-grid",
+        "shared.cta",
+        "shared.focus-item",
+        "shared.media",
+        "shared.slider",
+        "shared.quote",
+        "shared.separator"
+      ]
+    }
+  }
+}

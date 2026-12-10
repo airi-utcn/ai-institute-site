@@ -76,6 +76,7 @@ export const previewTargets: Record<string, PreviewTarget> = {
   'api::open-calls-page.open-calls-page': staticTarget('/news&events/open-project-calls'),
   'api::people-page.people-page': staticTarget('/people'),
   'api::projects-page.projects-page': staticTarget('/research/projects'),
+  'api::regulations-page.regulations-page': staticTarget('/about/procedures-regulations'),
   // research-page feeds both publications and themes; publications is the
   // primary listing.
   'api::research-page.research-page': staticTarget('/research/publications'),

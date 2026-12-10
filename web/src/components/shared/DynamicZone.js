@@ -185,18 +185,38 @@ function resolveIcon(iconName) {
   return ICON_MAP[key] || FaLightbulb;
 }
 
-function DynamicCard({ card, className = '' }) {
+const CARD_TONES = {
+  blue: {
+    icon: 'bg-blue-50 dark:bg-blue-950/50 text-blue-600 dark:text-blue-400',
+    badge: 'bg-blue-100 dark:bg-blue-900/40 text-blue-800 dark:text-blue-300',
+    link: 'text-blue-600 dark:text-blue-400',
+    hoverBorder: 'hover:border-blue-500/50 dark:hover:border-blue-400/50',
+    titleHover: 'group-hover:text-blue-600 dark:group-hover:text-blue-400',
+  },
+  amber: {
+    icon: 'bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400',
+    badge: 'bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-300',
+    link: 'text-amber-700 dark:text-amber-400',
+    hoverBorder: 'hover:border-amber-500/60 dark:hover:border-amber-400/60',
+    titleHover: 'group-hover:text-amber-700 dark:group-hover:text-amber-400',
+  },
+};
+
+const getCardTone = (tone) => CARD_TONES[tone] || CARD_TONES.blue;
+
+function DynamicCard({ card, className = '', tone = 'blue' }) {
   if (!card) return null;
   const Icon = resolveIcon(card.icon);
   const imageUrl = resolveMediaUrl(card.image);
   const href = card.linkUrl;
   const isExternal = href && (/^https?:\/\//i.test(href) || href.startsWith('//'));
   const isAnchor = typeof href === 'string' && href.startsWith('#');
+  const accent = getCardTone(tone);
 
   const cardContent = (
     <div
       className={`h-full rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-6 shadow-sm transition-all duration-300 flex flex-col justify-between ${
-        href ? 'hover:shadow-lg hover:border-blue-500/50 dark:hover:border-blue-400/50 cursor-pointer group' : ''
+        href ? `hover:shadow-lg ${accent.hoverBorder} cursor-pointer group` : ''
       } ${className}`}
     >
       <div>
@@ -206,19 +226,19 @@ function DynamicCard({ card, className = '' }) {
               <img src={imageUrl} alt={card.title || 'Card image'} loading="lazy" decoding="async" className="w-full h-full object-cover" />
             </div>
           ) : Icon ? (
-            <div className="p-3 bg-blue-50 dark:bg-blue-950/50 text-blue-600 dark:text-blue-400 rounded-xl flex-shrink-0 group-hover:scale-105 transition-transform">
+            <div className={`p-3 ${accent.icon} rounded-xl flex-shrink-0 group-hover:scale-105 transition-transform`}>
               <Icon className="w-5 h-5" />
             </div>
           ) : null}
 
           {card.badge && (
-            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-blue-100 dark:bg-blue-900/40 text-blue-800 dark:text-blue-300">
+            <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold ${accent.badge}`}>
               {card.badge}
             </span>
           )}
         </div>
 
-        <h3 className={`text-lg font-bold text-gray-900 dark:text-white leading-snug ${href ? 'group-hover:text-blue-600 dark:group-hover:text-blue-400' : ''} transition-colors`}>
+        <h3 className={`text-lg font-bold text-gray-900 dark:text-white leading-snug ${href ? accent.titleHover : ''} transition-colors`}>
           {card.title}
         </h3>
 
@@ -230,7 +250,7 @@ function DynamicCard({ card, className = '' }) {
       </div>
 
       {href && (
-        <div className="mt-4 pt-3 border-t border-gray-100 dark:border-gray-800/80 flex items-center justify-between text-sm font-medium text-blue-600 dark:text-blue-400 group-hover:underline">
+        <div className={`mt-4 pt-3 border-t border-gray-100 dark:border-gray-800/80 flex items-center justify-between text-sm font-medium ${accent.link} group-hover:underline`}>
           <span>{card.linkText || (isExternal ? 'Learn more' : 'Read details')}</span>
           {isExternal ? (
             <FaExternalLinkAlt className="w-3.5 h-3.5" />
@@ -267,7 +287,7 @@ function DynamicCard({ card, className = '' }) {
   );
 }
 
-function DynamicCardGrid({ block }) {
+function DynamicCardGrid({ block, tone = 'blue' }) {
   const cards = Array.isArray(block.cards?.data ?? block.cards) ? (block.cards?.data ?? block.cards) : [];
   const cols =
     block.columns === '2'
@@ -295,7 +315,7 @@ function DynamicCardGrid({ block }) {
 
       <div className={`grid gap-6 grid-cols-1 ${cols}`}>
         {cards.map((card, idx) => (
-          <DynamicCard key={`card-${idx}`} card={card?.attributes ?? card} />
+          <DynamicCard key={`card-${idx}`} card={card?.attributes ?? card} tone={tone} />
         ))}
       </div>
     </section>
@@ -407,7 +427,7 @@ function CtaButton({ href, label, primary, isLight }) {
   return <Link href={href}>{content}</Link>;
 }
 
-function DynamicFocusItem({ block }) {
+function DynamicFocusItem({ block, markdownLinkClassName }) {
   return (
     <div className="my-6 rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-6 shadow-sm">
       <h3 className="text-xl font-bold text-gray-900 dark:text-white mb-2">
@@ -417,13 +437,13 @@ function DynamicFocusItem({ block }) {
         <p className="text-gray-600 dark:text-gray-400 mb-4">{block.description}</p>
       )}
       {block.richContent && (
-        <RichMarkdown content={block.richContent} />
+        <RichMarkdown content={block.richContent} linkClassName={markdownLinkClassName} />
       )}
     </div>
   );
 }
 
-export default function DynamicZone({ blocks, className = '' }) {
+export default function DynamicZone({ blocks, className = '', proseClassName, markdownLinkClassName, cardTone = 'blue' }) {
   useEffect(() => {
     const anchorId = window.location.hash.slice(1);
     if (!anchorId) return;
@@ -440,7 +460,9 @@ export default function DynamicZone({ blocks, className = '' }) {
 
   if (!Array.isArray(blocks) || blocks.length === 0) return null;
 
-  const markdownClassName = `prose prose-lg prose-blue dark:prose-invert max-w-none text-gray-700 dark:text-gray-300 ${className}`.trim();
+  const markdownClassName = proseClassName
+    ? `${proseClassName} ${className}`.trim()
+    : `prose prose-lg prose-blue dark:prose-invert max-w-none text-gray-700 dark:text-gray-300 ${className}`.trim();
 
   return (
     <div className="space-y-8 w-full">
@@ -449,10 +471,10 @@ export default function DynamicZone({ blocks, className = '' }) {
 
         switch (block.__component) {
           case 'shared.card':
-            return <DynamicCard key={`card-${index}`} card={block} />;
+            return <DynamicCard key={`card-${index}`} card={block} tone={cardTone} />;
 
           case 'shared.card-grid':
-            return <DynamicCardGrid key={`cg-${index}`} block={block} />;
+            return <DynamicCardGrid key={`cg-${index}`} block={block} tone={cardTone} />;
 
           case 'shared.cta':
             return <DynamicCta key={`cta-${index}`} block={block} />;
@@ -461,7 +483,7 @@ export default function DynamicZone({ blocks, className = '' }) {
             return <DynamicSeparator key={`separator-${index}`} block={block} />;
 
           case 'shared.focus-item':
-            return <DynamicFocusItem key={`fi-${index}`} block={block} />;
+            return <DynamicFocusItem key={`fi-${index}`} block={block} markdownLinkClassName={markdownLinkClassName} />;
 
           case 'shared.rich-text':
             return (
@@ -469,6 +491,7 @@ export default function DynamicZone({ blocks, className = '' }) {
                 key={`rt-${index}`}
                 content={block.body}
                 className={markdownClassName}
+                linkClassName={markdownLinkClassName}
               />
             );
 
@@ -488,6 +511,7 @@ export default function DynamicZone({ blocks, className = '' }) {
                 <RichMarkdown
                   content={block.body}
                   className={markdownClassName}
+                  linkClassName={markdownLinkClassName}
                 />
                 
                 {block.media && (

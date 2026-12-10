@@ -120,6 +120,7 @@ export default {
         "api::about-page.about-page",
         "api::contact-page.contact-page",
         "api::engagement-page.engagement-page",
+        "api::regulations-page.regulations-page",
         "api::news-page.news-page",
         "api::people-page.people-page",
         "api::research-page.research-page",

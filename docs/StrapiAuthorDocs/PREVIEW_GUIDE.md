@@ -41,6 +41,7 @@ shows exactly what the saved draft would look like.
 | Open Calls Page | `/news&events/open-project-calls` |
 | People Page | `/people` |
 | Projects Page | `/research/projects` |
+| Regulations Page | `/about/procedures-regulations` |
 | Research Page | `/research/publications` |
 | Resources Page | `/resources` |
 | Search Page | `/search` |
@@ -82,7 +83,9 @@ individual record.
 
 ## Known limitations
 
-- **About Page** feeds `/about` and seven subpages. Preview opens `/about`.
+- **About Page** feeds `/about` and several subpages. Preview opens `/about`.
+- **Regulations Page** feeds `/about/procedures-regulations`. Preview opens that
+  page.
 - **Research Page** feeds both publications and themes. Preview opens
   `/research/publications`.
 - **News Page** and **Projects Page** also feed archive listings. Preview opens

@@ -12,6 +12,7 @@ the guide for the content you are working on.
 | Add a project, publication, result or research theme | [Research content](./RESEARCH_CONTENT.md) |
 | Add author credits, DOI autofill, video or code to a publication | [Publication authors and media](./PUBLICATIONS.md) |
 | Edit the Engagement page and its tabs | [Engagement page manual](./ENGAGEMENT_CONTENT_MANUAL.md) |
+| Edit the procedures and regulations page | [Regulations page manual](./REGULATIONS_PAGE.md) |
 | Check a draft before it goes live | [Admin preview guide](./PREVIEW_GUIDE.md) |
 | Understand the publication graph fields (`importEligible`, `graphEligible`, macro/meso topics) | [Paper graph author guide](./PAPER_GRAPH.md) |
 

@@ -8,6 +8,7 @@ Verifies:
 - Worker loop exits after worker_idle_exit_seconds when the queue is empty
 """
 
+import hashlib
 import tempfile
 import unittest
 from pathlib import Path
@@ -41,12 +42,48 @@ class TestWorkerLoop(unittest.TestCase):
                 {"text": "Supported by grant ABC.", "confidence": 0.88}
             ]
 
-            task = TaskMessage(paper_id="doc-1", pdf_path=str(pdf_path), file_hash="hash-1")
+            task = TaskMessage(
+                paper_id="doc-1",
+                pdf_path=str(pdf_path),
+                file_hash=hashlib.sha256(pdf_path.read_bytes()).hexdigest(),
+            )
             res = process_task(task, mock_extractor)
 
             self.assertEqual(res.status, TaskStatus.SUCCESS)
             self.assertEqual(res.acknowledgment_text, "Supported by grant ABC.")
             self.assertAlmostEqual(res.confidence_score, 0.88, places=2)
+
+    def test_process_task_rejects_changed_pdf_bytes(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            pdf_path = Path(tmp_dir) / "doc.pdf"
+            create_sample_pdf_file(pdf_path, ack_text="Supported by grant ABC.")
+
+            mock_extractor = MagicMock()
+            task = TaskMessage(
+                paper_id="doc-changed",
+                pdf_path=str(pdf_path),
+                file_hash="0" * 64,  # coordinator fingerprinted a different byte stream
+            )
+            res = process_task(task, mock_extractor)
+
+            self.assertEqual(res.status, TaskStatus.FAILED)
+            self.assertIn("integrity mismatch", res.error_message or "")
+            mock_extractor.extract.assert_not_called()
+
+    def test_process_task_accepts_media_identity_without_byte_verification(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            pdf_path = Path(tmp_dir) / "doc.pdf"
+            create_sample_pdf_file(pdf_path, ack_text="Supported by grant ABC.")
+            mock_extractor = MagicMock()
+            mock_extractor.extract.return_value = [{"text": "Supported by grant ABC.", "confidence": 0.8}]
+            task = TaskMessage(
+                paper_id="doc-media",
+                pdf_path=str(pdf_path),
+                file_hash="sha256-of-strapi-media-hash",
+                file_hash_kind="media",
+            )
+            res = process_task(task, mock_extractor)
+            self.assertEqual(res.status, TaskStatus.SUCCESS)
 
     def test_process_task_with_slm_cleaner(self) -> None:
         with tempfile.TemporaryDirectory() as tmp_dir:
@@ -62,7 +99,11 @@ class TestWorkerLoop(unittest.TestCase):
             mock_slm.enabled = True
             mock_slm.clean.return_value = "Supported by grant ABC."
 
-            task = TaskMessage(paper_id="doc-slm", pdf_path=str(pdf_path), file_hash="hash-slm")
+            task = TaskMessage(
+                paper_id="doc-slm",
+                pdf_path=str(pdf_path),
+                file_hash=hashlib.sha256(pdf_path.read_bytes()).hexdigest(),
+            )
             res = process_task(task, mock_extractor, mock_slm)
 
             self.assertEqual(res.status, TaskStatus.SUCCESS)
@@ -137,7 +178,11 @@ class TestWorkerLoop(unittest.TestCase):
             mock_extractor = MagicMock()
             mock_extractor.extract.return_value = []
 
-            task = TaskMessage(paper_id="doc-2", pdf_path=str(pdf_path), file_hash="hash-2")
+            task = TaskMessage(
+                paper_id="doc-2",
+                pdf_path=str(pdf_path),
+                file_hash=hashlib.sha256(pdf_path.read_bytes()).hexdigest(),
+            )
             res = process_task(task, mock_extractor)
 
             # A PDF without acknowledgments is still a successful run, just with no text

@@ -1,8 +1,9 @@
+import hashlib
 import logging
 import math
 import sys
 from pathlib import Path
-from typing import List, Union
+from typing import List, Tuple, Union
 
 import httpx
 
@@ -29,22 +30,50 @@ logger = logging.getLogger(__name__)
 MAX_TITLE_LENGTH = 45
 
 
+def _is_soft_hyphen_break(previous_line: str, next_line: str) -> bool:
+    """
+    Decides whether a trailing hyphen is a PDF line-break artifact (rejoin the word) or a
+    meaningful part of an identifier/compound (keep the hyphen).
+
+    Grant identifiers and acronyms such as `PN-III-P4-ID-PCE-2020-0001`, `EU-funded` or
+    `Horizon-Europe` have an uppercase letter or digit on at least one side, so preserving
+    those is far safer than dropping the hyphen. Only lowercase-to-lowercase breaks are
+    treated as soft hyphenation.
+    """
+    left = previous_line.rstrip()
+    right = next_line.lstrip()
+    if not left.endswith("-") or len(left) < 2 or not right:
+        return False
+
+    char_before = left[-2]
+    char_after = right[0]
+    if char_before.isupper() or char_before.isdigit() or char_after.isupper() or char_after.isdigit():
+        return False
+    return char_after.islower()
+
+
 def clean_paragraph(text: str) -> str:
     """
     Normalizes a paragraph extracted from a PDF:
-    - Joins hyphenated words split across line breaks
+    - Joins words split by a soft hyphen at a line break
+    - Preserves hyphens that are part of grant IDs and capitalized compounds
     - Collapses line breaks and multiple spaces into a single space
     """
     if not text:
         return ""
 
-    # 1. Rejoin words split with a trailing hyphen across line breaks
+    # 1. Rejoin only soft hyphenation; keep identifier/compound hyphens intact
     lines = [line.strip() for line in text.splitlines() if line.strip()]
     merged_lines: List[str] = []
 
     for line in lines:
         if merged_lines and merged_lines[-1].endswith("-"):
-            merged_lines[-1] = merged_lines[-1][:-1] + line
+            if _is_soft_hyphen_break(merged_lines[-1], line):
+                # Soft line-break hyphen: drop it and rejoin the split word.
+                merged_lines[-1] = merged_lines[-1].rstrip()[:-1] + line.lstrip()
+            else:
+                # Identifier/compound hyphen: keep it and join without inserting a space.
+                merged_lines[-1] = merged_lines[-1] + line.lstrip()
         else:
             merged_lines.append(line)
 
@@ -102,16 +131,23 @@ def _download_pdf_bytes_bounded(url: str, max_size_bytes: int = 0, timeout: floa
     return bytes(buffer)
 
 
-def _open_pdf_document(pdf_source: Union[str, Path], max_size_bytes: int = 0):
+def _open_pdf_document(
+    pdf_source: Union[str, Path], max_size_bytes: int = 0
+) -> Tuple["pymupdf.Document", str, str]:
     """
     Opens a PDF either directly from an HTTP/HTTPS URL (in RAM, without saving to disk,
     enforcing `max_size_bytes`) or from a local filesystem path.
+
+    Returns `(document, label, sha256)` so the worker can prove it extracted exactly the
+    bytes the coordinator fingerprinted, not a later re-upload at the same URL.
     """
     if _is_url(pdf_source):
         url = str(pdf_source).strip()
         logger.info("Fetching PDF in memory from URL: %s", url)
         raw_bytes = _download_pdf_bytes_bounded(url, max_size_bytes=max_size_bytes)
-        return pymupdf.open(stream=raw_bytes, filetype="pdf"), url.split("/")[-1]
+        doc_label = url.split("/")[-1] or url
+        digest = hashlib.sha256(raw_bytes).hexdigest()
+        return pymupdf.open(stream=raw_bytes, filetype="pdf"), doc_label, digest
 
     path = Path(pdf_source)
     if not path.is_file():
@@ -122,7 +158,9 @@ def _open_pdf_document(pdf_source: Union[str, Path], max_size_bytes: int = 0):
             raise PDFSizeLimitError(
                 f"Local PDF '{path}' size ({file_size} bytes) exceeds limit of {max_size_bytes} bytes."
             )
-    return pymupdf.open(path), path.name
+    raw_bytes = path.read_bytes()
+    digest = hashlib.sha256(raw_bytes).hexdigest()
+    return pymupdf.open(stream=raw_bytes, filetype="pdf"), path.name, digest
 
 
 def extract_candidate_chunks(
@@ -130,20 +168,33 @@ def extract_candidate_chunks(
     tail_percentage: float = 0.33,
     max_size_bytes: int = 0,
 ) -> List[str]:
+    """Extracts candidate paragraphs; see `extract_candidate_chunks_with_hash`."""
+    chunks, _ = extract_candidate_chunks_with_hash(
+        pdf_source,
+        tail_percentage=tail_percentage,
+        max_size_bytes=max_size_bytes,
+    )
+    return chunks
+
+
+def extract_candidate_chunks_with_hash(
+    pdf_source: Union[str, Path],
+    tail_percentage: float = 0.33,
+    max_size_bytes: int = 0,
+) -> Tuple[List[str], str]:
     """
-    Opens a PDF from a URL (in RAM) or local file path using PyMuPDF (fitz)
-    and extracts normalized candidate paragraphs from the first page and the
-    end portion of the document.
+    Opens a PDF from a URL (in RAM) or local file path using PyMuPDF (fitz), extracts
+    normalized candidate paragraphs, and returns `(chunks, sha256_of_exact_bytes_read)`.
     """
     chunks: List[str] = []
     seen_chunks = set()
 
-    doc, doc_label = _open_pdf_document(pdf_source, max_size_bytes=max_size_bytes)
+    doc, doc_label, digest = _open_pdf_document(pdf_source, max_size_bytes=max_size_bytes)
     with doc:
         total_pages = len(doc)
         if total_pages == 0:
             logger.warning("Empty PDF document (0 pages): %s", doc_label)
-            return []
+            return [], digest
 
         target_pages = get_target_page_indices(total_pages, tail_percentage=tail_percentage)
         logger.info(
@@ -187,4 +238,4 @@ def extract_candidate_chunks(
                         chunks.append(cleaned)
 
     logger.info("Extracted %d candidate paragraphs from '%s'.", len(chunks), doc_label)
-    return chunks
+    return chunks, digest

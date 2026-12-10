@@ -65,6 +65,7 @@ function createMockStrapi(initialRows, { dbClient = 'sqlite', onBeforeUpdate = n
               });
               if (!matchesBlank) continue;
               row.acknowledgment = data.acknowledgment;
+              if (data.updatedAt) row.updatedAt = data.updatedAt;
               count += 1;
             }
             return { count };
@@ -133,8 +134,10 @@ test('updates draft only, preserves published version and unpublished draft titl
   assert.equal(rows[0].acknowledgment, 'Funded by Horizon Europe Grant 101136216.');
   assert.equal(rows[0].title, 'Unpublished Draft Title WIP');
   assert.equal(rows[0].publishedAt, null);
+  assert.ok(rows[0].updatedAt, 'draft updatedAt must be bumped by the direct DB write');
   assert.equal(rows[1].acknowledgment, null);
   assert.equal(rows[1].title, 'Live Published Title');
+  assert.equal(rows[1].updatedAt, undefined, 'published row must not be touched');
 });
 
 test('preserves editor acknowledgment saved in draft (does not overwrite)', async () => {
@@ -201,6 +204,39 @@ test('preserves acknowledgment when present on published row or another locale',
   assert.equal(result.outcome, 'preserved_existing');
   assert.equal(stats().updateCalls, 0);
   assert.equal(rows[0].acknowledgment, '');
+});
+
+test('updates only the matching locale draft instead of failing on unrelated locale rows', async () => {
+  const { strapi, rows } = createMockStrapi([
+    {
+      id: 1,
+      documentId: 'pub-locales',
+      locale: 'en',
+      publishedAt: null,
+      acknowledgment: '',
+      pdfFile: SAMPLE_PDF,
+    },
+    {
+      id: 2,
+      documentId: 'pub-locales',
+      locale: 'ro',
+      publishedAt: null,
+      acknowledgment: '',
+      pdfFile: null, // second locale has no PDF attached
+    },
+  ]);
+
+  const result = await applyAtomicAckDraftWrite(strapi, {
+    documentId: 'pub-locales',
+    acknowledgment: 'Funded by Horizon Europe Grant 101136216.',
+    expectedAttachmentVersion: EXPECTED_ATT,
+    expectedPdfUrl: '/uploads/paper_abc123.pdf',
+  });
+
+  assert.equal(result.status, 200);
+  assert.equal(result.outcome, 'updated_draft');
+  assert.equal(rows[0].acknowledgment, 'Funded by Horizon Europe Grant 101136216.');
+  assert.equal(rows[1].acknowledgment, '', 'other locale draft must stay untouched');
 });
 
 test('refuses write (409 stale_attachment) when PDF was removed from draft even if published still has it', async () => {

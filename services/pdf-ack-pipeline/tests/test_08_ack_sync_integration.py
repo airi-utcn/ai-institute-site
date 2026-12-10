@@ -94,11 +94,9 @@ class TestAckSyncIntegration(unittest.TestCase):
             bridge = InMemoryQueueBridge(worker_handler=mock_worker_success)
 
             mock_strapi = MagicMock()
-            # Synthetic `--pdf-url` ID is not a Strapi documentId -> NOT_FOUND triggers exact URL lookup
-            mock_strapi.sync_publication_acknowledgment.side_effect = [
-                StrapiSyncOutcome.NOT_FOUND,
-                StrapiSyncOutcome.UPDATED_DRAFT,
-            ]
+            # Synthetic `--pdf-url` ID is resolved through the exact URL lookup first;
+            # no wasted POST to the synthetic documentId is made.
+            mock_strapi.sync_publication_acknowledgment.return_value = StrapiSyncOutcome.UPDATED_DRAFT
             mock_strapi.find_unique_publication_by_exact_pdf_url.return_value = (
                 "real-strapi-doc-id",
                 "id=42|hash=hz|url=/uploads/paper_horizon.pdf",
@@ -115,7 +113,7 @@ class TestAckSyncIntegration(unittest.TestCase):
             self.assertEqual(stats["completed"], 1)
             self.assertEqual(stats["failed"], 0)
             mock_strapi.find_unique_publication_by_exact_pdf_url.assert_called_once_with(pdf_url)
-            self.assertEqual(mock_strapi.sync_publication_acknowledgment.call_count, 2)
+            self.assertEqual(mock_strapi.sync_publication_acknowledgment.call_count, 1)
 
             records = tracker.list_all()
             self.assertEqual(len(records), 1)
@@ -181,6 +179,52 @@ class TestAckSyncIntegration(unittest.TestCase):
             ):
                 drain_exit = coordinator_main.main(["--drain-only"])
                 self.assertEqual(drain_exit, 1)
+
+    def test_failed_pending_writeback_is_not_retried_twice_in_the_same_run(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            tmp_path = Path(tmp_dir)
+            cfg = make_test_config(tmp_path, max_papers=1, retry_timeout=1, max_retries=2)
+            tracker = StateTracker(db_path=cfg.state_db_path)
+            pdf_url = "https://airi.utcluj.ro/strapi/uploads/already.pdf"
+            att_ver = "id=5|hash=already|url=/uploads/already.pdf"
+
+            tracker.mark_as_queued("doc-already", "hash-already", pdf_url, attachment_version=att_ver)
+            tracker.mark_as_completed(
+                "doc-already",
+                "hash-already",
+                "Existing extracted acknowledgment.",
+                0.9,
+                pdf_path=pdf_url,
+                attachment_version=att_ver,
+            )
+
+            bridge = InMemoryQueueBridge(auto_run_worker=False)
+            fixtures = [
+                {
+                    "paper_id": "doc-already",
+                    "title": "Already extracted",
+                    "pdf_path": pdf_url,
+                    "strapi_hash": "already",
+                    "attachment_version": att_ver,
+                    "has_existing_acknowledgment": False,
+                }
+            ]
+            mock_strapi = MagicMock()
+            mock_strapi.iter_publications_with_pdfs.side_effect = lambda: iter(fixtures)
+            mock_strapi.sync_publication_acknowledgment.return_value = StrapiSyncOutcome.ERROR
+
+            with self.assertLogs("coordinator_service.ack_sync", level="ERROR"):
+                stats = run_ack_sync(
+                    config=cfg,
+                    tracker=tracker,
+                    queue=bridge,
+                    strapi_client=mock_strapi,
+                )
+
+            # The pending-sync pass attempts the writeback; discovery must not post it again.
+            self.assertEqual(mock_strapi.sync_publication_acknowledgment.call_count, 1)
+            self.assertEqual(stats["failed"], 1)
+            self.assertEqual(tracker.get_record("doc-already")["status"], PaperStatus.COMPLETED)
 
     def test_stale_attachment_mid_run_skips_and_invalidates_sqlite_row(self) -> None:
         """

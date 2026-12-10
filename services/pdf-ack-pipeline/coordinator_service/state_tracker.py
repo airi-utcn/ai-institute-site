@@ -425,6 +425,197 @@ class StateTracker:
             ack_text is not None,
         )
 
+    def complete_result_if_current(
+        self,
+        paper_id: str,
+        file_hash: str,
+        ack_text: Optional[str],
+        score: Optional[float],
+        pdf_path: str = "",
+        attachment_version: str = "",
+    ) -> bool:
+        """
+        Atomically marks a worker result as COMPLETED ONLY if the active row still
+        belongs to the same `(paper_id, file_hash, attachment_version)` that the result
+        was validated against. This closes the validate-then-write race where a newer
+        queued version could be overwritten by a late result.
+
+        Returns True when the row was updated, False when the result is stale.
+        """
+        now_iso = _utc_iso_now()
+        with closing(self._connect()) as conn:
+            cursor = conn.execute(
+                """
+                UPDATE processed_papers
+                SET pdf_path = CASE WHEN ? != '' THEN ? ELSE pdf_path END,
+                    attachment_version = CASE WHEN ? != '' THEN ? ELSE attachment_version END,
+                    status = ?,
+                    acknowledgment_text = ?,
+                    confidence_score = ?,
+                    error_message = NULL,
+                    completed_at = ?,
+                    updated_at = ?
+                WHERE paper_id = ?
+                  AND file_hash = ?
+                  AND (? = '' OR attachment_version = ?)
+                  AND status IN (?, ?, ?);
+                """,
+                (
+                    pdf_path or "",
+                    pdf_path or "",
+                    attachment_version or "",
+                    attachment_version or "",
+                    PaperStatus.COMPLETED,
+                    ack_text,
+                    score,
+                    now_iso,
+                    now_iso,
+                    paper_id,
+                    file_hash,
+                    attachment_version or "",
+                    attachment_version or "",
+                    PaperStatus.QUEUED,
+                    PaperStatus.COMPLETED,
+                    PaperStatus.FAILED,
+                ),
+            )
+            conn.commit()
+            applied = cursor.rowcount == 1
+
+        if applied:
+            logger.info(
+                "Marked paper_id='%s' as COMPLETED (pdf='%s', score=%s, has_ack=%s).",
+                paper_id,
+                pdf_path,
+                f"{score:.4f}" if score is not None else "None",
+                ack_text is not None,
+            )
+        else:
+            logger.warning(
+                "[STALE RESULT] Refusing to complete paper_id='%s' (hash=%s...): "
+                "active row changed before the write.",
+                paper_id,
+                (file_hash or "")[:12],
+            )
+        return applied
+
+    def fail_result_if_current(
+        self,
+        paper_id: str,
+        file_hash: str,
+        error_message: Optional[str] = None,
+        pdf_path: str = "",
+        attachment_version: str = "",
+    ) -> bool:
+        """
+        Atomically marks a worker failure as FAILED ONLY while the same attempt is still
+        active (QUEUED or already FAILED). A late failure can never revert a row that has
+        already been completed or synced, and cannot overwrite a newer queued version.
+
+        Returns True when the row was updated, False when the result is stale.
+        """
+        now_iso = _utc_iso_now()
+        with closing(self._connect()) as conn:
+            cursor = conn.execute(
+                """
+                UPDATE processed_papers
+                SET pdf_path = CASE WHEN ? != '' THEN ? ELSE pdf_path END,
+                    attachment_version = CASE WHEN ? != '' THEN ? ELSE attachment_version END,
+                    status = ?,
+                    retry_count = CASE WHEN retry_count < 1 THEN 1 ELSE retry_count END,
+                    error_message = ?,
+                    updated_at = ?
+                WHERE paper_id = ?
+                  AND file_hash = ?
+                  AND (? = '' OR attachment_version = ?)
+                  AND status IN (?, ?);
+                """,
+                (
+                    pdf_path or "",
+                    pdf_path or "",
+                    attachment_version or "",
+                    attachment_version or "",
+                    PaperStatus.FAILED,
+                    error_message or "Worker processing failed or timed out",
+                    now_iso,
+                    paper_id,
+                    file_hash,
+                    attachment_version or "",
+                    attachment_version or "",
+                    PaperStatus.QUEUED,
+                    PaperStatus.FAILED,
+                ),
+            )
+            conn.commit()
+            applied = cursor.rowcount == 1
+
+        if applied:
+            logger.warning(
+                "Marked paper_id='%s' as FAILED (pdf='%s', reason: %s).",
+                paper_id,
+                pdf_path,
+                error_message,
+            )
+        else:
+            logger.warning(
+                "[STALE RESULT] Refusing to fail paper_id='%s' (hash=%s...): "
+                "active row changed before the write.",
+                paper_id,
+                (file_hash or "")[:12],
+            )
+        return applied
+
+    def invalidate_completed_if_current(
+        self,
+        paper_id: str,
+        file_hash: str,
+        error_message: str,
+        pdf_path: str = "",
+        attachment_version: str = "",
+    ) -> bool:
+        """
+        Invalidates a COMPLETED row after Strapi rejects its attachment as stale, but only
+        while that exact result is still the active one. Prevents a stale writeback from
+        clobbering a newer queued/completed version processed in another worker.
+        """
+        now_iso = _utc_iso_now()
+        with closing(self._connect()) as conn:
+            cursor = conn.execute(
+                """
+                UPDATE processed_papers
+                SET status = ?, error_message = ?, updated_at = ?
+                WHERE paper_id = ?
+                  AND file_hash = ?
+                  AND (? = '' OR attachment_version = ?)
+                  AND status = ?;
+                """,
+                (
+                    PaperStatus.FAILED,
+                    error_message,
+                    now_iso,
+                    paper_id,
+                    file_hash,
+                    attachment_version or "",
+                    attachment_version or "",
+                    PaperStatus.COMPLETED,
+                ),
+            )
+            conn.commit()
+            applied = cursor.rowcount == 1
+
+        if applied:
+            logger.warning(
+                "Invalidated COMPLETED paper_id='%s' (reason: %s).", paper_id, error_message
+            )
+        else:
+            logger.warning(
+                "[STALE RESULT] Refusing to invalidate paper_id='%s' (hash=%s...): "
+                "active row changed before the write.",
+                paper_id,
+                (file_hash or "")[:12],
+            )
+        return applied
+
     def mark_as_synced_to_strapi(
         self,
         paper_id: str,
@@ -530,6 +721,58 @@ class StateTracker:
             conn.commit()
 
         logger.warning("Marked paper_id='%s' as FAILED (pdf='%s', reason: %s).", paper_id, pdf_path, error_message)
+
+    def fail_exhausted_queued(
+        self,
+        paper_id: str,
+        expected_file_hash: str,
+        expected_attachment_version: str = "",
+        reason: str = "Abandoned after max retries without a worker result",
+    ) -> bool:
+        """Marks a QUEUED row FAILED once its retry budget is exhausted, without touching a newer attempt."""
+        now_iso = _utc_iso_now()
+        with closing(self._connect()) as conn:
+            cursor = conn.execute(
+                """
+                UPDATE processed_papers
+                SET status = ?, error_message = ?, updated_at = ?
+                WHERE paper_id = ?
+                  AND file_hash = ?
+                  AND (? = '' OR attachment_version = ?)
+                  AND status = ?;
+                """,
+                (
+                    PaperStatus.FAILED,
+                    reason,
+                    now_iso,
+                    paper_id,
+                    expected_file_hash,
+                    expected_attachment_version or "",
+                    expected_attachment_version or "",
+                    PaperStatus.QUEUED,
+                ),
+            )
+            conn.commit()
+            applied = cursor.rowcount == 1
+
+        if applied:
+            logger.error(
+                "Marked exhausted QUEUED paper_id='%s' as FAILED (%s).", paper_id, reason
+            )
+        return applied
+
+    def get_exhausted_queued_papers(self) -> List[Dict[str, Any]]:
+        """Returns papers stuck in QUEUED past the timeout with no retries left."""
+        cutoff = time.time() - self.retry_timeout_seconds
+        with closing(self._connect()) as conn:
+            rows = conn.execute(
+                """
+                SELECT * FROM processed_papers
+                WHERE status = ? AND queued_at <= ? AND retry_count >= ?;
+                """,
+                (PaperStatus.QUEUED, cutoff, self.max_retries),
+            ).fetchall()
+            return [dict(row) for row in rows]
 
     def get_stale_queued_papers(self) -> List[Dict[str, Any]]:
         """Returns papers stuck in QUEUED longer than `retry_timeout_seconds` that can still be retried."""

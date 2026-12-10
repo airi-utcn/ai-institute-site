@@ -103,6 +103,97 @@ class TestStateTracker(unittest.TestCase):
             self.assertFalse(tracker.should_skip_before_download(paper_id, att_v2))
             self.assertFalse(tracker.is_already_processed(paper_id, new_hash))
 
+    def test_conditional_result_writes_cannot_overwrite_a_newer_queued_version(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            db_path = Path(tmp_dir) / "processed_papers.db"
+            tracker_a = StateTracker(db_path=db_path)
+            tracker_b = StateTracker(db_path=db_path)
+
+            tracker_a.mark_as_queued(
+                "race-paper",
+                "hash-v1",
+                "https://strapi/uploads/v1.pdf",
+                attachment_version="id=1|hash=v1",
+            )
+            # Worker A validates v1 as current...
+            self.assertTrue(tracker_a.validate_result_identity("race-paper", "hash-v1", "id=1|hash=v1"))
+
+            # ...then another run queues v2 before worker A's result is written.
+            tracker_b.mark_as_queued(
+                "race-paper",
+                "hash-v2",
+                "https://strapi/uploads/v2.pdf",
+                attachment_version="id=2|hash=v2",
+            )
+
+            # Worker A's completion must be rejected by the atomic write.
+            self.assertFalse(
+                tracker_a.complete_result_if_current(
+                    paper_id="race-paper",
+                    file_hash="hash-v1",
+                    ack_text="stale v1 ack",
+                    score=0.9,
+                    pdf_path="https://strapi/uploads/v1.pdf",
+                    attachment_version="id=1|hash=v1",
+                )
+            )
+            rec = tracker_a.get_record("race-paper")
+            self.assertEqual(rec["status"], PaperStatus.QUEUED)
+            self.assertEqual(rec["file_hash"], "hash-v2")
+            self.assertEqual(rec["attachment_version"], "id=2|hash=v2")
+
+            # A late failure for v1 must not replace v2 either.
+            self.assertFalse(
+                tracker_a.fail_result_if_current(
+                    paper_id="race-paper",
+                    file_hash="hash-v1",
+                    error_message="late v1 failure",
+                    attachment_version="id=1|hash=v1",
+                )
+            )
+            self.assertEqual(tracker_a.get_record("race-paper")["status"], PaperStatus.QUEUED)
+
+            # The matching v2 result still wins.
+            self.assertTrue(
+                tracker_b.complete_result_if_current(
+                    paper_id="race-paper",
+                    file_hash="hash-v2",
+                    ack_text="v2 ack",
+                    score=0.95,
+                    pdf_path="https://strapi/uploads/v2.pdf",
+                    attachment_version="id=2|hash=v2",
+                )
+            )
+
+    def test_late_failure_cannot_revert_a_completed_row(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            db_path = Path(tmp_dir) / "processed_papers.db"
+            tracker = StateTracker(db_path=db_path)
+            tracker.mark_as_queued(
+                "done-paper",
+                "hash-done",
+                "https://strapi/uploads/done.pdf",
+                attachment_version="id=9|hash=done",
+            )
+            self.assertTrue(
+                tracker.complete_result_if_current(
+                    paper_id="done-paper",
+                    file_hash="hash-done",
+                    ack_text="Done.",
+                    score=0.9,
+                    attachment_version="id=9|hash=done",
+                )
+            )
+            self.assertFalse(
+                tracker.fail_result_if_current(
+                    paper_id="done-paper",
+                    file_hash="hash-done",
+                    error_message="late failure",
+                    attachment_version="id=9|hash=done",
+                )
+            )
+            self.assertEqual(tracker.get_record("done-paper")["status"], PaperStatus.COMPLETED)
+
     def test_validate_result_identity_rejects_stale_and_unqueued(self) -> None:
         with tempfile.TemporaryDirectory() as tmp_dir:
             db_path = Path(tmp_dir) / "processed_papers.db"
@@ -147,6 +238,28 @@ class TestStateTracker(unittest.TestCase):
             stale = tracker.get_stale_queued_papers()
             self.assertEqual(len(stale), 1)
             self.assertEqual(stale[0]["paper_id"], "paper-stale")
+
+    def test_exhausted_queued_row_is_closed_as_failed(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            db_path = Path(tmp_dir) / "processed_papers.db"
+            tracker = StateTracker(db_path=db_path, retry_timeout_seconds=1, max_retries=1)
+            tracker.mark_as_queued("lost-paper", "hash-lost", "https://strapi/lost.pdf")
+            time.sleep(1.1)
+
+            self.assertEqual(len(tracker.get_stale_queued_papers()), 0)
+            exhausted = tracker.get_exhausted_queued_papers()
+            self.assertEqual([row["paper_id"] for row in exhausted], ["lost-paper"])
+
+            self.assertTrue(
+                tracker.fail_exhausted_queued(
+                    paper_id="lost-paper",
+                    expected_file_hash="hash-lost",
+                    reason="no result",
+                )
+            )
+            rec = tracker.get_record("lost-paper")
+            self.assertEqual(rec["status"], PaperStatus.FAILED)
+            self.assertEqual(rec["error_message"], "no result")
 
     def test_persistence_across_instances(self) -> None:
         with tempfile.TemporaryDirectory() as tmp_dir:

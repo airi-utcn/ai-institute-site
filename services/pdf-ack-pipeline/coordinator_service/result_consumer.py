@@ -52,25 +52,20 @@ def sync_record_to_strapi(
     target_doc_id = paper_id
     expected_att_ver = attachment_version or ""
 
-    # Only synthetic CLI `--pdf-url` tasks lack a Strapi attachment_version; try exact URL match
+    # Only synthetic CLI `--pdf-url` tasks lack a Strapi attachment_version. Resolve the exact
+    # owning draft by its `/uploads/...` path FIRST instead of posting to the synthetic id and
+    # waiting for a guaranteed 404 + warning on every manual run.
     if not expected_att_ver:
+        matched = strapi_client.find_unique_publication_by_exact_pdf_url(pdf_path)
+        if matched is None:
+            return StrapiSyncOutcome.NOT_FOUND
+        target_doc_id, expected_att_ver = matched
         outcome = strapi_client.sync_publication_acknowledgment(
             document_id=target_doc_id,
             acknowledgment_text=clean_ack,
-            expected_attachment_version="",
+            expected_attachment_version=expected_att_ver,
             expected_pdf_path=pdf_path,
         )
-        if outcome == StrapiSyncOutcome.NOT_FOUND:
-            matched = strapi_client.find_unique_publication_by_exact_pdf_url(pdf_path)
-            if matched is None:
-                return StrapiSyncOutcome.NOT_FOUND
-            target_doc_id, expected_att_ver = matched
-            outcome = strapi_client.sync_publication_acknowledgment(
-                document_id=target_doc_id,
-                acknowledgment_text=clean_ack,
-                expected_attachment_version=expected_att_ver,
-                expected_pdf_path=pdf_path,
-            )
     else:
         outcome = strapi_client.sync_publication_acknowledgment(
             document_id=target_doc_id,
@@ -87,7 +82,7 @@ def sync_record_to_strapi(
         return outcome
 
     if outcome == StrapiSyncOutcome.STALE_ATTACHMENT:
-        tracker.mark_as_failed(
+        tracker.invalidate_completed_if_current(
             paper_id=paper_id,
             file_hash=file_hash,
             error_message="Stale attachment: PDF was removed or replaced in Strapi draft",
@@ -123,14 +118,15 @@ def apply_result_message(
         return False
 
     if result.status == TaskStatus.SUCCESS:
-        tracker.mark_as_completed(
+        if not tracker.complete_result_if_current(
             paper_id=result.paper_id,
             file_hash=result.file_hash,
             ack_text=result.acknowledgment_text,
             score=result.confidence_score,
             pdf_path=result.pdf_path,
             attachment_version=result.attachment_version,
-        )
+        ):
+            return False
 
         ack_text = (result.acknowledgment_text or "").strip()
         if ack_text and strapi_client is not None:
@@ -151,13 +147,14 @@ def apply_result_message(
                 if outcome is not None and sync_outcomes is not None:
                     sync_outcomes.append(outcome)
     else:
-        tracker.mark_as_failed(
+        if not tracker.fail_result_if_current(
             paper_id=result.paper_id,
             file_hash=result.file_hash,
             error_message=result.error_message,
             pdf_path=result.pdf_path,
             attachment_version=result.attachment_version,
-        )
+        ):
+            return False
 
     return True
 

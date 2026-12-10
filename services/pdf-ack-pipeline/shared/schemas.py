@@ -15,6 +15,14 @@ class TaskMessage(BaseModel):
     paper_id: str = Field(..., description="Unique identifier of the paper (e.g., Strapi documentId or OpenAlex ID)")
     pdf_path: str = Field(..., description="Full URL or file path to the PDF")
     file_hash: str = Field(..., description="SHA-256 fingerprint of the PDF file")
+    file_hash_kind: str = Field(
+        default="sha256",
+        description=(
+            "How file_hash was produced: 'sha256' when computed from the PDF bytes "
+            "(the worker verifies the bytes it reads), or 'media' for a weaker fallback "
+            "identity that the worker cannot verify."
+        ),
+    )
     attachment_version: str = Field(
         default="",
         description="Canonical Strapi media identity/version at the time the task was queued",

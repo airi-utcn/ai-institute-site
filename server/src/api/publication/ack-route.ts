@@ -170,13 +170,16 @@ export function evaluateAckDraftWrite(
     return { decision: 'not_found', draftIds: [], reason: 'Publication draft row not found' };
   }
 
-  // Strict draft-only attachment verification: if the PDF was removed or replaced in ANY draft
-  // (or absent on all drafts), refuse writeback even if the published version still has the old PDF.
+  // Strict draft-only attachment verification: only drafts whose current `pdfFile` matches
+  // the processed attachment are eligible. If no draft matches, refuse writeback even when
+  // the published version still holds the old PDF. Other locales are left untouched rather
+  // than turning a missing PDF on an unrelated locale into a stale-attachment failure.
+  let targetDrafts = draftRows;
   if ((expectedAttachmentVersion || '').trim() || (expectedPdfUrl || '').trim()) {
-    const allDraftsMatch = draftRows.every((row) =>
+    targetDrafts = draftRows.filter((row) =>
       draftAttachmentMatches(row.pdfFile, expectedAttachmentVersion, expectedPdfUrl),
     );
-    if (!allDraftsMatch) {
+    if (targetDrafts.length === 0) {
       return {
         decision: 'stale_attachment',
         draftIds: [],
@@ -199,7 +202,7 @@ export function evaluateAckDraftWrite(
 
   return {
     decision: 'updated_draft',
-    draftIds: draftRows.map((row) => row.id),
+    draftIds: targetDrafts.map((row) => row.id),
   };
 }
 
@@ -303,6 +306,9 @@ export async function applyAtomicAckDraftWrite(
       },
       data: {
         acknowledgment: cleanAck,
+        // Direct DB writes bypass the document service, so bump the timestamp explicitly.
+        // The admin "modified" badge compares values, but the draft-reminder email uses updatedAt.
+        updatedAt: new Date().toISOString(),
       },
     });
 

@@ -28,6 +28,16 @@ class TestPdfChunker(unittest.TestCase):
             "This is a transformer based architecture for natural language.",
         )
 
+    def test_clean_paragraph_preserves_wrapped_grant_identifier_hyphens(self) -> None:
+        raw = (
+            "Supported by UEFISCDI grant PN-III-P4-ID-PCE-\n2020-0001 and the EU-\nfunded "
+            "Horizon-\nEurope project."
+        )
+        cleaned = clean_paragraph(raw)
+        self.assertIn("PN-III-P4-ID-PCE-2020-0001", cleaned)
+        self.assertIn("EU-funded", cleaned)
+        self.assertIn("Horizon-Europe", cleaned)
+
     def test_get_target_page_indices(self) -> None:
         # 1 page -> index [0]
         self.assertEqual(get_target_page_indices(1), [0])

@@ -118,6 +118,47 @@ class TestSeedLocalStrapiDraftSafety(unittest.TestCase):
         self.assertEqual(draft_row["title"], "Pending Unpublished Draft Title WIP")
         self.assertEqual(draft_row["pdfFile"]["id"], 77)
 
+    def test_broken_existing_pdf_link_fails_the_seed_run(self) -> None:
+        existing_row: Dict[str, Any] = {
+            "documentId": "doc-broken-pdf",
+            "title": "Existing Paper With Missing PDF",
+            "openAlexId": "W987654321",
+            "pdfFile": {"id": 5, "url": "/uploads/missing.pdf"},
+        }
+
+        def mock_handler(request: httpx.Request) -> httpx.Response:
+            path = request.url.path
+            if request.method == "GET" and path == "/api/publications":
+                return httpx.Response(200, json={"data": [dict(existing_row)]})
+            if request.method == "GET" and path == "/uploads/missing.pdf":
+                return httpx.Response(404)
+            return httpx.Response(404, json={"error": f"Unexpected {request.method} {request.url}"})
+
+        public_papers = [
+            {
+                "title": "Source Title That Does Not Matter",
+                "slug": "source-title",
+                "openAlexId": "W987654321",
+                "doi": None,
+                "year": 2025,
+                "kind": "article",
+                "cited_by": 0,
+                "abstract": None,
+                "pdf_url": "http://localhost:1337/public/source.pdf",
+                "pdf_name": "source.pdf",
+            }
+        ]
+
+        with patch.object(seeder, "fetch_public_publications_with_pdfs", return_value=public_papers):
+            rc = seeder.seed_publications(
+                public_url="https://airi.utcluj.ro/research/publications",
+                local_url="http://localhost:1337",
+                token="test-token",
+                transport=httpx.MockTransport(mock_handler),
+            )
+
+        self.assertEqual(rc, 2)
+
     def test_title_only_publication_with_edited_draft_title_matches_existing_without_duplicate(self) -> None:
         published_row: Dict[str, Any] = {
             "documentId": "doc-title-only",

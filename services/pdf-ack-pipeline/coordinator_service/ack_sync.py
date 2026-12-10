@@ -53,6 +53,7 @@ def sync_pending_completed_to_strapi(
     strapi_client: Optional[StrapiAckClient],
     failed_paper_ids: Optional[List[str]] = None,
     skip_paper_ids: Optional[Set[str]] = None,
+    attempted_paper_ids: Optional[List[str]] = None,
 ) -> int:
     """
     Finds any records in SQLite that have `status = 'COMPLETED'` and a non-empty
@@ -77,6 +78,9 @@ def sync_pending_completed_to_strapi(
         ack_text = (row.get("acknowledgment_text") or "").strip()
         if not pdf_path or not ack_text or not is_http_url(pdf_path):
             continue
+
+        if attempted_paper_ids is not None:
+            attempted_paper_ids.append(paper_id)
 
         outcome = sync_record_to_strapi(
             paper_id=paper_id,
@@ -190,14 +194,19 @@ def _handle_skipped_existing_paper(
     tracker: StateTracker,
     strapi_client: Optional[StrapiAckClient],
     skip_reason: str,
+    skip_writeback: bool = False,
 ) -> str:
     """
     Retries Strapi writeback if an already-processed SQLite row is still unsynced (`COMPLETED`),
     returning `'failed'` if Strapi refuses the write or `'skipped'` otherwise.
+
+    `skip_writeback` is set when this run already attempted the writeback (pending-sync pass
+    or drained result), so the same publication is not posted to Strapi twice in one run.
     """
     existing = tracker.get_record(paper_id)
     if (
-        existing
+        not skip_writeback
+        and existing
         and existing.get("status") == PaperStatus.COMPLETED
         and existing.get("acknowledgment_text")
         and strapi_client is not None
@@ -221,6 +230,8 @@ def _handle_skipped_existing_paper(
             )
             return "failed"
 
+    if skip_writeback:
+        skip_reason = f"{skip_reason}; writeback already attempted earlier in this run"
     logger.info("[SKIP] paper_id='%s' | file='%s' %s.", paper_id, pdf_path, skip_reason)
     return "skipped"
 
@@ -231,6 +242,7 @@ def process_single_paper_with_retry(
     queue: QueueManager,
     config: PipelineConfig = settings,
     strapi_client: Optional[StrapiAckClient] = None,
+    skip_writeback_ids: Optional[Set[str]] = None,
 ) -> str:
     """
     Processes a single paper end-to-end (1-by-1):
@@ -271,6 +283,7 @@ def process_single_paper_with_retry(
             tracker=tracker,
             strapi_client=strapi_client,
             skip_reason=f"unchanged by media identity ({attachment_version[:64]}); skipped without downloading PDF",
+            skip_writeback=bool(skip_writeback_ids and paper_id in skip_writeback_ids),
         )
 
     # Fast path 2: publication already has editorial/published acknowledgment text in Strapi
@@ -353,6 +366,7 @@ def process_single_paper_with_retry(
             tracker=tracker,
             strapi_client=strapi_client,
             skip_reason=f"is already processed (hash={file_hash[:12]}...)",
+            skip_writeback=bool(skip_writeback_ids and paper_id in skip_writeback_ids),
         )
 
     while True:
@@ -366,6 +380,11 @@ def process_single_paper_with_retry(
             paper_id=paper_id,
             pdf_path=pdf_path,
             file_hash=file_hash,
+            file_hash_kind=(
+                "media"
+                if is_http_url(pdf_path) and not config.compute_sha256_stream
+                else "sha256"
+            ),
             attachment_version=attachment_version,
         )
 
@@ -435,7 +454,7 @@ def process_single_paper_with_retry(
 
         if attempt >= config.max_task_retries:
             if result is None:
-                tracker.mark_as_failed(
+                tracker.fail_result_if_current(
                     paper_id=paper_id,
                     file_hash=file_hash,
                     error_message=f"Worker timed out after {config.task_retry_timeout_seconds}s (attempt {attempt}/{config.max_task_retries})",
@@ -504,14 +523,34 @@ def run_ack_sync(
             failed_paper_ids=drained_failures,
         )
 
+        # Track every paper whose writeback was already attempted in this run so discovery
+        # does not post the same publication to Strapi a second time.
+        attempted_this_run: Set[str] = set(drained_failures)
+
         pending_failures: List[str] = []
+        pending_attempted: List[str] = []
         stats["synced_to_strapi"] = sync_pending_completed_to_strapi(
             tracker=active_tracker,
             strapi_client=active_strapi,
             failed_paper_ids=pending_failures,
             skip_paper_ids=set(drained_failures),
+            attempted_paper_ids=pending_attempted,
         )
-        stats["failed"] += len(drained_failures) + len(pending_failures)
+        attempted_this_run.update(pending_attempted)
+
+        # Close out QUEUED rows that no longer have any retry budget left. Otherwise an
+        # interrupted final attempt would stay QUEUED forever and never be reported.
+        for exhausted in active_tracker.get_exhausted_queued_papers():
+            if active_tracker.fail_exhausted_queued(
+                paper_id=exhausted["paper_id"],
+                expected_file_hash=exhausted.get("file_hash") or "",
+                expected_attachment_version=exhausted.get("attachment_version") or "",
+                reason=(
+                    f"No worker result after {config.task_retry_timeout_seconds}s and "
+                    f"{config.max_task_retries} attempt(s); abandoning task"
+                ),
+            ):
+                stats["failed"] += 1
 
         # First retry any stale QUEUED tasks left over from previous crashed runs
         stale_records = active_tracker.get_stale_queued_papers()
@@ -538,6 +577,7 @@ def run_ack_sync(
                 queue=active_queue,
                 config=config,
                 strapi_client=active_strapi,
+                skip_writeback_ids=attempted_this_run,
             )
             stats["scanned"] += 1
             stats[outcome] += 1
@@ -562,8 +602,19 @@ def run_ack_sync(
                 queue=active_queue,
                 config=config,
                 strapi_client=active_strapi,
+                skip_writeback_ids=attempted_this_run,
             )
             stats[outcome] += 1
+
+        # A drained/pending writeback failure only counts if it is still not synced at the
+        # end of the run. A paper that recovered during the batch must not fail the run.
+        final_failures = {
+            paper_id
+            for paper_id in (*drained_failures, *pending_failures)
+            if (record := active_tracker.get_record(paper_id)) is not None
+            and record.get("status") != PaperStatus.SYNCED_TO_STRAPI
+        }
+        stats["failed"] += len(final_failures)
 
         logger.info(
             "Sync completed: scanned=%d | completed=%d | skipped=%d | failed=%d | drained=%d -> Coordinator Python process exiting (returning to cron standby).",

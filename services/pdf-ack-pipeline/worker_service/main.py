@@ -14,7 +14,7 @@ if str(PIPELINE_ROOT) not in sys.path:
 from shared.config import settings
 from shared.queue_manager import QueueManager
 from shared.schemas import ResultMessage, TaskMessage, TaskStatus
-from src.pdf_chunker import extract_candidate_chunks
+from src.pdf_chunker import extract_candidate_chunks_with_hash
 from src.semantic_extractor import SemanticExtractor
 from src.slm_cleaner import SLMCleaner
 
@@ -102,10 +102,17 @@ def process_task(
     )
 
     try:
-        chunks = extract_candidate_chunks(
+        chunks, actual_hash = extract_candidate_chunks_with_hash(
             task.pdf_path,
             max_size_bytes=settings.max_pdf_size_bytes,
         )
+        if task.file_hash_kind == "sha256" and task.file_hash and actual_hash != task.file_hash:
+            raise ValueError(
+                "PDF integrity mismatch: task expected sha256="
+                f"{task.file_hash} but the bytes just read hash to {actual_hash}. "
+                "The PDF changed after the coordinator fingerprinted it; refusing to "
+                "attribute this extraction to the queued version."
+            )
         matches = extractor.extract(
             chunks,
             threshold=settings.ai_confidence_threshold,

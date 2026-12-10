@@ -805,7 +805,15 @@ def seed_publications(
         logger.info("  %s %s  <- %s", "[OK]    " if ok else "[BROKEN]", link, title[:60])
     logger.info("Strapi Admin: %s/strapi/admin", local_base)
     logger.info("============================================================")
-    return 0 if failed_count == 0 else 2
+    # A broken PDF link is a seeding failure too: the pipeline cannot process it.
+    if failed_count == 0 and broken_count == 0:
+        return 0
+    logger.error(
+        "Seeding finished with failures (failed=%d, broken_pdf_links=%d).",
+        failed_count,
+        broken_count,
+    )
+    return 2
 
 
 def main() -> int:

@@ -52,6 +52,7 @@ jobs:
       server: ${{ steps.filter.outputs.server }}
       web: ${{ steps.filter.outputs.web }}
       paper_sync: ${{ steps.filter.outputs.paper_sync }}
+      pdf_ack: ${{ steps.filter.outputs.pdf_ack }}
       snipe_it: ${{ steps.filter.outputs.snipe_it }}
     steps:
       - name: Checkout repository
@@ -75,6 +76,10 @@ jobs:
               - '.github/workflows/_build-image.yml'
             paper_sync:
               - 'research-paper-graph/**'
+              - '.github/workflows/deploy.yml'
+              - '.github/workflows/_build-image.yml'
+            pdf_ack:
+              - 'services/pdf-ack-pipeline/**'
               - '.github/workflows/deploy.yml'
               - '.github/workflows/_build-image.yml'
             snipe_it:
@@ -125,6 +130,32 @@ jobs:
       context: ./research-paper-graph
       dockerfile: ./research-paper-graph/Dockerfile
       image: paper-sync
+
+  pdf_ack_worker:
+    needs: [changes, mirrors]
+    if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.pdf_ack == 'true'
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/_build-image.yml
+    with:
+      service: PDF Acknowledgment Worker (Python)
+      context: ./services/pdf-ack-pipeline
+      dockerfile: ./services/pdf-ack-pipeline/worker_service/Dockerfile
+      image: pdf-ack-worker
+
+  pdf_ack_coordinator:
+    needs: [changes, mirrors]
+    if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.pdf_ack == 'true'
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/_build-image.yml
+    with:
+      service: PDF Acknowledgment Coordinator (Python)
+      context: ./services/pdf-ack-pipeline
+      dockerfile: ./services/pdf-ack-pipeline/coordinator_service/Dockerfile
+      image: pdf-ack-coordinator
 
   snipe_it:
     needs: [changes, mirrors]

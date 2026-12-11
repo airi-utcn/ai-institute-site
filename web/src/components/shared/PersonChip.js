@@ -7,7 +7,7 @@ import { FaStar } from "react-icons/fa";
  * Reusable PersonChip component for displaying a team member or person
  * with avatar, name, role/title, and lead indicator.
  */
-export default function PersonChip({ person, role, isLead, image, imageSrcSet }) {
+export default function PersonChip({ person, role, isLead, image, imageSrcSet, namePrefix }) {
   const slug = person?.slug;
   const name = person?.name || (person?.firstName ? `${person.firstName} ${person.lastName || ""}`.trim() : "");
   const title = person?.title || "";
@@ -44,7 +44,7 @@ export default function PersonChip({ person, role, isLead, image, imageSrcSet })
             slug ? "group-hover:text-primary-600 dark:group-hover:text-accent-400 transition-colors" : ""
           }`}
         >
-          {name}
+          {namePrefix ? `${namePrefix} ${name}` : name}
         </p>
         {(role || title) && (
           <p className="text-xs text-gray-500 dark:text-gray-400 truncate">

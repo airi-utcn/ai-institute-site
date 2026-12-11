@@ -2517,7 +2517,7 @@ export async function getNewsArticleBySlug(slug, locale = null) {
       populate: {
         heroImage: { fields: ['url', 'formats', 'alternativeText', 'width', 'height'] },
         gallery: { fields: ['url', 'formats', 'alternativeText', 'caption', 'width', 'height'] },
-        author: PERSON_FLAT_POPULATE,
+        author: PERSON_CARD_POPULATE,
         relatedDepartments: DEPARTMENT_POPULATE,
         relatedProjects: {
           fields: ['title', 'slug', 'abstract', 'startDate', 'endDate'],

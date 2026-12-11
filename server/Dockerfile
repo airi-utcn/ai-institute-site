@@ -14,6 +14,10 @@ RUN npm ci
 
 COPY . .
 
+# Country-level GeoIP data for the analytics plugin. Geo is optional: a failed
+# download must not break the image build.
+RUN node scripts/fetch-geoip.js || echo "[geoip] download failed; country stats will be empty"
+
 # Build-time config for Strapi admin bundle. Compose runtime env does NOT apply during `docker build`.
 ARG PUBLIC_STRAPI_URL
 ARG STRAPI_ADMIN_URL

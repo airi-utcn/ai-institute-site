@@ -13,6 +13,9 @@ RUN npm ci
 # Copy the rest of the source (will be overwritten by `docker compose watch` syncs)
 COPY . .
 
+# Optional country-level GeoIP data for the analytics plugin.
+RUN node scripts/fetch-geoip.js || echo "[geoip] download failed; country stats will be empty"
+
 EXPOSE 1337
 
 # Vite's optimized admin chunks are generated in node_modules/.strapi and can

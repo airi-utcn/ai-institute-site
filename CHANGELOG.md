@@ -87,6 +87,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Deleted static JSON translation files from `web/src/messages/`.
 
 ### Fixed
+- **Researcher citation counts**:
+  - A failed Google Scholar refresh no longer overwrites cached counts with 0; the last known value is kept and a failed batch stops early instead of delaying the People page for every profile.
+  - Counts are refreshed at most once per 24 hours, concurrent requests share one in-flight refresh, and a 429 pauses refreshes for several hours (honouring `Retry-After`) so the shared university IP is not hammered.
 - **Publication listing regressions**:
   - Research-theme cards and laboratory/search links now pass theme slugs; legacy name-based `?theme=` URLs still resolve case-insensitively.
   - Source filtering treats publications without an explicit `sourceKind` as manual, matching the badge they render.

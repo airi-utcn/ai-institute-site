@@ -21,6 +21,7 @@
     "test:publication-details": "node --test tests/publication-details.test.cjs",
     "test:publication-ack": "node --test tests/publication-acknowledgment-draft.test.mjs",
     "test:doi-autofill": "node --test tests/doi-autofill.test.cjs",
+    "test:project-directors": "node --test tests/project-director-access.test.cjs",
     "strapi": "strapi",
     "upgrade": "npx @strapi/upgrade latest",
     "upgrade:dry": "npx @strapi/upgrade latest --dry"

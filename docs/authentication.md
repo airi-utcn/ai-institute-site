@@ -209,6 +209,40 @@ Recommended additional protection:
 - Do not expose `/strapi/api/*` publicly; the Next.js server uses the internal
   Docker URL (`STRAPI_INTERNAL_URL`).
 
+### Project Director access
+
+1. In Strapi **Settings → Administration Panel → Users**, open each director's
+   account and copy its numeric ID from the edit URL. In **Content Manager →
+   Project**, open the assigned project and copy its document ID from the edit
+   URL. The same project document ID covers all its translations.
+2. Add the assignments to the Strapi service environment. For Docker Compose,
+   put the mapping in the deployment's `.env`. Each account can have several
+   project IDs.
+
+   ```dotenv
+   PROJECT_DIRECTOR_ASSIGNMENTS='{"12":["projectDocumentId1","projectDocumentId2"],"34":["projectDocumentId3"]}'
+   ```
+
+3. Recreate the Strapi container to load the assignments. Strapi creates the
+   **Project Director** role and manages its permissions at startup. In
+   **Settings → Administration Panel → Users**, set **Project Director** as
+   the account's only role. Strapi combines permissions when an account has
+   several roles.
+
+Directors can update and publish assigned projects, edit their Individual
+Contributors, and create, edit, publish, or remove associated Results and Teams.
+Use the **Projects** field on the Result or Team to manage its project links.
+Publish the linked project version before publishing its Results or Teams.
+Shared Results and Teams require an assignment to every project linked from
+any draft, published version, or translation. Person records can be selected
+when updating membership. Global person profiles, project creation and deletion,
+and laboratory or department assignments stay with site administrators.
+
+Remove a project ID from the mapping and recreate Strapi to revoke the
+assignment. An account with no assigned projects has an empty project scope.
+Review existing **Author** accounts individually before moving them to the new
+role.
+
 ---
 
 ## 7. Testing checklist

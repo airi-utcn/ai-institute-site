@@ -13,7 +13,7 @@ import HeroHeader from '@/components/shared/HeroHeader';
 import PersonChip from '@/components/shared/PersonChip';
 import BackLink from '@/components/BackLink';
 
-export default function NewsArticleClient({ article, pageData }) {
+export default function NewsArticleClient({ article, pageData, shareUrl }) {
   const locale = useLocale();
   const authorLabel = 'By';
 
@@ -155,7 +155,7 @@ export default function NewsArticleClient({ article, pageData }) {
       {/* Main Content Container */}
       <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8 md:py-12">
         {/* Social Sharing, PDF Export & Utilities */}
-        <NewsShareBar article={article} />
+        <NewsShareBar article={article} shareUrl={shareUrl} />
 
         {/* Dynamic Zone Body Content */}
         {bodyBlocks.length > 0 ? (

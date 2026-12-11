@@ -6,6 +6,7 @@ import RouteShell from "@/components/RouteShell";
 import PreviewBanner from "@/components/PreviewBanner";
 import { JsonLd, organizationJsonLd, websiteJsonLd } from "@/lib/jsonld";
 import { getGlobal } from "@/lib/strapi";
+import { SITE_ORIGIN } from "@/lib/metadata";
 import { LocaleProvider } from "@/context/LocaleContext";
 import Script from "next/script";
 import { DARK_THEME, LIGHT_THEME, THEME_KEY } from "@/lib/theme";
@@ -31,7 +32,7 @@ export async function generateMetadata() {
     "The Artificial Intelligence Research Institute (AIRi) at the Technical University of Cluj-Napoca advances research, innovation, and interdisciplinary collaboration in AI across healthcare, industry, energy, and education.";
 
   return {
-    metadataBase: new URL("https://airi.utcluj.ro"),
+    metadataBase: new URL(SITE_ORIGIN),
     title: {
       template: `%s | ${title}`,
       default: `${title} – Artificial Intelligence Research Institute`,
@@ -43,7 +44,7 @@ export async function generateMetadata() {
       siteName: title,
       title: `${title} – Artificial Intelligence Research Institute`,
       description,
-      url: "https://airi.utcluj.ro",
+      url: SITE_ORIGIN,
       images: [
         {
           url: "/homepage/hero5-og.jpg",

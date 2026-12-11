@@ -1,24 +1,35 @@
-import { canonical } from "@/lib/metadata";
+import { canonical, SITE_ORIGIN, socialMetadata } from "@/lib/metadata";
 import { getEventBySlug, transformEventData, getEvents, getSingleType } from "@/lib/strapi";
 import { notFound } from "next/navigation";
 import { cookies } from "next/headers";
 import EventSlugClient from "./EventSlugClient";
 import FallbackDisclaimer from "@/components/FallbackDisclaimer";
 
-export async function generateMetadata({ params }) {
-  const resolvedParams = await params;
+const eventPath = (slug) => `/news&events/events/${encodeURIComponent(slug)}`;
+
+export async function generateMetadata({ params }, parent) {
+  const { slug } = await params;
   const cookieStore = await cookies();
   const locale = cookieStore.get("NEXT_LOCALE")?.value || "en";
 
-  const data = await getEventBySlug(resolvedParams.slug, locale);
+  const data = await getEventBySlug(slug, locale);
   if (!data) return {};
 
-  const transformed = transformEventData([data])[0];
+  const [event] = transformEventData([data]);
+  const path = eventPath(slug);
+  const description = event.description || "AIRi Event";
 
   return {
-    title: transformed ? `${transformed.title} | Events` : "Event",
-    description: transformed?.description || "AIRi Event",
-    alternates: canonical(`/news&events/events/${encodeURIComponent(resolvedParams.slug)}`),
+    title: `${event.title} | Events`,
+    description,
+    alternates: canonical(path),
+    ...socialMetadata(new URL(path, SITE_ORIGIN).href, {
+      title: event.title,
+      description,
+      image: event.image,
+      imageAlt: event.imageAlt,
+      type: "website",
+    }, await parent),
   };
 }
 
@@ -54,7 +65,11 @@ export default async function EventSlugPage({ params }) {
   return (
     <>
       <FallbackDisclaimer isFallback={event._isFallback} />
-      <EventSlugClient event={event} pageData={pageData} />
+      <EventSlugClient
+        event={event}
+        pageData={pageData}
+        shareUrl={new URL(eventPath(resolvedParams.slug), SITE_ORIGIN).href}
+      />
     </>
   );
 }

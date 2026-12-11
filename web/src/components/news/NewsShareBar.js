@@ -10,26 +10,20 @@ import { FaXTwitter } from 'react-icons/fa6';
  * Follows modern accessibility standards with keyboard navigation, aria labels,
  * and live region feedback when copying the article link.
  */
-export default function NewsShareBar({ article }) {
+export default function NewsShareBar({ article, shareUrl }) {
   const [copied, setCopied] = useState(false);
-  const [currentUrl, setCurrentUrl] = useState('');
   const [supportsNativeShare, setSupportsNativeShare] = useState(false);
 
-  // Set the current URL and detect native share support once mounted in the browser
   useEffect(() => {
-    if (typeof window !== 'undefined') {
-      setCurrentUrl(window.location.href);
-      if (typeof navigator !== 'undefined' && navigator.share) {
-        setSupportsNativeShare(true);
-      }
+    if (navigator.share) {
+      setSupportsNativeShare(true);
     }
   }, []);
 
   const title = article?.title || 'AIRI @ UTCN News';
   const summary = article?.summary || '';
-  const shareUrl = currentUrl || (article?.slug ? `https://airi.utcluj.ro/news&events/news/${article.slug}` : 'https://airi.utcluj.ro');
 
-  // Copy current URL to clipboard with fallback
+  // Copy the article URL to the clipboard with fallback
   const handleCopyLink = async () => {
     if (!shareUrl) return;
 

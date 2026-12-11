@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
 import RichMarkdown from "@/components/shared/RichMarkdown";
 import DynamicZone from "@/components/shared/DynamicZone";
 import HeroHeader from "@/components/shared/HeroHeader";
@@ -22,13 +21,7 @@ import {
   FaUserTie,
 } from "react-icons/fa";
 
-export default function EventSlugClient({ event, pageData }) {
-  const [currentUrl, setCurrentUrl] = useState("");
-
-  useEffect(() => {
-    setCurrentUrl(window.location.href);
-  }, []);
-
+export default function EventSlugClient({ event, pageData, shareUrl }) {
   if (!event) return null;
 
   const formatDate = (dateString) => {
@@ -422,7 +415,7 @@ export default function EventSlugClient({ event, pageData }) {
                           .replace(/\.\d{3}/, "")
                       : ""
                   }&details=${encodeURIComponent(
-                    (pageData?.eventDetails || "Event Details") + ": " + currentUrl
+                    (pageData?.eventDetails || "Event Details") + ": " + shareUrl
                   )}&location=${encodeURIComponent(
                     event.address || event.roomOrLink || ""
                   )}`}
@@ -459,7 +452,7 @@ export default function EventSlugClient({ event, pageData }) {
               <div className="flex gap-2">
                 <a
                   href={`https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(
-                    currentUrl
+                    shareUrl
                   )}`}
                   target="_blank"
                   rel="noopener noreferrer"
@@ -469,7 +462,7 @@ export default function EventSlugClient({ event, pageData }) {
                 </a>
                 <a
                   href={`https://twitter.com/intent/tweet?url=${encodeURIComponent(
-                    currentUrl
+                    shareUrl
                   )}&text=${encodeURIComponent(event.title)}`}
                   target="_blank"
                   rel="noopener noreferrer"

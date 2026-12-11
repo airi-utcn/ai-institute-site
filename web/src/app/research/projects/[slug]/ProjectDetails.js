@@ -492,7 +492,6 @@ function PublicationCard({ publication, t }) {
 
 function NewsCard({ item, t }) {
   const categoryLabel = getNewsCategoryLabel(item.category, t);
-  const publishedLabel = formatProjectDate(item.date);
   const articleSlug = item?.slug ? encodeURIComponent(item.slug) : '';
   const viewArticleLabel = t.has('viewArticle') ? t('viewArticle') : t('viewDetails');
 
@@ -526,11 +525,6 @@ function NewsCard({ item, t }) {
       </div>
 
       <div className="p-5 flex-1 flex flex-col gap-3">
-        {publishedLabel && (
-          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-gray-500 dark:text-gray-400">
-            {publishedLabel}
-          </p>
-        )}
         <h3 className="text-lg font-semibold text-gray-900 dark:text-white leading-snug line-clamp-2">
           {item.title || t('tabs.news')}
         </h3>

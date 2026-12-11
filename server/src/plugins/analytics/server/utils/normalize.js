@@ -108,9 +108,9 @@ function normalizeBrowserName(name) {
   if (value.includes('samsung')) return 'Samsung Internet';
   if (value.includes('opera')) return 'Opera';
   if (value.includes('firefox')) return 'Firefox';
+  if (value.includes('internet explorer') || value === 'ie') return 'IE';
   if (value.includes('chrome')) return 'Chrome';
   if (value.includes('safari')) return 'Safari';
-  if (value.includes('internet explorer')) return 'IE';
   return clean(name, 50) || 'Other';
 }
 

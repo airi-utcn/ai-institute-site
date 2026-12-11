@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { FaArrowLeft, FaExternalLinkAlt, FaCalendar, FaUser, FaTag, FaLinkedin } from 'react-icons/fa';
+import { FaArrowLeft, FaExternalLinkAlt, FaCalendar, FaTag, FaLinkedin } from 'react-icons/fa';
 import { useLocale } from '@/context/LocaleContext';
 import BodyContentImage from '@/components/shared/BodyContentImage';
 import MediaPlayer from '@/components/shared/MediaPlayer';
@@ -15,7 +15,6 @@ import BackLink from '@/components/BackLink';
 
 export default function NewsArticleClient({ article, pageData, shareUrl }) {
   const locale = useLocale();
-  const authorLabel = 'By';
 
   const tr = (key, fallback) => {
     const map = {
@@ -99,20 +98,8 @@ export default function NewsArticleClient({ article, pageData, shareUrl }) {
 
           {/* Author */}
           {article.author?.name && (
-            <div className="flex items-center gap-3 pt-2 border-t border-gray-100 dark:border-gray-800">
-              <div className="w-10 h-10 rounded-full bg-blue-100 dark:bg-blue-900 flex items-center justify-center text-blue-600 dark:text-blue-300">
-                <FaUser className="w-4 h-4" />
-              </div>
-              <div>
-                <div className="text-sm font-semibold text-gray-900 dark:text-white">
-                  {authorLabel} {article.author.name}
-                </div>
-                {article.author.title && (
-                  <div className="text-xs text-gray-500 dark:text-gray-400">
-                    {article.author.title}
-                  </div>
-                )}
-              </div>
+            <div className="pt-2 border-t border-gray-100 dark:border-gray-800">
+              <PersonChip person={article.author} namePrefix="By" />
             </div>
           )}
 

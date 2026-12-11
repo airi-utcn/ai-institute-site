@@ -9,10 +9,15 @@
  * To avoid being rate-limited and to keep page loads fast, results are cached
  * in .next/cache/scholar-citations.json (server-side file cache).
  *
- * The cache is refreshed when it is older than CACHE_TTL_MS (default: 1 hour).
- * During a Next.js build the cache is written once and re-used for all pages.
+ * The cache is refreshed when it is older than CACHE_TTL_MS (default: 24 hours).
+ * A stale cache is still used while the refresh runs, and a failed refresh keeps
+ * the last known count instead of overwriting it with 0. This matters in
+ * production, where the web container may not have outbound internet access:
+ * a temporary network problem must not make every researcher look uncited.
+ * A 429 pauses all refreshes for several hours (or Retry-After), so one bad
+ * request cannot turn into a retry storm against a shared university IP.
  *
- * All functions are defensive and return 0 on failure so the UI never breaks.
+ * All functions are defensive so the UI never breaks.
  */
 
 import fs from "fs";
@@ -24,24 +29,58 @@ import path from "path";
 
 const CACHE_DIR = path.join(process.cwd(), ".next", "cache");
 const CACHE_FILE = path.join(CACHE_DIR, "scholar-citations.json");
-const CACHE_TTL_MS = 60 * 60 * 1000; // 1 hour
+const CACHE_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
+// A normal network/parse failure should not turn into a tight retry loop.
+const FAILURE_RETRY_MS = 60 * 60 * 1000; // 1 hour
+// A 429 means Scholar (or the shared university IP) is rate-limited. Pause for
+// much longer than a normal failure and honour Retry-After when it is present.
+const MIN_RATE_LIMIT_BACKOFF_MS = 60 * 60 * 1000; // 1 hour
+const DEFAULT_RATE_LIMIT_BACKOFF_MS = 6 * 60 * 60 * 1000; // 6 hours
+const MAX_RATE_LIMIT_BACKOFF_MS = 24 * 60 * 60 * 1000; // 24 hours
 
-/** @returns {{ updatedAt: number, data: Record<string, number> }} */
+/**
+ * @returns {{
+ *   updatedAt: number,
+ *   nextAttemptAt: number,
+ *   data: Record<string, number>
+ * }}
+ */
 function readCache() {
   try {
-    if (!fs.existsSync(CACHE_FILE)) return { updatedAt: 0, data: {} };
-    const raw = fs.readFileSync(CACHE_FILE, "utf-8");
-    return JSON.parse(raw);
+    if (!fs.existsSync(CACHE_FILE)) {
+      return { updatedAt: 0, nextAttemptAt: 0, data: {} };
+    }
+    const parsed = JSON.parse(fs.readFileSync(CACHE_FILE, "utf-8"));
+    return {
+      updatedAt: Number(parsed?.updatedAt) || 0,
+      nextAttemptAt: Number(parsed?.nextAttemptAt) || 0,
+      data:
+        parsed?.data && typeof parsed.data === "object" && !Array.isArray(parsed.data)
+          ? parsed.data
+          : {},
+    };
   } catch {
-    return { updatedAt: 0, data: {} };
+    return { updatedAt: 0, nextAttemptAt: 0, data: {} };
   }
 }
 
-/** @param {Record<string, number>} data */
-function writeCache(data) {
+/** @param {{ updatedAt?: number, nextAttemptAt?: number, data: Record<string, number> }} cache */
+function writeCache({ updatedAt = Date.now(), nextAttemptAt = 0, data = {} } = {}) {
   try {
     if (!fs.existsSync(CACHE_DIR)) fs.mkdirSync(CACHE_DIR, { recursive: true });
-    fs.writeFileSync(CACHE_FILE, JSON.stringify({ updatedAt: Date.now(), data }, null, 2), "utf-8");
+    fs.writeFileSync(
+      CACHE_FILE,
+      JSON.stringify(
+        {
+          updatedAt: Number.isFinite(Number(updatedAt)) ? Number(updatedAt) : Date.now(),
+          nextAttemptAt: Number(nextAttemptAt) || 0,
+          data,
+        },
+        null,
+        2
+      ),
+      "utf-8"
+    );
   } catch {
     // Non-fatal — we just won't cache this time.
   }
@@ -116,10 +155,12 @@ export function resolveScholarUrl(person) {
 
 /**
  * Extracts the total citation count from a Scholar profile HTML page.
- * Returns 0 if parsing fails.
+ * Returns null when the page does not contain a parseable citation total
+ * (blocked, captcha, unexpected markup), so callers can distinguish a real
+ * zero-citation profile from a failed request.
  */
 export function extractCitationCountFromHtml(html) {
-  if (!html || typeof html !== "string") return 0;
+  if (!html || typeof html !== "string") return null;
 
   // Scholar uses class="gsc_rsb_std" on <td> elements.
   // The first match is always the total citation count.
@@ -127,11 +168,14 @@ export function extractCitationCountFromHtml(html) {
     ...html.matchAll(/class=["']gsc_rsb_std["'][^>]*>\s*([0-9,\.\s]+)\s*<\/td>/g),
   ];
   if (valueMatches.length > 0) {
-    const value = Number(valueMatches[0][1].replace(/[^\d]/g, ""));
-    if (!Number.isNaN(value)) return value;
+    const digits = valueMatches[0][1].replace(/[^\d]/g, "");
+    if (digits) {
+      const value = Number(digits);
+      if (Number.isFinite(value)) return value;
+    }
   }
 
-  return 0;
+  return null;
 }
 
 // ---------------------------------------------------------------------------
@@ -141,8 +185,30 @@ export function extractCitationCountFromHtml(html) {
 const FETCH_TIMEOUT_MS = 8000;
 
 /**
- * Fetches a Scholar profile page and returns the total citation count.
- * Returns 0 on any failure (network error, timeout, blocked, etc.).
+ * Reads Retry-After (seconds or HTTP date) and clamps it to a sane range.
+ * Scholar does not always send the header, so fall back to a long pause.
+ */
+function getRetryAfterMs(response) {
+  const header = response.headers.get("retry-after");
+  if (!header) return DEFAULT_RATE_LIMIT_BACKOFF_MS;
+
+  const seconds = Number(header);
+  let value = Number.isFinite(seconds)
+    ? seconds * 1000
+    : Date.parse(header) - Date.now();
+
+  if (!Number.isFinite(value)) value = DEFAULT_RATE_LIMIT_BACKOFF_MS;
+  return Math.min(
+    Math.max(value, MIN_RATE_LIMIT_BACKOFF_MS),
+    MAX_RATE_LIMIT_BACKOFF_MS
+  );
+}
+
+/**
+ * Fetches a Scholar profile page and returns
+ * `{ count, status, retryAfterMs }`. `count` is null on any failure (network
+ * error, timeout, blocked, etc.) so the caller can keep the last cached value
+ * instead of zeroing it out.
  */
 async function fetchCitationCount(profileUrl) {
   try {
@@ -160,19 +226,32 @@ async function fetchCitationCount(profileUrl) {
           "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
         "Accept-Language": "en-US,en;q=0.9",
       },
-      // next: { revalidate: 3600 } works in Next.js App Router fetch
-      next: { revalidate: 3600 },
+      // The file cache above already rate-limits refreshes. Do not let Next's
+      // Data Cache keep a blocked/captcha response for another day, otherwise
+      // a recovered network still shows 0 until that second cache expires.
+      cache: "no-store",
       signal: controller.signal,
     });
 
     clearTimeout(timer);
 
-    if (!response.ok) return 0;
+    if (!response.ok) {
+      return {
+        count: null,
+        status: response.status,
+        retryAfterMs:
+          response.status === 429 ? getRetryAfterMs(response) : 0,
+      };
+    }
 
     const html = await response.text();
-    return extractCitationCountFromHtml(html);
+    return {
+      count: extractCitationCountFromHtml(html),
+      status: response.status,
+      retryAfterMs: 0,
+    };
   } catch {
-    return 0;
+    return { count: null, status: 0, retryAfterMs: 0 };
   }
 }
 
@@ -181,12 +260,158 @@ async function fetchCitationCount(profileUrl) {
 // ---------------------------------------------------------------------------
 
 /**
+ * One refresh at a time, shared by every request in this process. Without this,
+ * concurrent /people requests would each start their own 146-profile refresh
+ * while the cache is stale.
+ * @type {Promise<void>|null}
+ */
+let refreshInFlight = null;
+
+/**
+ * Fetch the requested profiles, keep old values on failure, and persist the
+ * cache. Returns nothing; `ensureCitationCache` re-reads the cache afterwards.
+ *
+ * @param {string[]} toFetch
+ * @param {{ updatedAt: number, nextAttemptAt: number, data: Record<string, number> }} cache
+ */
+async function refreshScholarCounts(toFetch, cache) {
+  const freshData = { ...cache.data };
+  const CONCURRENCY = 5;
+  let failures = 0;
+  let successes = 0;
+  let attempted = 0;
+  let stoppedEarly = false;
+  let nextAttemptAt = 0;
+  let rateLimited = false;
+  const startedAt = Date.now();
+
+  for (let i = 0; i < toFetch.length; i += CONCURRENCY) {
+    const batch = toFetch.slice(i, i + CONCURRENCY);
+    attempted += batch.length;
+
+    const results = await Promise.all(
+      batch.map(async (url) => ({ url, result: await fetchCitationCount(url) }))
+    );
+
+    let batchSuccesses = 0;
+    for (const { url, result } of results) {
+      if (result.count === null) {
+        failures += 1;
+
+        if (result.status === 429) {
+          rateLimited = true;
+          nextAttemptAt = Math.max(
+            nextAttemptAt,
+            Date.now() + (result.retryAfterMs || DEFAULT_RATE_LIMIT_BACKOFF_MS)
+          );
+        } else if (nextAttemptAt === 0) {
+          nextAttemptAt = Date.now() + FAILURE_RETRY_MS;
+        }
+
+        // Leave unknown URLs out of the data map so the next refresh retries
+        // them; never replace a known good count with 0.
+        continue;
+      }
+
+      batchSuccesses += 1;
+      successes += 1;
+      freshData[url] = result.count;
+    }
+
+    // A 429 applies to the whole IP, so stop the remaining batches immediately.
+    if (rateLimited) {
+      stoppedEarly = true;
+      break;
+    }
+
+    // All requests in a batch failing usually means Scholar or the container's
+    // network is unavailable; retrying every profile would only slow the page.
+    if (batchSuccesses === 0) {
+      stoppedEarly = true;
+      break;
+    }
+  }
+
+  writeCache({
+    // Only move the freshness marker when at least one profile was refreshed.
+    // If everything failed, keep the old timestamp so the cache stays stale and
+    // becomes eligible again after `nextAttemptAt`.
+    updatedAt: successes > 0 ? Date.now() : cache.updatedAt,
+    nextAttemptAt,
+    data: freshData,
+  });
+
+  const seconds = Math.max(1, Math.round((Date.now() - startedAt) / 1000));
+  console.info(
+    `[googleScholar] Refreshed ${successes}/${attempted} profile(s) in ${seconds}s` +
+      `${stoppedEarly ? `; skipped ${toFetch.length - attempted}` : ""}.`
+  );
+
+  if (rateLimited) {
+    console.warn(
+      `[googleScholar] Scholar returned 429; pausing refreshes until ` +
+        `${new Date(nextAttemptAt).toISOString()}. Keeping the last known counts.`
+    );
+  } else if (failures > 0) {
+    console.warn(
+      `[googleScholar] Could not refresh ${failures} citation profile(s). ` +
+        `Retrying after ${new Date(nextAttemptAt).toISOString()}.`
+    );
+  }
+}
+
+/**
+ * Return a cache that is fresh enough for `uniqueUrls`, starting at most one
+ * network refresh even when several requests arrive together.
+ *
+ * @param {string[]} uniqueUrls
+ */
+async function ensureCitationCache(uniqueUrls) {
+  // At most two passes: wait for an in-flight refresh, then either use its
+  // result or start one refresh for any URLs this caller still needs.
+  for (let pass = 0; pass < 2; pass += 1) {
+    const cache = readCache();
+    const now = Date.now();
+    const cacheIsValid = now - cache.updatedAt < CACHE_TTL_MS;
+
+    // Key counts by profile URL so a corrected profile can bypass an old count.
+    const toFetch = cacheIsValid
+      ? uniqueUrls.filter((url) => cache.data[url] === undefined)
+      : uniqueUrls;
+
+    if (toFetch.length === 0) return cache;
+
+    // Respect a 429/network backoff even when the cache itself is stale.
+    if (now < cache.nextAttemptAt) return cache;
+
+    if (refreshInFlight) {
+      await refreshInFlight.catch(() => {});
+      continue;
+    }
+
+    refreshInFlight = refreshScholarCounts(toFetch, cache).finally(() => {
+      refreshInFlight = null;
+    });
+    await refreshInFlight;
+    return readCache();
+  }
+
+  return readCache();
+}
+
+/**
  * Enriches an array of people objects with:
  *   - googleScholarUrl      {string}
  *   - scholarCitationCount  {number}
  *
  * Uses a file-based cache (CACHE_TTL_MS) to avoid hammering Scholar on every
- * request. All fetches for uncached profiles are run in parallel.
+ * request. All fetches for uncached profiles are run in parallel, but only one
+ * refresh runs at a time.
+ *
+ * The cache is intentionally kept when it expires: stale counts are better than
+ * showing 0 for every researcher while a refresh is failing. If an entire batch
+ * of profiles fails (for example because the container has no outbound access),
+ * the remaining batches are skipped so the page cannot hang for minutes.
  *
  * Call this server-side only (e.g. in app/people/page.js).
  *
@@ -209,34 +434,12 @@ export async function attachScholarCitationCounts(people = []) {
     }));
   }
 
-  // Load cache.
-  const cache = readCache();
-  const now = Date.now();
-  const cacheIsValid = now - cache.updatedAt < CACHE_TTL_MS;
-
-  // Key counts by profile URL so a corrected profile can bypass an old count.
-  const freshData = cacheIsValid ? { ...cache.data } : {};
-  const toFetch = uniqueUrls.filter((url) => freshData[url] === undefined);
-
-  // Fetch missing profiles in parallel (with a concurrency cap of 5).
-  const CONCURRENCY = 5;
-
-  for (let i = 0; i < toFetch.length; i += CONCURRENCY) {
-    const batch = toFetch.slice(i, i + CONCURRENCY);
-    await Promise.all(batch.map(async (url) => {
-      freshData[url] = await fetchCitationCount(url);
-    }));
-  }
-
-  // Persist updated cache (only if we fetched anything new).
-  if (toFetch.length > 0) {
-    writeCache(freshData);
-  }
+  const cache = await ensureCitationCache(uniqueUrls);
 
   // Attach results to each person.
   return list.map((person, index) => ({
     ...person,
     googleScholarUrl: profileUrls[index],
-    scholarCitationCount: freshData[profileUrls[index]] ?? 0,
+    scholarCitationCount: cache.data[profileUrls[index]] ?? 0,
   }));
 }

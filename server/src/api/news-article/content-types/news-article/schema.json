@@ -43,9 +43,27 @@
       "type": "enumeration",
       "enum": [
         "announcement",
+        "career",
         "award"
       ],
       "default": "announcement"
+    },
+    "applicationUrl": {
+      "type": "string",
+      "regex": "^https?://[^\\s]+$",
+      "conditions": {
+        "visible": {
+          "==": [{ "var": "category" }, "career"]
+        }
+      }
+    },
+    "applicationDeadline": {
+      "type": "date",
+      "conditions": {
+        "visible": {
+          "==": [{ "var": "category" }, "career"]
+        }
+      }
     },
     "publishedDate": {
       "type": "date",

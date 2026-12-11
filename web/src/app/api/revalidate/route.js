@@ -45,7 +45,7 @@ const MODEL_PATH_MAP = {
   "api::result.result": ["/research/results"],
   "api::department.department": ["/research/departments"],
   "api::research-theme.research-theme": ["/research/themes"],
-  "api::news-article.news-article": ["/news&events/news"],
+  "api::news-article.news-article": ["/news&events/news", "/news&events/careers"],
   "api::event.event": ["/news&events/events"],
   "api::seminar.seminar": ["/news&events/seminars"],
   "api::publication.publication": ["/research/publications", "/research/departments"],

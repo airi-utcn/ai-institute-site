@@ -110,6 +110,7 @@ const PROJECT_DETAIL_DEFAULTS = {
   "newsCategories.announcement": "Announcement",
   "newsCategories.construction": "Construction",
   "newsCategories.collaboration": "Collaboration",
+  "newsCategories.career": "Career Opportunities",
   "newsCategories.award": "Award",
   "newsCategories.press": "Press",
   "newsCategories.other": "Update",

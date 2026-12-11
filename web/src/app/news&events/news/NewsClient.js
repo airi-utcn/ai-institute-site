@@ -125,12 +125,14 @@ export default function NewsClient({ newsItems = [], pageData }) {
       month: "short",
       day: "numeric",
       year: "numeric",
+      timeZone: "UTC",
     });
   };
 
   const getCategoryLabel = (value) => {
     const labels = {
       announcement: pageData?.categoryAnnouncement || "Announcement",
+      career: pageData?.categoryCareer || "Career Opportunities",
       award: pageData?.categoryAward || "Award",
     };
     return (

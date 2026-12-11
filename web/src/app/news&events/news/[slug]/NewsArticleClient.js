@@ -31,6 +31,7 @@ export default function NewsArticleClient({ article, pageData }) {
   };
 
   const getCategoryLabel = (value) => {
+    if (value === 'career') return pageData?.categoryCareer || 'Career Opportunities';
     return value ? value.charAt(0).toUpperCase() + value.slice(1) : 'Other';
   };
 
@@ -38,7 +39,12 @@ export default function NewsArticleClient({ article, pageData }) {
     if (!value) return '';
     const d = new Date(value);
     if (Number.isNaN(d.getTime())) return '';
-    return d.toLocaleDateString(locale, { month: 'long', day: 'numeric', year: 'numeric' });
+    return d.toLocaleDateString(locale, {
+      month: 'long',
+      day: 'numeric',
+      year: 'numeric',
+      timeZone: 'UTC',
+    });
   };
 
   const bodyBlocks = Array.isArray(article?.body) ? article.body : [];

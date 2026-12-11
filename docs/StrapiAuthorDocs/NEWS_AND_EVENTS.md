@@ -15,7 +15,20 @@ The **Category** decides where the item is listed:
 | Category | Listed on |
 | --- | --- |
 | `award` | `/news&events/awards` (and not on the news page) |
+| `career` | `/news&events/news` and `/news&events/careers` |
 | `announcement` | `/news&events/news` |
+
+Use `career` for openings, scholarships and other career opportunities. Careers lists published
+announcements in the visitor's language. Set the optional **Application URL** and
+**Application deadline** on the News Item. Both fields are shared across languages.
+
+- For UTCN applications, paste the individual opportunity link from Research Opportunities, such as
+  `https://ro.utcluj.ro/opportunities/<id>`. The portal handles sign-in and the application.
+  For external applications, paste the organization's official application link.
+- A dated opportunity stays open through its deadline in the Europe/Bucharest time zone. Open
+  opportunities are listed by nearest deadline. Past opportunities move to the archive and show a
+  link to the original announcement. Items without a deadline appear in their own section.
+- Leave **Application URL** empty to send readers to the original announcement.
 
 The homepage shows the six most recent published news items in the visitor's language, sorted by
 **Published Date**. Set that date to when the news happened, not when you typed it in. It controls

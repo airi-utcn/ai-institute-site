@@ -8,8 +8,24 @@ import EUT_Logo from '../../public/media/Logos/EUT_Logo.png';
 import { useTheme } from "@/components/ThemeProvider";
 import { useGlobalData } from "@/context/LocaleContext";
 import { resolveFooterLinks } from "@/lib/footer";
-import { FaLink, FaLinkedin, FaFlickr, FaYoutube, FaGithub, FaMicrosoft } from "react-icons/fa";
-import { SiHuggingface } from "react-icons/si";
+import {
+  FaLink,
+  FaLinkedin,
+  FaFlickr,
+  FaYoutube,
+  FaGithub,
+  FaMicrosoft,
+  FaWhatsapp,
+  FaInstagram,
+  FaFacebook,
+  FaMastodon,
+  FaTelegram,
+  FaDiscord,
+  FaResearchgate,
+  FaOrcid,
+  FaRss,
+} from "react-icons/fa";
+import { SiHuggingface, SiX, SiBluesky, SiThreads, SiGooglescholar } from "react-icons/si";
 
 const SOCIAL_ICONS = {
   LinkedIn: FaLinkedin,
@@ -18,6 +34,19 @@ const SOCIAL_ICONS = {
   GitHub: FaGithub,
   "Hugging Face": SiHuggingface,
   "Microsoft Teams": FaMicrosoft,
+  WhatsApp: FaWhatsapp,
+  Instagram: FaInstagram,
+  Facebook: FaFacebook,
+  X: SiX,
+  Bluesky: SiBluesky,
+  Mastodon: FaMastodon,
+  Threads: SiThreads,
+  Telegram: FaTelegram,
+  Discord: FaDiscord,
+  ResearchGate: FaResearchgate,
+  ORCID: FaOrcid,
+  "Google Scholar": SiGooglescholar,
+  RSS: FaRss,
   Other: FaLink,
 };
 
@@ -64,7 +93,7 @@ export default function Footer({ footerData: customFooterData }) {
             {socialLinks.length > 0 && (
               <ul className="flex flex-wrap justify-center gap-3">
                 {socialLinks.map((link) => {
-                  const Icon = SOCIAL_ICONS[link.platform];
+                  const Icon = SOCIAL_ICONS[link.platform] || FaLink;
                   return (
                     <li key={link.id ?? link.href}>
                       <a

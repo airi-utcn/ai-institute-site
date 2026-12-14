@@ -16,6 +16,28 @@ const DEFAULT_SOCIAL_LINKS = [
   },
 ];
 
+// Platforms an editor can pick in Strapi without a default site link.
+const EXTRA_SOCIAL_PLATFORMS = [
+  "WhatsApp",
+  "Instagram",
+  "Facebook",
+  "X",
+  "Bluesky",
+  "Mastodon",
+  "Threads",
+  "Telegram",
+  "Discord",
+  "ResearchGate",
+  "ORCID",
+  "Google Scholar",
+  "RSS",
+];
+
+const KNOWN_SOCIAL_PLATFORMS = new Set([
+  ...DEFAULT_SOCIAL_LINKS.map(({ platform }) => platform),
+  ...EXTRA_SOCIAL_PLATFORMS,
+]);
+
 const text = (value) => typeof value === "string" ? value.trim() : "";
 
 function readUrl(value, allowInternal = false) {
@@ -46,12 +68,12 @@ function readSocialLink(link) {
   const url = readUrl(link?.url);
   if (!url) return null;
 
-  const platform = DEFAULT_SOCIAL_LINKS.find((item) => item.platform === link.platform);
+  const platform = KNOWN_SOCIAL_PLATFORMS.has(link.platform) ? link.platform : "Other";
   return {
     id: link.id,
     href: url.href,
-    label: text(link.label) || platform?.platform || url.hostname,
-    platform: platform?.platform || "Other",
+    label: text(link.label) || (platform === "Other" ? url.hostname : platform),
+    platform,
   };
 }
 

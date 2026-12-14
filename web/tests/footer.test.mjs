@@ -42,6 +42,23 @@ test("uses the saved order, labels, and destinations", () => {
   assert.equal(footer.eutUrl, "https://example.org/eut");
 });
 
+test("keeps newly supported platforms so the footer can pick their icon", () => {
+  const footer = resolveFooterLinks({
+    socialLinks: [
+      { id: 1, platform: "WhatsApp", url: "https://wa.me/40700000000" },
+      { id: 2, platform: "ResearchGate", url: "https://www.researchgate.net/lab/example" },
+      { id: 3, platform: "Google Scholar", label: "Scholar profile", url: "https://scholar.google.com/citations?user=example" },
+      { id: 4, platform: "X", url: "https://x.com/example" },
+    ],
+  });
+  assert.deepEqual(footer.socialLinks.map(({ platform, label }) => [platform, label]), [
+    ["WhatsApp", "WhatsApp"],
+    ["ResearchGate", "ResearchGate"],
+    ["Google Scholar", "Scholar profile"],
+    ["X", "X"],
+  ]);
+});
+
 test("hide switches suppress the lists and their defaults", () => {
   const footer = resolveFooterLinks({
     hideQuickLinks: true,

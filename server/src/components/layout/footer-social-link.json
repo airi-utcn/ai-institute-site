@@ -9,7 +9,28 @@
   "attributes": {
     "platform": {
       "type": "enumeration",
-      "enum": ["LinkedIn", "Flickr", "YouTube", "GitHub", "Hugging Face", "Microsoft Teams", "Other"],
+      "enum": [
+        "LinkedIn",
+        "Flickr",
+        "YouTube",
+        "GitHub",
+        "Hugging Face",
+        "Microsoft Teams",
+        "WhatsApp",
+        "Instagram",
+        "Facebook",
+        "X",
+        "Bluesky",
+        "Mastodon",
+        "Threads",
+        "Telegram",
+        "Discord",
+        "ResearchGate",
+        "ORCID",
+        "Google Scholar",
+        "RSS",
+        "Other"
+      ],
       "required": true
     },
     "url": {

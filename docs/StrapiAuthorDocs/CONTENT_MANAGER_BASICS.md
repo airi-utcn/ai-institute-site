@@ -77,8 +77,11 @@ to edit. Publish that version of **Global** when you are ready.
   Enter a label and a site path such as `/research/projects` or a full
   `https://` URL.
 - **Social links** lets you add, remove and reorder platforms. Choose a
-  platform and enter its full URL. **Other** uses a generic link icon. Add a
-  label to describe the destination for screen readers.
+  platform and enter its full URL. The list covers LinkedIn, Flickr, YouTube,
+  GitHub, Hugging Face, Microsoft Teams, WhatsApp, Instagram, Facebook, X,
+  Bluesky, Mastodon, Threads, Telegram, Discord, ResearchGate, ORCID,
+  Google Scholar and RSS; **Other** uses a generic link icon. Add a label to
+  describe the destination for screen readers.
 - **Contact email**, **Map URL**, **EERTIS URL** and **EUT URL** change the
   contact and partner destinations. Enter the email address by itself and a full
   URL for each external destination.

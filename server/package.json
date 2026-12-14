@@ -18,6 +18,7 @@
     "test:preview": "node --experimental-default-type=module --test tests/preview-targets.test.mjs",
     "test:slug": "node --test tests/slug.test.mjs",
     "test:news": "node --test tests/news-publication.test.cjs",
+    "test:event-laboratory": "node --test tests/event-laboratory.test.cjs",
     "test:publication-details": "node --test tests/publication-details.test.cjs",
     "test:publication-ack": "node --test tests/publication-acknowledgment-draft.test.mjs",
     "test:doi-autofill": "node --test tests/doi-autofill.test.cjs",

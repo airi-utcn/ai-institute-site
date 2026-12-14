@@ -271,6 +271,12 @@
       "relation": "manyToMany",
       "target": "api::project.project",
       "inversedBy": "events"
+    },
+    "relatedLaboratories": {
+      "type": "relation",
+      "relation": "manyToMany",
+      "target": "api::laboratory.laboratory",
+      "inversedBy": "events"
     }
   }
 }

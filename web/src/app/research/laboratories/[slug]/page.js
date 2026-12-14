@@ -7,8 +7,10 @@ import {
   getLaboratoryBySlug,
   getLaboratoryResults,
   getLaboratoryTeams,
+  getEvents,
   getNewsArticles,
   getPublications,
+  transformEventData,
   transformLaboratoryData,
   transformNewsData,
   transformPublicationListData,
@@ -54,12 +56,16 @@ export default async function LaboratoryPage({ params, searchParams }) {
   const locale = cookieStore.get("NEXT_LOCALE")?.value || "en";
 
   const labDataPromise = getLaboratoryBySlug(slug, locale);
-  const [labData, teamsData, publicationsData, resultsData, newsData, pageData, searchData] = await Promise.all([
+  const [labData, teamsData, publicationsData, resultsData, newsData, eventsData, pageData, searchData] = await Promise.all([
     labDataPromise,
     getLaboratoryTeams(slug),
     getPublications({ laboratorySlug: slug, locale }),
     getLaboratoryResults(slug, locale),
     labDataPromise.then((entry) => entry ? getNewsArticles({
+      locale: entry._isFallback ? "en" : locale,
+      filters: { relatedLaboratories: { slug: { $eq: slug } } },
+    }) : []),
+    labDataPromise.then((entry) => entry ? getEvents({
       locale: entry._isFallback ? "en" : locale,
       filters: { relatedLaboratories: { slug: { $eq: slug } } },
     }) : []),
@@ -76,6 +82,7 @@ export default async function LaboratoryPage({ params, searchParams }) {
   const publications = transformPublicationListData(publicationsData);
   const results = transformResultData(resultsData).filter((result) => result.slug);
   const news = transformNewsData(newsData).filter((article) => article.slug);
+  const events = transformEventData(eventsData).filter((event) => event.slug);
 
   const graphHelp = {
     label: searchData?.graphHelpLabel,
@@ -96,6 +103,7 @@ export default async function LaboratoryPage({ params, searchParams }) {
         publications={publications}
         results={results}
         news={news}
+        events={events}
         graphHelp={graphHelp}
         initialTab={tab === "results" || tab === "news" ? tab : "overview"}
       />

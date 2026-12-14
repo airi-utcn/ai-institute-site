@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Events on laboratory pages**: events can now be linked to one or more laboratories with the **Related Laboratories** field, and published events appear in the **News** tab of each linked laboratory alongside its news items.
 - **More footer social icons**: editors can pick WhatsApp, Instagram, Facebook, X, Bluesky, Mastodon, Threads, Telegram, Discord, ResearchGate, ORCID, Google Scholar or RSS for a footer social link in Strapi, and each renders its brand icon; unknown platforms keep the generic link icon.
 - **Knowledge graph query interface and laboratory graph**:
   - `/search/knowledge-graph` is now a faceted, URL-shareable explorer over people, publications, laboratories, projects, teams, departments, and research topics.

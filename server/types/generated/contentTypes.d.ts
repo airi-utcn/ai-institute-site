@@ -1949,6 +1949,10 @@ export interface ApiEventEvent extends Struct.CollectionTypeSchema {
     registrationRequired: Schema.Attribute.Boolean &
       Schema.Attribute.DefaultTo<false>;
     registrationUrl: Schema.Attribute.String;
+    relatedLaboratories: Schema.Attribute.Relation<
+      'manyToMany',
+      'api::laboratory.laboratory'
+    >;
     roomOrLink: Schema.Attribute.String &
       Schema.Attribute.SetPluginOptions<{
         i18n: {
@@ -2730,6 +2734,20 @@ export interface ApiLaboratoriesPageLaboratoriesPage
       'oneToMany',
       'api::laboratories-page.laboratories-page'
     >;
+    newsEvents: Schema.Attribute.String &
+      Schema.Attribute.SetPluginOptions<{
+        i18n: {
+          localized: true;
+        };
+      }> &
+      Schema.Attribute.DefaultTo<'Events'>;
+    newsNews: Schema.Attribute.String &
+      Schema.Attribute.SetPluginOptions<{
+        i18n: {
+          localized: true;
+        };
+      }> &
+      Schema.Attribute.DefaultTo<'News'>;
     newsNoNews: Schema.Attribute.String &
       Schema.Attribute.SetPluginOptions<{
         i18n: {
@@ -2958,6 +2976,7 @@ export interface ApiLaboratoryLaboratory extends Struct.CollectionTypeSchema {
       'manyToMany',
       'api::department.department'
     >;
+    events: Schema.Attribute.Relation<'manyToMany', 'api::event.event'>;
     gallery: Schema.Attribute.Media<'images', true>;
     heroImage: Schema.Attribute.Media<'images'>;
     locale: Schema.Attribute.String;

@@ -76,8 +76,36 @@ const DEFAULT_TEXTS = {
   'results.noResults': 'No results have been published for this laboratory yet.',
   'results.attachments': 'Attachments',
   'news.noNews': 'No news has been published for this laboratory yet.',
+  'news.events': 'Events',
+  'news.news': 'News',
   'themes.title': 'Research Themes',
 };
+
+const formatEventDate = (value, locale) => {
+  if (!value) return '';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '';
+
+  const hasExplicitTime = typeof value === 'string' && /T\d{2}:\d{2}/.test(value);
+  return date.toLocaleString(locale === 'ro' ? 'ro-RO' : 'en-US', {
+    dateStyle: 'medium',
+    ...(hasExplicitTime ? { timeStyle: 'short' } : {}),
+    timeZone: 'UTC',
+  });
+};
+
+const formatEventDateRange = (event, locale) => {
+  const start = formatEventDate(event.startDate, locale);
+  const end = formatEventDate(event.endDate, locale);
+  if (!start) return '';
+  if (!end || start === end) return start;
+  return `${start} – ${end}`;
+};
+
+const formatEventCategory = (category) =>
+  category
+    ? category.replace(/_/g, ' ').replace(/\b\w/g, (letter) => letter.toUpperCase())
+    : '';
 
 const containerVariants = {
   hidden: { opacity: 0 },
@@ -124,6 +152,7 @@ export default function LaboratoryDetailClient({
   publications = [],
   results = [],
   news = [],
+  events = [],
   graphHelp = null,
   initialTab = 'overview',
 }) {
@@ -194,7 +223,7 @@ export default function LaboratoryDetailClient({
       id: 'news',
       label: t('tabs.news'),
       icon: FaNewspaper,
-      count: news.length,
+      count: news.length + events.length,
     },
     {
       id: 'schedule',
@@ -788,36 +817,107 @@ export default function LaboratoryDetailClient({
               animate="show"
               exit={{ opacity: 0 }}
             >
-              {news.length > 0 ? (
-                <div className="grid gap-4 md:grid-cols-2">
-                  {news.map((article) => {
-                    const section = article.category === 'award' ? 'awards' : 'news';
+              {events.length > 0 || news.length > 0 ? (
+                <div className="space-y-10">
+                  {events.length > 0 && (
+                    <section className="space-y-5">
+                      <div className="flex items-center justify-between border-b border-gray-200 pb-3 dark:border-gray-800">
+                        <h2 className="flex items-center gap-2.5 text-xl font-bold text-gray-900 dark:text-white">
+                          <FaCalendarAlt className="h-5 w-5 text-blue-600 dark:text-blue-400" />
+                          <span>{t('news.events')}</span>
+                        </h2>
+                        <span className="rounded-full bg-blue-100 px-2.5 py-0.5 text-xs font-semibold text-blue-800 dark:bg-blue-900/50 dark:text-blue-300">
+                          {events.length}
+                        </span>
+                      </div>
+                      <div className="grid gap-4 md:grid-cols-2">
+                        {events.map((event) => {
+                          const eventDate = formatEventDateRange(event, locale);
 
-                    return (
-                      <ContentCard
-                        key={article.slug}
-                        href={`/news&events/${section}/${encodeURIComponent(article.slug)}`}
-                        title={article.title}
-                        description={article.summary}
-                        image={article.image}
-                        imageSrcSet={article.imageSrcSet}
-                        imageAlt={article.imageAlt}
-                        focalPoint={article.focalPoint}
-                        className="block h-full focus-visible:ring-2 focus-visible:ring-blue-500"
-                        animate
-                        animationVariants={itemVariants}
-                      >
-                        {article.date && (
-                          <time dateTime={article.date.slice(0, 10)} className="mt-3 block text-sm text-muted">
-                            {new Date(article.date).toLocaleDateString(locale === 'ro' ? 'ro-RO' : 'en-US', {
-                              dateStyle: 'medium',
-                              timeZone: 'UTC',
-                            })}
-                          </time>
-                        )}
-                      </ContentCard>
-                    );
-                  })}
+                          return (
+                            <ContentCard
+                              key={event.slug || event.id}
+                              href={event.slug ? `/news&events/events/${encodeURIComponent(event.slug)}` : undefined}
+                              title={event.title}
+                              description={event.description}
+                              image={event.image}
+                              imageSrcSet={event.imageSrcSet}
+                              imageAlt={event.imageAlt}
+                              focalPoint={event.focalPoint}
+                              badge={formatEventCategory(event.category) || t('news.events')}
+                              badgeVariant="primary"
+                              className="block h-full focus-visible:ring-2 focus-visible:ring-blue-500"
+                              animate
+                              animationVariants={itemVariants}
+                            >
+                              {(eventDate || event.location) && (
+                                <div className="mt-3 space-y-1 text-sm text-muted">
+                                  {eventDate && (
+                                    <div className="flex items-center gap-1.5">
+                                      <FaCalendarAlt aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
+                                      <time dateTime={event.startDate}>{eventDate}</time>
+                                    </div>
+                                  )}
+                                  {event.location && (
+                                    <div className="flex items-center gap-1.5">
+                                      <FaMapMarkerAlt aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
+                                      <span className="truncate">{event.location}</span>
+                                    </div>
+                                  )}
+                                </div>
+                              )}
+                            </ContentCard>
+                          );
+                        })}
+                      </div>
+                    </section>
+                  )}
+
+                  {news.length > 0 && (
+                    <section className="space-y-5">
+                      {events.length > 0 && (
+                        <div className="flex items-center justify-between border-b border-gray-200 pb-3 dark:border-gray-800">
+                          <h2 className="flex items-center gap-2.5 text-xl font-bold text-gray-900 dark:text-white">
+                            <FaNewspaper className="h-5 w-5 text-blue-600 dark:text-blue-400" />
+                            <span>{t('news.news')}</span>
+                          </h2>
+                          <span className="rounded-full bg-blue-100 px-2.5 py-0.5 text-xs font-semibold text-blue-800 dark:bg-blue-900/50 dark:text-blue-300">
+                            {news.length}
+                          </span>
+                        </div>
+                      )}
+                      <div className="grid gap-4 md:grid-cols-2">
+                        {news.map((article) => {
+                          const section = article.category === 'award' ? 'awards' : 'news';
+
+                          return (
+                            <ContentCard
+                              key={article.slug}
+                              href={`/news&events/${section}/${encodeURIComponent(article.slug)}`}
+                              title={article.title}
+                              description={article.summary}
+                              image={article.image}
+                              imageSrcSet={article.imageSrcSet}
+                              imageAlt={article.imageAlt}
+                              focalPoint={article.focalPoint}
+                              className="block h-full focus-visible:ring-2 focus-visible:ring-blue-500"
+                              animate
+                              animationVariants={itemVariants}
+                            >
+                              {article.date && (
+                                <time dateTime={article.date.slice(0, 10)} className="mt-3 block text-sm text-muted">
+                                  {new Date(article.date).toLocaleDateString(locale === 'ro' ? 'ro-RO' : 'en-US', {
+                                    dateStyle: 'medium',
+                                    timeZone: 'UTC',
+                                  })}
+                                </time>
+                              )}
+                            </ContentCard>
+                          );
+                        })}
+                      </div>
+                    </section>
+                  )}
                 </div>
               ) : (
                 <EmptyState>{t('news.noNews')}</EmptyState>

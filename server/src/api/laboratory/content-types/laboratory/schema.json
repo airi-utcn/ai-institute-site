@@ -173,6 +173,12 @@
       "target": "api::news-article.news-article",
       "mappedBy": "relatedLaboratories"
     },
+    "events": {
+      "type": "relation",
+      "relation": "manyToMany",
+      "target": "api::event.event",
+      "mappedBy": "relatedLaboratories"
+    },
     "teams": {
       "type": "relation",
       "relation": "oneToMany",

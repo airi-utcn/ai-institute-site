@@ -134,12 +134,6 @@ export interface LayoutFooter extends Struct.ComponentSchema {
         };
       }> &
       Schema.Attribute.DefaultTo<'Dissemination'>;
-    eertisUrl: Schema.Attribute.String &
-      Schema.Attribute.SetPluginOptions<{
-        i18n: {
-          localized: true;
-        };
-      }>;
     eutUrl: Schema.Attribute.String &
       Schema.Attribute.SetPluginOptions<{
         i18n: {
@@ -239,6 +233,19 @@ export interface LayoutFooterSocialLink extends Struct.ComponentSchema {
         'GitHub',
         'Hugging Face',
         'Microsoft Teams',
+        'WhatsApp',
+        'Instagram',
+        'Facebook',
+        'X',
+        'Bluesky',
+        'Mastodon',
+        'Threads',
+        'Telegram',
+        'Discord',
+        'ResearchGate',
+        'ORCID',
+        'Google Scholar',
+        'RSS',
         'Other',
       ]
     > &

@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **More footer social icons**: editors can pick WhatsApp, Instagram, Facebook, X, Bluesky, Mastodon, Threads, Telegram, Discord, ResearchGate, ORCID, Google Scholar or RSS for a footer social link in Strapi, and each renders its brand icon; unknown platforms keep the generic link icon.
 - **Knowledge graph query interface and laboratory graph**:
   - `/search/knowledge-graph` is now a faceted, URL-shareable explorer over people, publications, laboratories, projects, teams, departments, and research topics.
   - Supports text search, type/year/lab/department/project/topic filters, node inspection, and scope narrowing.
@@ -80,6 +81,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Retained image-based production deployment while supporting running database migrations seamlessly inside running or ephemeral containers.
 
 ### Removed
+- **Footer EERTIS button**: removed the EERTIS shortcut, its `eertisUrl` field in the Strapi footer component, and the frontend default URL.
 - **Legacy Static i18n System**:
   - Completely uninstalled `next-intl` from `web/package.json`.
   - Removed `web/next.config.mjs` Next-Intl plugin wrapper.

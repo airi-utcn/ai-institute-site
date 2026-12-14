@@ -1,7 +1,6 @@
 const DEFAULT_EMAIL = "AIRI@campus.utcluj.ro";
 const DEFAULT_MAP_URL = "https://www.google.com/maps/dir//Laboratoarele+UTC-N+Strada+Observatorului+2+Cluj-Napoca+400347";
 const DEFAULT_EUT_URL = "https://www.univ-tech.eu/";
-const DEFAULT_EERTIS_URL = "https://eertis.eu/errf-2600-000l-5098";
 
 const DEFAULT_SOCIAL_LINKS = [
   { platform: "LinkedIn", label: "LinkedIn", href: "https://www.linkedin.com/company/109110973/" },
@@ -15,6 +14,28 @@ const DEFAULT_SOCIAL_LINKS = [
     href: "https://teams.microsoft.com/l/team/19%3Aszfgc22nAXHGONImN0qiCl6KXYy5SgcUt36u-nw0uq81%40thread.tacv2/conversations?groupId=ce932cfd-0971-42ca-a27d-bf21074712b9&tenantId=a6eb79fa-c4a9-4cce-818d-b85274d15305",
   },
 ];
+
+// Platforms an editor can pick in Strapi without a default site link.
+const EXTRA_SOCIAL_PLATFORMS = [
+  "WhatsApp",
+  "Instagram",
+  "Facebook",
+  "X",
+  "Bluesky",
+  "Mastodon",
+  "Threads",
+  "Telegram",
+  "Discord",
+  "ResearchGate",
+  "ORCID",
+  "Google Scholar",
+  "RSS",
+];
+
+const KNOWN_SOCIAL_PLATFORMS = new Set([
+  ...DEFAULT_SOCIAL_LINKS.map(({ platform }) => platform),
+  ...EXTRA_SOCIAL_PLATFORMS,
+]);
 
 const text = (value) => typeof value === "string" ? value.trim() : "";
 
@@ -46,12 +67,12 @@ function readSocialLink(link) {
   const url = readUrl(link?.url);
   if (!url) return null;
 
-  const platform = DEFAULT_SOCIAL_LINKS.find((item) => item.platform === link.platform);
+  const platform = KNOWN_SOCIAL_PLATFORMS.has(link.platform) ? link.platform : "Other";
   return {
     id: link.id,
     href: url.href,
-    label: text(link.label) || platform?.platform || url.hostname,
-    platform: platform?.platform || "Other",
+    label: text(link.label) || (platform === "Other" ? url.hostname : platform),
+    platform,
   };
 }
 
@@ -83,6 +104,5 @@ export function resolveFooterLinks(footer = {}) {
     contactEmailHref: `mailto:${encodeURIComponent(contactEmail).replace("%40", "@")}`,
     mapUrl: readUrl(footer.mapUrl)?.href || DEFAULT_MAP_URL,
     eutUrl: readUrl(footer.eutUrl)?.href || DEFAULT_EUT_URL,
-    eertisUrl: readUrl(footer.eertisUrl)?.href || DEFAULT_EERTIS_URL,
   };
 }

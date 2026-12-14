@@ -5,12 +5,29 @@
  * https://docs.strapi.io/cms/admin-panel-customization/homepage
  */
 
-import { Eye } from '@strapi/icons';
+import { Eye, Mail } from '@strapi/icons';
 import { DoiAutofillPanel } from './publications/DoiAutofillPanel';
 import { AuthorProfilesPanel } from './publications/AuthorProfilesPanel';
 
 export default {
   register(app: any) {
+    app.addMenuLink({
+      to: 'email-lists',
+      icon: Mail,
+      intlLabel: {
+        id: 'admin.email-lists.title',
+        defaultMessage: 'Email lists',
+      },
+      // Same permission the server endpoint requires: read access to People.
+      permissions: [
+        {
+          action: 'plugin::content-manager.explorer.read',
+          subject: 'api::person.person',
+        },
+      ],
+      Component: () => import('./email-lists/EmailListsPage'),
+    });
+
     // Widgets API requires Strapi >= 5.13. Guard so older versions do not crash.
     if (!app.widgets) {
       return;

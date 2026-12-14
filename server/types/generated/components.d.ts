@@ -134,12 +134,6 @@ export interface LayoutFooter extends Struct.ComponentSchema {
         };
       }> &
       Schema.Attribute.DefaultTo<'Dissemination'>;
-    eertisUrl: Schema.Attribute.String &
-      Schema.Attribute.SetPluginOptions<{
-        i18n: {
-          localized: true;
-        };
-      }>;
     eutUrl: Schema.Attribute.String &
       Schema.Attribute.SetPluginOptions<{
         i18n: {

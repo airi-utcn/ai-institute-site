@@ -81,6 +81,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Retained image-based production deployment while supporting running database migrations seamlessly inside running or ephemeral containers.
 
 ### Removed
+- **Footer EERTIS button**: removed the EERTIS shortcut, its `eertisUrl` field in the Strapi footer component, and the frontend default URL.
 - **Legacy Static i18n System**:
   - Completely uninstalled `next-intl` from `web/package.json`.
   - Removed `web/next.config.mjs` Next-Intl plugin wrapper.

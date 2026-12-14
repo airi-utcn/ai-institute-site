@@ -82,7 +82,7 @@ to edit. Publish that version of **Global** when you are ready.
   Bluesky, Mastodon, Threads, Telegram, Discord, ResearchGate, ORCID,
   Google Scholar and RSS; **Other** uses a generic link icon. Add a label to
   describe the destination for screen readers.
-- **Contact email**, **Map URL**, **EERTIS URL** and **EUT URL** change the
+- **Contact email**, **Map URL** and **EUT URL** change the
   contact and partner destinations. Enter the email address by itself and a full
   URL for each external destination.
 

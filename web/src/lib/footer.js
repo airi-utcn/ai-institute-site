@@ -1,7 +1,6 @@
 const DEFAULT_EMAIL = "AIRI@campus.utcluj.ro";
 const DEFAULT_MAP_URL = "https://www.google.com/maps/dir//Laboratoarele+UTC-N+Strada+Observatorului+2+Cluj-Napoca+400347";
 const DEFAULT_EUT_URL = "https://www.univ-tech.eu/";
-const DEFAULT_EERTIS_URL = "https://eertis.eu/errf-2600-000l-5098";
 
 const DEFAULT_SOCIAL_LINKS = [
   { platform: "LinkedIn", label: "LinkedIn", href: "https://www.linkedin.com/company/109110973/" },
@@ -105,6 +104,5 @@ export function resolveFooterLinks(footer = {}) {
     contactEmailHref: `mailto:${encodeURIComponent(contactEmail).replace("%40", "@")}`,
     mapUrl: readUrl(footer.mapUrl)?.href || DEFAULT_MAP_URL,
     eutUrl: readUrl(footer.eutUrl)?.href || DEFAULT_EUT_URL,
-    eertisUrl: readUrl(footer.eertisUrl)?.href || DEFAULT_EERTIS_URL,
   };
 }

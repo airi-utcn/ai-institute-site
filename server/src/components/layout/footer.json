@@ -42,15 +42,6 @@
         }
       }
     },
-    "eertisUrl": {
-      "type": "string",
-      "regex": "^https?://[^\\s]+$",
-      "pluginOptions": {
-        "i18n": {
-          "localized": true
-        }
-      }
-    },
     "socialLinks": {
       "type": "component",
       "repeatable": true,

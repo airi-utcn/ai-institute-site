@@ -876,13 +876,11 @@ export async function getProjectsGraphData() {
 export async function getPersonProjects(slug) {
   try {
     if (!slug) return [];
-    const params = createParams({
+    return await fetchAllEntries('/projects', {
       filters: { individualContributors: { person: { slug: { $eq: slug } } } },
       fields: ['title', 'slug', 'startDate', 'endDate'],
       sort: 'title:asc',
     });
-    const data = await fetchAPI(`/projects?${params.toString()}`);
-    return data.data || [];
   } catch (error) {
     console.error('Failed to fetch person projects:', error);
     return [];
@@ -898,7 +896,7 @@ export async function getPersonProjects(slug) {
 export async function getPersonTeams(slug) {
   try {
     if (!slug) return [];
-    const params = createParams({
+    return await fetchAllEntries('/teams', {
       filters: { members: { person: { slug: { $eq: slug } } } },
       populate: {
         department: DEPARTMENT_POPULATE,
@@ -908,8 +906,6 @@ export async function getPersonTeams(slug) {
         projects: { fields: ['title', 'slug', 'abstract', 'startDate', 'endDate'] },
       },
     });
-    const data = await fetchAPI(`/teams?${params.toString()}`);
-    return data.data || [];
   } catch (error) {
     console.error('Failed to fetch person teams:', error);
     return [];
@@ -920,9 +916,11 @@ export async function getPersonTeams(slug) {
  * Get all teams from Strapi
  * @returns {Promise<Array>} Array of team entries
  */
-export async function getTeams(options = {}) {
+export async function getTeams() {
   try {
-    const params = createParams({
+    // Team membership drives the "former researcher" classification, so fetch
+    // every page. Strapi's default page size (25) silently drops later teams.
+    return await fetchAllEntries('/teams', {
       sort: 'name:asc',
       populate: {
         department: DEPARTMENT_POPULATE,
@@ -932,8 +930,6 @@ export async function getTeams(options = {}) {
         projects: { fields: ['title', 'slug', 'abstract', 'startDate', 'endDate'] },
       },
     });
-    const data = await fetchAPI(`/teams?${params.toString()}`);
-    return data.data || [];
   } catch (error) {
     console.error('Failed to fetch teams:', error);
     return [];
@@ -943,7 +939,7 @@ export async function getTeams(options = {}) {
 export async function getDepartmentTeams(departmentSlug) {
   try {
     if (!departmentSlug) return [];
-    const params = createParams({
+    return await fetchAllEntries('/teams', {
       filters: { department: { slug: { $eq: departmentSlug } } },
       sort: 'name:asc',
       populate: {
@@ -954,8 +950,6 @@ export async function getDepartmentTeams(departmentSlug) {
         projects: { fields: ['title', 'slug', 'abstract', 'startDate', 'endDate'] },
       },
     });
-    const data = await fetchAPI(`/teams?${params.toString()}`);
-    return data.data || [];
   } catch (error) {
     console.error('Failed to fetch department teams:', error);
     return [];
@@ -970,7 +964,7 @@ export async function getDepartmentTeams(departmentSlug) {
 export async function getLaboratoryTeams(laboratorySlug) {
   try {
     if (!laboratorySlug) return [];
-    const params = createParams({
+    return await fetchAllEntries('/teams', {
       filters: { laboratory: { slug: { $eq: laboratorySlug } } },
       sort: 'name:asc',
       populate: {
@@ -981,8 +975,6 @@ export async function getLaboratoryTeams(laboratorySlug) {
         projects: { fields: ['title', 'slug', 'abstract', 'startDate', 'endDate'] },
       },
     });
-    const data = await fetchAPI(`/teams?${params.toString()}`);
-    return data.data || [];
   } catch (error) {
     console.error('Failed to fetch laboratory teams:', error);
     return [];
@@ -995,7 +987,7 @@ export async function getLaboratoryTeams(laboratorySlug) {
  */
 export async function getLeadershipTeams() {
   try {
-    const params = createParams({
+    const data = await fetchAllEntries('/teams', {
       sort: ['displayOrder:asc', 'name:asc'],
       filters: { category: { $eq: 'leadership' } },
       populate: {
@@ -1005,8 +997,7 @@ export async function getLeadershipTeams() {
         },
       },
     });
-    const data = await fetchAPI(`/teams?${params.toString()}`);
-    return transformTeamData(data.data || []);
+    return transformTeamData(data || []);
   } catch (error) {
     console.error('Failed to fetch leadership teams:', error);
     return [];
@@ -3857,8 +3848,9 @@ export function isTeamArchived(team) {
 export function isFormerResearcher(person, projects = []) {
   if (!person) return false;
   const attributes = person?.attributes ?? person;
-  const type = attributes.type || person.type || '';
-  if (type !== 'researcher') return false;
+  const type = String(attributes.type || person.type || '').trim().toLowerCase();
+  // "research" is a legacy alias still accepted by PERSON_TYPE_FILTERS.
+  if (type !== 'researcher' && type !== 'research') return false;
 
   const list = toArray(projects);
   if (list.length === 0) return false;

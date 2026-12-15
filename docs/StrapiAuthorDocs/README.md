@@ -9,6 +9,7 @@ the guide for the content you are working on.
 | Edit the site footer and its links | [Site footer](./CONTENT_MANAGER_BASICS.md#site-footer) |
 | Add a news item, an award or an event | [News, awards and events](./NEWS_AND_EVENTS.md) |
 | Add or update a person, a team or the leadership page | [People and teams](./PEOPLE_AND_TEAMS.md) |
+| Collect email addresses for a group of people | [Email lists](./EMAIL_LISTS.md) |
 | Add a project, publication, result or research theme | [Research content](./RESEARCH_CONTENT.md) |
 | Add author credits, DOI autofill, video or code to a publication | [Publication authors and media](./PUBLICATIONS.md) |
 | Edit the Engagement page and its tabs | [Engagement page manual](./ENGAGEMENT_CONTENT_MANUAL.md) |

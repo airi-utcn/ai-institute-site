@@ -3,6 +3,7 @@ import { registerReservationWorkflow } from "./api/reservation/document-middlewa
 import { registerPublicationAuthorSync } from "./api/publication/document-middleware";
 import { registerPublicationAckRoute } from "./api/publication/ack-route";
 import { registerDoiLookupRoute } from "./api/publication/doi-route";
+import { registerPeopleEmailListRoute } from "./api/person/email-list-route";
 import { registerGraphPublicationRoutes } from "./api/publication/graph-route";
 import { registerDraftAccessGuard } from "./utils/draft-access";
 import { generateSlug, registerSlugMiddleware } from "./utils/slug";
@@ -98,6 +99,7 @@ export default {
     registerDoiLookupRoute(strapi);
     registerGraphPublicationRoutes(strapi);
     registerPublicationAckRoute(strapi);
+    registerPeopleEmailListRoute(strapi);
     // 1. Set public permissions for read-only access to all content types
     const publicRole = await strapi
       .query("plugin::users-permissions.role")

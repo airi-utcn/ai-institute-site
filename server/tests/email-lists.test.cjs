@@ -65,12 +65,12 @@ const carol = {
 function filters(overrides = {}) {
   return {
     types: [],
-    subtype: lists.ALL,
-    title: lists.ALL,
-    departmentId: lists.ALL,
-    teamId: lists.ALL,
-    projectId: lists.ALL,
-    emailStatus: 'all',
+    subtypes: [],
+    titles: [],
+    departmentIds: [],
+    teamIds: [],
+    projectIds: [],
+    emailStatuses: [],
     query: '',
     ...overrides,
   };
@@ -183,72 +183,103 @@ test('builds a compact payload from published Person, Team and Project rows', ()
   ]);
 });
 
-test('filters people by type, sub-type, title, department, team, project, email status and search text', () => {
+test('filters people with multi-select facets and search text', () => {
   const people = [alice, bob, carol];
+  const dave = { ...alice, documentId: 'dave', email: 'not-an-email' };
+  const eve = { ...bob, documentId: 'eve', name: 'Eve Unset', email: null, type: null };
   const ids = (result) => result.map((person) => person.documentId);
 
+  // Values inside one filter are combined with OR.
   assert.deepEqual(
     ids(lists.filterPeople(people, filters({ types: ['researcher', 'student'] }))),
     ['alice', 'carol'],
   );
   assert.deepEqual(
-    ids(lists.filterPeople(people, filters({ departmentId: 'ai' }))),
+    ids(lists.filterPeople([...people, eve], filters({ types: [lists.NONE] }))),
+    ['eve'],
+  );
+  assert.deepEqual(
+    ids(lists.filterPeople(people, filters({ subtypes: ['resident_researcher', 'university'] }))),
     ['alice', 'carol'],
   );
   assert.deepEqual(
-    ids(lists.filterPeople(people, filters({ departmentId: lists.NONE }))),
+    ids(lists.filterPeople(people, filters({ subtypes: [lists.NONE] }))),
     ['bob'],
   );
   assert.deepEqual(
-    ids(lists.filterPeople(people, filters({ teamId: 'beta' }))),
-    ['carol'],
-  );
-  assert.deepEqual(
-    ids(lists.filterPeople(people, filters({ teamId: lists.NONE }))),
-    ['bob'],
-  );
-  assert.deepEqual(
-    ids(lists.filterPeople(people, filters({ subtype: 'resident_researcher' }))),
-    ['alice'],
-  );
-  assert.deepEqual(
-    ids(lists.filterPeople(people, filters({ subtype: lists.NONE }))),
-    ['bob'],
-  );
-  assert.deepEqual(
-    ids(lists.filterPeople(people, filters({ title: 'Associate Professor' }))),
-    ['alice'],
-  );
-  assert.deepEqual(
-    ids(lists.filterPeople(people, filters({ title: lists.NONE }))),
-    ['bob'],
-  );
-  assert.deepEqual(
-    ids(lists.filterPeople(people, filters({ projectId: 'proj-a' }))),
+    ids(lists.filterPeople(people, filters({ titles: ['Associate Professor', 'Student'] }))),
     ['alice', 'carol'],
   );
   assert.deepEqual(
-    ids(lists.filterPeople(people, filters({ projectId: 'proj-b' }))),
-    ['carol'],
-  );
-  assert.deepEqual(
-    ids(lists.filterPeople(people, filters({ projectId: lists.NONE }))),
+    ids(lists.filterPeople(people, filters({ titles: [lists.NONE] }))),
     ['bob'],
   );
   assert.deepEqual(
-    ids(lists.filterPeople(people, filters({ emailStatus: 'has' }))),
+    ids(lists.filterPeople(people, filters({ departmentIds: ['ai'] }))),
+    ['alice', 'carol'],
+  );
+  assert.deepEqual(
+    ids(lists.filterPeople(people, filters({ departmentIds: [lists.NONE] }))),
+    ['bob'],
+  );
+  assert.deepEqual(
+    ids(lists.filterPeople(people, filters({ teamIds: ['alpha', 'beta'] }))),
+    ['alice', 'carol'],
+  );
+  assert.deepEqual(
+    ids(lists.filterPeople(people, filters({ teamIds: ['beta', lists.NONE] }))),
+    ['bob', 'carol'],
+  );
+  assert.deepEqual(
+    ids(lists.filterPeople(people, filters({ teamIds: [lists.NONE] }))),
+    ['bob'],
+  );
+  assert.deepEqual(
+    ids(lists.filterPeople(people, filters({ projectIds: ['proj-a', 'proj-b'] }))),
+    ['alice', 'carol'],
+  );
+  assert.deepEqual(
+    ids(lists.filterPeople(people, filters({ projectIds: ['proj-b', lists.NONE] }))),
+    ['bob', 'carol'],
+  );
+  assert.deepEqual(
+    ids(lists.filterPeople(people, filters({ projectIds: [lists.NONE] }))),
+    ['bob'],
+  );
+
+  // Email statuses are disjoint states, but the same multi-select OR applies.
+  assert.deepEqual(
+    ids(lists.filterPeople(people, filters({ emailStatuses: ['has'] }))),
     ['alice', 'bob'],
   );
   assert.deepEqual(
-    ids(lists.filterPeople(people, filters({ emailStatus: 'missing' }))),
+    ids(lists.filterPeople(people, filters({ emailStatuses: ['missing', 'invalid'] }))),
     ['carol'],
   );
   assert.deepEqual(
-    ids(
-      lists.filterPeople([...people, { ...alice, documentId: 'dave', email: 'not-an-email' }], filters({ emailStatus: 'invalid' })),
-    ),
-    ['dave'],
+    ids(lists.filterPeople([...people, dave], filters({ emailStatuses: ['missing', 'invalid'] }))),
+    ['carol', 'dave'],
   );
+  assert.deepEqual(
+    ids(lists.filterPeople([...people, dave], filters({ emailStatuses: ['has', 'missing'] }))),
+    ['alice', 'bob', 'carol'],
+  );
+
+  // Different filters are combined with AND.
+  assert.deepEqual(
+    ids(lists.filterPeople(people, filters({ types: ['student'], subtypes: ['resident_researcher'] }))),
+    [],
+  );
+  assert.deepEqual(
+    ids(lists.filterPeople(people, filters({ types: ['researcher', 'student'], departmentIds: ['ai'] }))),
+    ['alice', 'carol'],
+  );
+  assert.deepEqual(
+    ids(lists.filterPeople(people, filters({ subtypes: ['university'], projectIds: ['proj-a'] }))),
+    ['carol'],
+  );
+
+  // Search covers the extra fields exposed by the page.
   assert.deepEqual(
     ids(lists.filterPeople(people, filters({ query: 'BOB@' }))),
     ['bob'],

@@ -3,19 +3,21 @@ import {
   Badge,
   Box,
   Button,
-  Checkbox,
   Divider,
   Field,
   Flex,
   LinkButton,
+  MultiSelect,
+  MultiSelectOption,
   SingleSelect,
   SingleSelectOption,
+  Tag,
   TextInput,
   Typography,
 } from "@strapi/design-system";
+import { Cross } from "@strapi/icons";
 import { Layouts, Page, useClipboard, useFetchClient, useNotification } from "@strapi/strapi/admin";
 import {
-  ALL,
   NONE,
   copyableAddresses,
   describePerson,
@@ -56,6 +58,17 @@ type PageState =
   | { status: "error"; statusCode?: number }
   | ReadyState;
 
+interface FilterOption {
+  value: string;
+  label: string;
+}
+
+interface ActiveFilter {
+  key: string;
+  label: string;
+  onRemove: () => void;
+}
+
 const GROUP_BY_OPTIONS: Array<{ value: GroupBy; label: string }> = [
   { value: "type", label: "Person type" },
   { value: "subtype", label: "Person sub-type" },
@@ -65,15 +78,71 @@ const GROUP_BY_OPTIONS: Array<{ value: GroupBy; label: string }> = [
   { value: "all", label: "One list for everyone" },
 ];
 
-const EMAIL_STATUS_OPTIONS: Array<{ value: EmailStatus; label: string }> = [
-  { value: "all", label: "Any email status" },
-  { value: "has", label: "Has a valid email" },
-  { value: "missing", label: "Missing an email" },
-  { value: "invalid", label: "Invalid email address" },
-];
+const EMAIL_STATUS_LABELS: Record<EmailStatus, string> = {
+  has: "Has a valid email",
+  missing: "Missing an email",
+  invalid: "Invalid email address",
+};
+
+const EMAIL_STATUS_OPTIONS = (Object.keys(EMAIL_STATUS_LABELS) as EmailStatus[]).map((value) => ({
+  value,
+  label: EMAIL_STATUS_LABELS[value],
+}));
 
 function plural(count: number, singular: string, pluralForm = `${singular}s`): string {
   return `${count} ${count === 1 ? singular : pluralForm}`;
+}
+
+function FilterMultiSelect({
+  name,
+  label,
+  allLabel,
+  options,
+  value,
+  onChange,
+}: {
+  name: string;
+  label: string;
+  allLabel: string;
+  options: FilterOption[];
+  value: string[];
+  onChange: (value: string[]) => void;
+}) {
+  const labels = React.useMemo(
+    () => new Map(options.map((option) => [option.value, option.label])),
+    [options],
+  );
+
+  const summarize = (values?: string[]) => {
+    if (!values || values.length === 0) return allLabel;
+    if (values.length === 1) return labels.get(values[0]) || values[0];
+    if (values.length === 2) {
+      return values.map((item) => labels.get(item) || item).join(", ");
+    }
+    return `${values.length} selected`;
+  };
+
+  return (
+    <Box flex="1 1 15rem" minWidth="15rem" maxWidth="22rem">
+      <Field.Root name={name}>
+        <Field.Label>{label}</Field.Label>
+        <MultiSelect
+          aria-label={label}
+          placeholder={allLabel}
+          value={value}
+          onChange={onChange}
+          onClear={() => onChange([])}
+          customizeContent={summarize}
+        >
+          {options.map((option) => (
+            <MultiSelectOption key={option.value} value={option.value}>
+              {option.label}
+            </MultiSelectOption>
+          ))}
+        </MultiSelect>
+      </Field.Root>
+    </Box>
+  );
 }
 
 function GroupCard({
@@ -170,60 +239,139 @@ function GroupCard({
 function EmailListsContent({ state }: { state: ReadyState }) {
   const [groupBy, setGroupBy] = React.useState<GroupBy>("type");
   const [selectedTypes, setSelectedTypes] = React.useState<string[]>([]);
-  const [subtype, setSubtype] = React.useState<string>(ALL);
-  const [title, setTitle] = React.useState<string>(ALL);
-  const [departmentId, setDepartmentId] = React.useState<string>(ALL);
-  const [teamId, setTeamId] = React.useState<string>(ALL);
-  const [projectId, setProjectId] = React.useState<string>(ALL);
-  const [emailStatus, setEmailStatus] = React.useState<EmailStatus>("all");
+  const [selectedSubtypes, setSelectedSubtypes] = React.useState<string[]>([]);
+  const [selectedTitles, setSelectedTitles] = React.useState<string[]>([]);
+  const [selectedDepartments, setSelectedDepartments] = React.useState<string[]>([]);
+  const [selectedTeams, setSelectedTeams] = React.useState<string[]>([]);
+  const [selectedProjects, setSelectedProjects] = React.useState<string[]>([]);
+  const [selectedEmailStatuses, setSelectedEmailStatuses] = React.useState<EmailStatus[]>([]);
   const [query, setQuery] = React.useState("");
   const { copy } = useClipboard();
   const { toggleNotification } = useNotification();
 
+  const types = state.options.types || [];
   const subtypes = state.options.subtypes || [];
   const titles = state.options.titles || [];
+  const departments = state.options.departments || [];
+  const teams = state.options.teams || [];
   const projects = state.options.projects || [];
 
-  // A sub-type only makes sense within its person type. When the selected types
-  // change, hide sub-types that no longer apply and clear an invalid choice.
-  const subtypeOptions = React.useMemo(() => {
+  const typeOptions = React.useMemo<FilterOption[]>(
+    () => [
+      ...types.map((type) => ({ value: type, label: personTypeLabel(type) })),
+      { value: NONE, label: "No person type" },
+    ],
+    [types],
+  );
+
+  // Sub-types are only meaningful inside their person type. When types are
+  // selected, narrow the sub-type choices to those types.
+  const subtypeOptions = React.useMemo<FilterOption[]>(() => {
+    if (selectedTypes.length === 1 && selectedTypes[0] === NONE) {
+      return [{ value: NONE, label: "No sub-type" }];
+    }
+
+    const concreteTypes = selectedTypes.filter((type) => type !== NONE);
     const seen = new Set<string>();
-    return subtypes.filter((option) => {
-      if (selectedTypes.length > 0 && !selectedTypes.includes(option.type)) return false;
-      if (seen.has(option.value)) return false;
-      seen.add(option.value);
-      return true;
-    });
+    const options = subtypes
+      .filter((option) => {
+        if (concreteTypes.length > 0 && !concreteTypes.includes(option.type)) return false;
+        if (seen.has(option.value)) return false;
+        seen.add(option.value);
+        return true;
+      })
+      .map((option) => ({
+        value: option.value,
+        label: personSubtypeLabel(option.type, option.value),
+      }));
+
+    return [{ value: NONE, label: "No sub-type" }, ...options];
   }, [subtypes, selectedTypes]);
 
   React.useEffect(() => {
-    if (subtype === ALL || subtype === NONE) return;
-    if (!subtypeOptions.some((option) => option.value === subtype)) {
-      setSubtype(ALL);
+    const allowed = new Set(subtypeOptions.map((option) => option.value));
+    setSelectedSubtypes((current) => {
+      const next = current.filter((value) => allowed.has(value));
+      return next.length === current.length ? current : next;
+    });
+  }, [subtypeOptions]);
+
+  const titleOptions = React.useMemo<FilterOption[]>(
+    () => [
+      ...titles.map((title) => ({ value: title, label: title })),
+      { value: NONE, label: "No job title" },
+    ],
+    [titles],
+  );
+
+  const departmentOptions = React.useMemo<FilterOption[]>(
+    () => [
+      ...departments.map((department) => ({ value: department.documentId, label: department.name })),
+      { value: NONE, label: "No department" },
+    ],
+    [departments],
+  );
+
+  const teamOptions = React.useMemo<FilterOption[]>(
+    () => [
+      ...teams.map((team) => ({ value: team.documentId, label: team.name })),
+      { value: NONE, label: "No team" },
+    ],
+    [teams],
+  );
+
+  const projectOptions = React.useMemo<FilterOption[]>(
+    () => [
+      ...projects.map((project) => ({ value: project.documentId, label: project.title })),
+      { value: NONE, label: "No project" },
+    ],
+    [projects],
+  );
+
+  const subtypeLabels = React.useMemo(() => {
+    const labels = new Map<string, string>();
+    for (const option of subtypes) {
+      if (!labels.has(option.value)) {
+        labels.set(option.value, personSubtypeLabel(option.type, option.value));
+      }
     }
-  }, [subtype, subtypeOptions]);
+    return labels;
+  }, [subtypes]);
+
+  const departmentLabels = React.useMemo(
+    () => new Map(departments.map((department) => [department.documentId, department.name])),
+    [departments],
+  );
+  const teamLabels = React.useMemo(
+    () => new Map(teams.map((team) => [team.documentId, team.name])),
+    [teams],
+  );
+  const projectLabels = React.useMemo(
+    () => new Map(projects.map((project) => [project.documentId, project.title])),
+    [projects],
+  );
 
   const filtered = React.useMemo(
     () =>
       filterPeople(state.people, {
         types: selectedTypes,
-        subtype,
-        title,
-        departmentId,
-        teamId,
-        projectId,
-        emailStatus,
+        subtypes: selectedSubtypes,
+        titles: selectedTitles,
+        departmentIds: selectedDepartments,
+        teamIds: selectedTeams,
+        projectIds: selectedProjects,
+        emailStatuses: selectedEmailStatuses,
         query,
       }),
     [
       state.people,
       selectedTypes,
-      subtype,
-      title,
-      departmentId,
-      teamId,
-      projectId,
-      emailStatus,
+      selectedSubtypes,
+      selectedTitles,
+      selectedDepartments,
+      selectedTeams,
+      selectedProjects,
+      selectedEmailStatuses,
       query,
     ],
   );
@@ -231,21 +379,92 @@ function EmailListsContent({ state }: { state: ReadyState }) {
   const groups = React.useMemo(() => groupPeople(filtered, groupBy), [filtered, groupBy]);
   const allEmails = React.useMemo(() => emailAddresses(filtered), [filtered]);
 
-  const toggleType = (type: string, checked: boolean) => {
-    setSelectedTypes((current) => {
-      if (checked) return current.includes(type) ? current : [...current, type];
-      return current.filter((value) => value !== type);
+  const activeFilters: ActiveFilter[] = [];
+
+  for (const value of selectedTypes) {
+    activeFilters.push({
+      key: `type:${value}`,
+      label: `Type: ${value === NONE ? "No person type" : personTypeLabel(value)}`,
+      onRemove: () =>
+        setSelectedTypes((current) => current.filter((item) => item !== value)),
     });
-  };
+  }
+
+  for (const value of selectedSubtypes) {
+    activeFilters.push({
+      key: `subtype:${value}`,
+      label: `Sub-type: ${
+        value === NONE ? "No sub-type" : subtypeLabels.get(value) || value
+      }`,
+      onRemove: () =>
+        setSelectedSubtypes((current) => current.filter((item) => item !== value)),
+    });
+  }
+
+  for (const value of selectedTitles) {
+    activeFilters.push({
+      key: `title:${value}`,
+      label: `Title: ${value === NONE ? "No job title" : value}`,
+      onRemove: () =>
+        setSelectedTitles((current) => current.filter((item) => item !== value)),
+    });
+  }
+
+  for (const value of selectedDepartments) {
+    activeFilters.push({
+      key: `department:${value}`,
+      label: `Department: ${
+        value === NONE ? "No department" : departmentLabels.get(value) || value
+      }`,
+      onRemove: () =>
+        setSelectedDepartments((current) => current.filter((item) => item !== value)),
+    });
+  }
+
+  for (const value of selectedTeams) {
+    activeFilters.push({
+      key: `team:${value}`,
+      label: `Team: ${value === NONE ? "No team" : teamLabels.get(value) || value}`,
+      onRemove: () => setSelectedTeams((current) => current.filter((item) => item !== value)),
+    });
+  }
+
+  for (const value of selectedProjects) {
+    activeFilters.push({
+      key: `project:${value}`,
+      label: `Project: ${
+        value === NONE ? "No project" : projectLabels.get(value) || value
+      }`,
+      onRemove: () => setSelectedProjects((current) => current.filter((item) => item !== value)),
+    });
+  }
+
+  for (const value of selectedEmailStatuses) {
+    activeFilters.push({
+      key: `email:${value}`,
+      label: `Email: ${EMAIL_STATUS_LABELS[value]}`,
+      onRemove: () =>
+        setSelectedEmailStatuses((current) => current.filter((item) => item !== value)),
+    });
+  }
+
+  const trimmedQuery = query.trim();
+  if (trimmedQuery) {
+    activeFilters.push({
+      key: "search",
+      label: `Search: "${trimmedQuery}"`,
+      onRemove: () => setQuery(""),
+    });
+  }
 
   const resetFilters = () => {
     setSelectedTypes([]);
-    setSubtype(ALL);
-    setTitle(ALL);
-    setDepartmentId(ALL);
-    setTeamId(ALL);
-    setProjectId(ALL);
-    setEmailStatus("all");
+    setSelectedSubtypes([]);
+    setSelectedTitles([]);
+    setSelectedDepartments([]);
+    setSelectedTeams([]);
+    setSelectedProjects([]);
+    setSelectedEmailStatuses([]);
     setQuery("");
   };
 
@@ -272,140 +491,108 @@ function EmailListsContent({ state }: { state: ReadyState }) {
 
       <Box background="neutral0" hasRadius shadow="tableShadow" padding={5} marginTop={6}>
         <Flex direction="column" alignItems="stretch" gap={5}>
+          <Box width="20rem" maxWidth="100%">
+            <Field.Root name="email-list-group-by">
+              <Field.Label>Group into lists by</Field.Label>
+              <SingleSelect
+                aria-label="Group into lists by"
+                value={groupBy}
+                onChange={(value) => setGroupBy(String(value) as GroupBy)}
+              >
+                {GROUP_BY_OPTIONS.map((option) => (
+                  <SingleSelectOption key={option.value} value={option.value}>
+                    {option.label}
+                  </SingleSelectOption>
+                ))}
+              </SingleSelect>
+            </Field.Root>
+          </Box>
+
+          <Flex justifyContent="space-between" alignItems="flex-end" wrap="wrap" gap={3}>
+            <Box>
+              <Typography variant="sigma" tag="h2">
+                Filters
+              </Typography>
+              <Typography variant="pi" textColor="neutral600">
+                Pick any number of values in each filter. Values inside one filter are combined
+                (OR); different filters are combined (AND).
+              </Typography>
+            </Box>
+            <Button
+              type="button"
+              variant="tertiary"
+              onClick={resetFilters}
+              disabled={activeFilters.length === 0}
+            >
+              Clear filters
+            </Button>
+          </Flex>
+
           <Flex wrap="wrap" gap={4} alignItems="flex-end">
-            <Box width="16rem">
-              <Field.Root name="email-list-group-by">
-                <Field.Label>Group by</Field.Label>
-                <SingleSelect
-                  aria-label="Group by"
-                  value={groupBy}
-                  onChange={(value) => setGroupBy(String(value) as GroupBy)}
-                >
-                  {GROUP_BY_OPTIONS.map((option) => (
-                    <SingleSelectOption key={option.value} value={option.value}>
-                      {option.label}
-                    </SingleSelectOption>
-                  ))}
-                </SingleSelect>
-              </Field.Root>
-            </Box>
+            <FilterMultiSelect
+              name="email-list-types"
+              label="Person types"
+              allLabel="All person types"
+              options={typeOptions}
+              value={selectedTypes}
+              onChange={setSelectedTypes}
+            />
 
-            <Box width="16rem">
-              <Field.Root name="email-list-subtype">
-                <Field.Label>Person sub-type</Field.Label>
-                <SingleSelect
-                  aria-label="Person sub-type"
-                  value={subtype}
-                  onChange={(value) => setSubtype(String(value))}
-                >
-                  <SingleSelectOption value={ALL}>All sub-types</SingleSelectOption>
-                  <SingleSelectOption value={NONE}>No sub-type</SingleSelectOption>
-                  {subtypeOptions.map((option) => (
-                    <SingleSelectOption
-                      key={`${option.type}:${option.value}`}
-                      value={option.value}
-                    >
-                      {personSubtypeLabel(option.type, option.value)}
-                    </SingleSelectOption>
-                  ))}
-                </SingleSelect>
-              </Field.Root>
-            </Box>
+            <FilterMultiSelect
+              name="email-list-subtypes"
+              label="Sub-types"
+              allLabel="All sub-types"
+              options={subtypeOptions}
+              value={selectedSubtypes}
+              onChange={setSelectedSubtypes}
+            />
 
-            <Box width="16rem">
-              <Field.Root name="email-list-title">
-                <Field.Label>Job title</Field.Label>
-                <SingleSelect
-                  aria-label="Job title"
-                  value={title}
-                  onChange={(value) => setTitle(String(value))}
-                >
-                  <SingleSelectOption value={ALL}>All job titles</SingleSelectOption>
-                  <SingleSelectOption value={NONE}>No job title</SingleSelectOption>
-                  {titles.map((option) => (
-                    <SingleSelectOption key={option} value={option}>
-                      {option}
-                    </SingleSelectOption>
-                  ))}
-                </SingleSelect>
-              </Field.Root>
-            </Box>
+            <FilterMultiSelect
+              name="email-list-titles"
+              label="Job titles"
+              allLabel="All job titles"
+              options={titleOptions}
+              value={selectedTitles}
+              onChange={setSelectedTitles}
+            />
 
-            <Box width="16rem">
-              <Field.Root name="email-list-department">
-                <Field.Label>Department</Field.Label>
-                <SingleSelect
-                  aria-label="Department"
-                  value={departmentId}
-                  onChange={(value) => setDepartmentId(String(value))}
-                >
-                  <SingleSelectOption value={ALL}>All departments</SingleSelectOption>
-                  <SingleSelectOption value={NONE}>No department</SingleSelectOption>
-                  {state.options.departments.map((department) => (
-                    <SingleSelectOption key={department.documentId} value={department.documentId}>
-                      {department.name}
-                    </SingleSelectOption>
-                  ))}
-                </SingleSelect>
-              </Field.Root>
-            </Box>
+            <FilterMultiSelect
+              name="email-list-departments"
+              label="Departments"
+              allLabel="All departments"
+              options={departmentOptions}
+              value={selectedDepartments}
+              onChange={setSelectedDepartments}
+            />
 
-            <Box width="16rem">
-              <Field.Root name="email-list-team">
-                <Field.Label>Team</Field.Label>
-                <SingleSelect
-                  aria-label="Team"
-                  value={teamId}
-                  onChange={(value) => setTeamId(String(value))}
-                >
-                  <SingleSelectOption value={ALL}>All teams</SingleSelectOption>
-                  <SingleSelectOption value={NONE}>No team</SingleSelectOption>
-                  {state.options.teams.map((team) => (
-                    <SingleSelectOption key={team.documentId} value={team.documentId}>
-                      {team.name}
-                    </SingleSelectOption>
-                  ))}
-                </SingleSelect>
-              </Field.Root>
-            </Box>
+            <FilterMultiSelect
+              name="email-list-teams"
+              label="Teams"
+              allLabel="All teams"
+              options={teamOptions}
+              value={selectedTeams}
+              onChange={setSelectedTeams}
+            />
 
-            <Box width="16rem">
-              <Field.Root name="email-list-project">
-                <Field.Label>Project</Field.Label>
-                <SingleSelect
-                  aria-label="Project"
-                  value={projectId}
-                  onChange={(value) => setProjectId(String(value))}
-                >
-                  <SingleSelectOption value={ALL}>All projects</SingleSelectOption>
-                  <SingleSelectOption value={NONE}>No project</SingleSelectOption>
-                  {projects.map((project) => (
-                    <SingleSelectOption key={project.documentId} value={project.documentId}>
-                      {project.title}
-                    </SingleSelectOption>
-                  ))}
-                </SingleSelect>
-              </Field.Root>
-            </Box>
+            <FilterMultiSelect
+              name="email-list-projects"
+              label="Projects"
+              allLabel="All projects"
+              options={projectOptions}
+              value={selectedProjects}
+              onChange={setSelectedProjects}
+            />
 
-            <Box width="16rem">
-              <Field.Root name="email-list-status">
-                <Field.Label>Email status</Field.Label>
-                <SingleSelect
-                  aria-label="Email status"
-                  value={emailStatus}
-                  onChange={(value) => setEmailStatus(String(value) as EmailStatus)}
-                >
-                  {EMAIL_STATUS_OPTIONS.map((option) => (
-                    <SingleSelectOption key={option.value} value={option.value}>
-                      {option.label}
-                    </SingleSelectOption>
-                  ))}
-                </SingleSelect>
-              </Field.Root>
-            </Box>
+            <FilterMultiSelect
+              name="email-list-statuses"
+              label="Email status"
+              allLabel="Any email status"
+              options={EMAIL_STATUS_OPTIONS}
+              value={selectedEmailStatuses}
+              onChange={(values) => setSelectedEmailStatuses(values as EmailStatus[])}
+            />
 
-            <Box flex="1 1 14rem" minWidth="14rem">
+            <Box flex="1 1 18rem" minWidth="18rem" maxWidth="26rem">
               <Field.Root name="email-list-search">
                 <Field.Label>Search</Field.Label>
                 <TextInput
@@ -419,31 +606,31 @@ function EmailListsContent({ state }: { state: ReadyState }) {
             </Box>
           </Flex>
 
-          <Box>
-            <Typography variant="sigma" tag="h2">
-              Filter by person type
-            </Typography>
-            <Flex wrap="wrap" gap={4} marginTop={2}>
-              {state.options.types.map((type) => (
-                <Checkbox
-                  key={type}
-                  checked={selectedTypes.includes(type)}
-                  onCheckedChange={(checked) => toggleType(type, checked === true)}
-                >
-                  {personTypeLabel(type)}
-                </Checkbox>
-              ))}
-            </Flex>
-          </Box>
+          {activeFilters.length > 0 ? (
+            <Box>
+              <Typography variant="sigma" tag="h3">
+                Active filters ({activeFilters.length})
+              </Typography>
+              <Flex wrap="wrap" gap={2} marginTop={2}>
+                {activeFilters.map((filter) => (
+                  <Tag
+                    key={filter.key}
+                    icon={<Cross />}
+                    label={`Remove ${filter.label} filter`}
+                    onClick={filter.onRemove}
+                  >
+                    {filter.label}
+                  </Tag>
+                ))}
+              </Flex>
+            </Box>
+          ) : null}
 
           <Flex justifyContent="space-between" alignItems="center" wrap="wrap" gap={3}>
             <Typography variant="pi" textColor="neutral600">
               {plural(filtered.length, "person", "people")} match ·{" "}
               {plural(allEmails.length, "unique email address", "unique email addresses")}
             </Typography>
-            <Button type="button" variant="tertiary" onClick={resetFilters}>
-              Reset filters
-            </Button>
           </Flex>
         </Flex>
       </Box>
@@ -452,8 +639,7 @@ function EmailListsContent({ state }: { state: ReadyState }) {
         {groups.length === 0 ? (
           <Box background="neutral0" hasRadius shadow="tableShadow" padding={6}>
             <Typography textColor="neutral600">
-              No people match these filters. Try clearing the search or selecting a different
-              person type, sub-type, department, team or project.
+              No people match these filters. Try removing a filter or clearing the search.
             </Typography>
           </Box>
         ) : (

@@ -27,16 +27,16 @@ export interface EmailOptions {
 
 export type GroupBy = "type" | "subtype" | "department" | "team" | "project" | "all";
 
-export type EmailStatus = "all" | "has" | "missing" | "invalid";
+export type EmailStatus = "has" | "missing" | "invalid";
 
 export interface EmailFilters {
   types: string[];
-  subtype: string;
-  title: string;
-  departmentId: string;
-  teamId: string;
-  projectId: string;
-  emailStatus: EmailStatus;
+  subtypes: string[];
+  titles: string[];
+  departmentIds: string[];
+  teamIds: string[];
+  projectIds: string[];
+  emailStatuses: EmailStatus[];
   query: string;
 }
 
@@ -46,7 +46,6 @@ export interface EmailGroup {
   people: EmailPerson[];
 }
 
-export const ALL = "all";
 export const NONE = "__none__";
 
 const TYPE_ORDER = ["staff", "researcher", "student", "visiting", "external", "alumni"];
@@ -176,65 +175,55 @@ export function mailtoMayBeTruncated(href: string): boolean {
   return href.length > MAILTO_WARN_LENGTH;
 }
 
+/**
+ * Every filter is a multi-select. An empty selection means "do not restrict".
+ * Selected values inside one filter are combined with OR; different filters
+ * are combined with AND. The NONE sentinel matches people without a value.
+ */
+function matchesSelected(selected: string[], value: string | null): boolean {
+  if (selected.length === 0) return true;
+  return selected.includes(value || NONE);
+}
+
+function matchesRelated(selected: string[], documentIds: string[]): boolean {
+  if (selected.length === 0) return true;
+  if (documentIds.length === 0) return selected.includes(NONE);
+  return documentIds.some((documentId) => selected.includes(documentId));
+}
+
+function matchesEmailStatus(statuses: EmailStatus[], email: string | null): boolean {
+  if (statuses.length === 0) return true;
+
+  const value = email?.trim();
+  return statuses.some((status) => {
+    if (status === "missing") return !value;
+    if (status === "invalid") return Boolean(value) && !isEmail(email);
+    return isEmail(email);
+  });
+}
+
 export function filterPeople(people: EmailPerson[], filters: EmailFilters): EmailPerson[] {
   const query = filters.query.trim().toLowerCase();
   const types = filters.types || [];
-  const subtype = filters.subtype ?? ALL;
-  const title = filters.title ?? ALL;
-  const departmentId = filters.departmentId ?? ALL;
-  const teamId = filters.teamId ?? ALL;
-  const projectId = filters.projectId ?? ALL;
-  const emailStatus = filters.emailStatus ?? ALL;
+  const subtypes = filters.subtypes || [];
+  const titles = filters.titles || [];
+  const departmentIds = filters.departmentIds || [];
+  const teamIds = filters.teamIds || [];
+  const projectIds = filters.projectIds || [];
+  const emailStatuses = filters.emailStatuses || [];
 
   return people.filter((person) => {
-    if (types.length > 0) {
-      const type = person.type || NONE;
-      if (!types.includes(type)) return false;
-    }
-
-    if (subtype !== ALL) {
-      if (subtype === NONE) {
-        if (person.subtype) return false;
-      } else if (person.subtype !== subtype) {
-        return false;
-      }
-    }
-
-    if (title !== ALL) {
-      if (title === NONE) {
-        if (person.title) return false;
-      } else if (person.title !== title) {
-        return false;
-      }
-    }
-
-    if (departmentId !== ALL) {
-      const currentDepartmentId = person.department?.documentId || NONE;
-      if (currentDepartmentId !== departmentId) return false;
-    }
-
-    if (teamId !== ALL) {
-      if (teamId === NONE) {
-        if (person.teams.length > 0) return false;
-      } else if (!person.teams.some((team) => team.documentId === teamId)) {
-        return false;
-      }
-    }
-
-    if (projectId !== ALL) {
-      const projects = person.projects || [];
-      if (projectId === NONE) {
-        if (projects.length > 0) return false;
-      } else if (!projects.some((project) => project.documentId === projectId)) {
-        return false;
-      }
-    }
-
-    if (emailStatus === "has" && !isEmail(person.email)) return false;
-    if (emailStatus === "missing" && person.email?.trim()) return false;
-    if (emailStatus === "invalid" && (!person.email?.trim() || isEmail(person.email))) {
+    if (!matchesSelected(types, person.type)) return false;
+    if (!matchesSelected(subtypes, person.subtype)) return false;
+    if (!matchesSelected(titles, person.title)) return false;
+    if (!matchesSelected(departmentIds, person.department?.documentId || null)) return false;
+    if (!matchesRelated(teamIds, (person.teams || []).map((team) => team.documentId))) {
       return false;
     }
+    if (!matchesRelated(projectIds, (person.projects || []).map((project) => project.documentId))) {
+      return false;
+    }
+    if (!matchesEmailStatus(emailStatuses, person.email)) return false;
 
     if (query) {
       const haystack = [

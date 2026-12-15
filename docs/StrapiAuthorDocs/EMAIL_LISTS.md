@@ -24,7 +24,7 @@ are public metadata and are shown even if the admin role cannot edit projects.
 ## Using the page
 
 1. Open **Email lists** in the admin sidebar.
-2. Choose how to split the people into lists under **Group by**:
+2. Choose how to split the people into lists under **Group into lists by**:
    - **Person type** — Staff, Researchers, Students & interns, Visitors, External collaborators,
      Alumni.
    - **Person sub-type** — the detailed value inside each person type, such as Resident researcher,
@@ -35,19 +35,26 @@ are public metadata and are shown even if the admin role cannot edit projects.
    - **Project** — one list per published project, plus people who are not a direct contributor to
      any project. Someone in several projects appears in each relevant list.
    - **One list for everyone** — a single list with everyone who matches the filters.
-3. Optionally narrow the list with any of these filters:
-   - **Filter by person type** checkboxes — select one or more types.
-   - **Person sub-type** — one sub-type, or people with no sub-type. The choices are limited to the
-     selected person types, and the filter resets if you uncheck its person type.
-   - **Job title** — the title recorded on the Person profile, such as Professor or PhD Student, or
-     people with no title.
-   - **Department** — one department, or people with no department.
-   - **Team** — one team, or people with no team.
-   - **Project** — one project, or people who are not direct project contributors.
-   - **Email status** — has a valid email, is missing an email, or has an invalid email address.
+3. Optionally narrow the list with the filters. Every filter accepts any number of values; leaving a
+   filter empty means it does not restrict the list. Values selected inside one filter are combined
+   with OR, while different filters are combined with AND. For example, selecting **Researchers** and
+   **Students & interns** keeps both types, but also selecting **AI** keeps only people from those
+   types who are in the AI department.
+   - **Person types** — any number of types, or people with no person type.
+   - **Sub-types** — any number of sub-types, or people with no sub-type. The choices are limited to
+     the selected person types; removing a person type also removes its sub-types from this filter.
+   - **Job titles** — any number of titles recorded on the Person profile, such as Professor or PhD
+     Student, or people with no title.
+   - **Departments** — any number of departments, or people with no department.
+   - **Teams** — any number of teams, or people with no team.
+   - **Projects** — any number of projects, or people who are not direct project contributors.
+   - **Email status** — any combination of has a valid email, is missing an email, or has an invalid
+     email address.
    - **Search** — matches names, email addresses, job titles, person types and sub-types, department
      names, team names, project titles and project roles.
-4. Each group has its own **Open in mail app** and **Copy addresses** buttons.
+4. The **Active filters** row lists every selected value. Remove one with its cross button, or use
+   **Clear filters** to reset everything at once.
+5. Each group has its own **Open in mail app** and **Copy addresses** buttons.
 
 **Open in mail app** puts all addresses in **BCC**, so recipients do not see each other's addresses.
 Your mail app opens a new message; write and send it there. **Copy addresses** copies a

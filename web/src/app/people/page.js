@@ -122,13 +122,13 @@ export default async function PeoplePage({ searchParams }) {
     // A researcher is "former" when they are linked to at least one project and
     // none of those projects are still running. People with no project data at
     // all are kept in the active list rather than guessed at.
-    const teamsByPersonSlug = new Map();
+    const teamsByPersonId = new Map();
     for (const team of allTeams) {
       for (const member of team.members || []) {
-        const slug = member?.person?.slug;
-        if (!slug) continue;
-        if (!teamsByPersonSlug.has(slug)) teamsByPersonSlug.set(slug, []);
-        teamsByPersonSlug.get(slug).push(team);
+        const personId = member?.person?.id;
+        if (personId == null) continue;
+        if (!teamsByPersonId.has(personId)) teamsByPersonId.set(personId, []);
+        teamsByPersonId.get(personId).push(team);
       }
     }
 
@@ -141,7 +141,7 @@ export default async function PeoplePage({ searchParams }) {
     }
 
     const isFormerResearcher = (person) => {
-      const personTeams = teamsByPersonSlug.get(person.slug) || [];
+      const personTeams = teamsByPersonId.get(person.id) || [];
       const associatedProjects = [
         ...personTeams.flatMap((team) => team.projects || []),
         ...(projectsByPersonId.get(person.id) || []),

@@ -7,6 +7,7 @@ import {
   PUBLICATION_SORT_OPTIONS,
 } from './publicationQuery';
 import { getPreviewSession } from './preview-session';
+import { isProjectArchived } from './projectPhase';
 import { toPublicationSlug } from './slug';
 
 const isServer = typeof window === 'undefined';
@@ -876,13 +877,11 @@ export async function getProjectsGraphData() {
 export async function getPersonProjects(slug) {
   try {
     if (!slug) return [];
-    const params = createParams({
+    return await fetchAllEntries('/projects', {
       filters: { individualContributors: { person: { slug: { $eq: slug } } } },
       fields: ['title', 'slug', 'startDate', 'endDate'],
       sort: 'title:asc',
     });
-    const data = await fetchAPI(`/projects?${params.toString()}`);
-    return data.data || [];
   } catch (error) {
     console.error('Failed to fetch person projects:', error);
     return [];
@@ -898,7 +897,7 @@ export async function getPersonProjects(slug) {
 export async function getPersonTeams(slug) {
   try {
     if (!slug) return [];
-    const params = createParams({
+    return await fetchAllEntries('/teams', {
       filters: { members: { person: { slug: { $eq: slug } } } },
       populate: {
         department: DEPARTMENT_POPULATE,
@@ -908,8 +907,6 @@ export async function getPersonTeams(slug) {
         projects: { fields: ['title', 'slug', 'abstract', 'startDate', 'endDate'] },
       },
     });
-    const data = await fetchAPI(`/teams?${params.toString()}`);
-    return data.data || [];
   } catch (error) {
     console.error('Failed to fetch person teams:', error);
     return [];
@@ -920,9 +917,11 @@ export async function getPersonTeams(slug) {
  * Get all teams from Strapi
  * @returns {Promise<Array>} Array of team entries
  */
-export async function getTeams(options = {}) {
+export async function getTeams() {
   try {
-    const params = createParams({
+    // Team membership drives the "former researcher" classification, so fetch
+    // every page. Strapi's default page size (25) silently drops later teams.
+    return await fetchAllEntries('/teams', {
       sort: 'name:asc',
       populate: {
         department: DEPARTMENT_POPULATE,
@@ -932,8 +931,6 @@ export async function getTeams(options = {}) {
         projects: { fields: ['title', 'slug', 'abstract', 'startDate', 'endDate'] },
       },
     });
-    const data = await fetchAPI(`/teams?${params.toString()}`);
-    return data.data || [];
   } catch (error) {
     console.error('Failed to fetch teams:', error);
     return [];
@@ -943,7 +940,7 @@ export async function getTeams(options = {}) {
 export async function getDepartmentTeams(departmentSlug) {
   try {
     if (!departmentSlug) return [];
-    const params = createParams({
+    return await fetchAllEntries('/teams', {
       filters: { department: { slug: { $eq: departmentSlug } } },
       sort: 'name:asc',
       populate: {
@@ -954,8 +951,6 @@ export async function getDepartmentTeams(departmentSlug) {
         projects: { fields: ['title', 'slug', 'abstract', 'startDate', 'endDate'] },
       },
     });
-    const data = await fetchAPI(`/teams?${params.toString()}`);
-    return data.data || [];
   } catch (error) {
     console.error('Failed to fetch department teams:', error);
     return [];
@@ -970,7 +965,7 @@ export async function getDepartmentTeams(departmentSlug) {
 export async function getLaboratoryTeams(laboratorySlug) {
   try {
     if (!laboratorySlug) return [];
-    const params = createParams({
+    return await fetchAllEntries('/teams', {
       filters: { laboratory: { slug: { $eq: laboratorySlug } } },
       sort: 'name:asc',
       populate: {
@@ -981,8 +976,6 @@ export async function getLaboratoryTeams(laboratorySlug) {
         projects: { fields: ['title', 'slug', 'abstract', 'startDate', 'endDate'] },
       },
     });
-    const data = await fetchAPI(`/teams?${params.toString()}`);
-    return data.data || [];
   } catch (error) {
     console.error('Failed to fetch laboratory teams:', error);
     return [];
@@ -995,7 +988,7 @@ export async function getLaboratoryTeams(laboratorySlug) {
  */
 export async function getLeadershipTeams() {
   try {
-    const params = createParams({
+    const data = await fetchAllEntries('/teams', {
       sort: ['displayOrder:asc', 'name:asc'],
       filters: { category: { $eq: 'leadership' } },
       populate: {
@@ -1005,8 +998,7 @@ export async function getLeadershipTeams() {
         },
       },
     });
-    const data = await fetchAPI(`/teams?${params.toString()}`);
-    return transformTeamData(data.data || []);
+    return transformTeamData(data || []);
   } catch (error) {
     console.error('Failed to fetch leadership teams:', error);
     return [];
@@ -3752,15 +3744,7 @@ export function transformProjectData(strapiProjects) {
         return new Date(b.startDate).getTime() - new Date(a.startDate).getTime();
       });
 
-    const isArchived = (() => {
-      if (!attributes.endDate) return false;
-      const end = new Date(attributes.endDate);
-      if (Number.isNaN(end.getTime())) return false;
-      // Start of today so it expires effectively the day after
-      const now = new Date();
-      now.setHours(0, 0, 0, 0);
-      return end.getTime() < now.getTime();
-    })();
+    const isArchived = isProjectArchived(project);
 
     return {
       id: project?.id ?? null,
@@ -3823,22 +3807,16 @@ export function transformProjectData(strapiProjects) {
   });
 }
 
-export function isProjectArchived(proj) {
-  if (!proj) return false;
-  // If proj is a Strapi raw object or transformed object
-  const attributes = proj?.attributes ?? proj ?? {};
-  if (typeof attributes.isArchived === 'boolean') {
-    return attributes.isArchived;
-  }
-  const endDate = attributes.endDate;
-  if (!endDate) return false;
-  const end = new Date(endDate);
-  if (Number.isNaN(end.getTime())) return false;
-  const now = new Date();
-  now.setHours(0, 0, 0, 0);
-  return end.getTime() < now.getTime();
-}
+// Re-exported for existing callers; the implementation lives in projectPhase.js
+// so project pages and former-researcher detection share one date rule.
+export { isProjectArchived };
 
+/**
+ * A team is archived once every one of its projects has ended. Teams without
+ * projects stay visible; only project-backed teams can be archived.
+ * @param {Object} team
+ * @returns {boolean}
+ */
 export function isTeamArchived(team) {
   if (!team) return false;
   const projects = team.projects || [];
@@ -3857,44 +3835,14 @@ export function isTeamArchived(team) {
 export function isFormerResearcher(person, projects = []) {
   if (!person) return false;
   const attributes = person?.attributes ?? person;
-  const type = attributes.type || person.type || '';
-  if (type !== 'researcher') return false;
+  const type = String(attributes.type || person.type || '').trim().toLowerCase();
+  // "research" is a legacy alias still accepted by PERSON_TYPE_FILTERS.
+  if (type !== 'researcher' && type !== 'research') return false;
 
   const list = toArray(projects);
   if (list.length === 0) return false;
   return list.every((project) => isProjectArchived(project));
 }
-
-// check if a partner is a former/previous partner
-// per issue 172, if they don't have any active projects, they belong to previous partners
-export function isPartnerFormer(partner) {
-  if (!partner) return true;
-  const attributes = partner?.attributes ?? partner ?? {};
-  // if partner already had isFormer or partnerStatus computed, reuse that
-  if (typeof attributes.isFormer === 'boolean') {
-    return attributes.isFormer;
-  }
-  if (typeof attributes.isArchived === 'boolean') {
-    return attributes.isArchived;
-  }
-  if (typeof partner.isFormer === 'boolean') {
-    return partner.isFormer;
-  }
-  if (partner.partnerStatus === 'former') {
-    return true;
-  }
-  if (partner.partnerStatus === 'current') {
-    return false;
-  }
-  // grab projects from either strapi relation data or transformed array
-  const projects = toArray(attributes.projects?.data ?? attributes.projects ?? partner.projects ?? []);
-  // no projects means no active project, so they are former
-  if (!projects.length) return true;
-  // if every project is ended/archived, partner is former
-  return projects.every((p) => isProjectArchived(p));
-}
-
-export const isPartnerArchived = isPartnerFormer;
 
 export { PARTNER_ROLES, PARTNER_ROLE_ORDER } from './partnerRoles';
 
@@ -3970,7 +3918,7 @@ export function transformTeamData(strapiTeams) {
       };
     }).filter((p) => p.slug || p.title);
 
-    const isArchived = projects.length > 0 && projects.every((p) => p.isArchived);
+    const isArchived = isTeamArchived({ projects });
 
     return {
       id: team?.id ?? null,
@@ -4426,7 +4374,9 @@ export function transformPartnerData(strapiPartners) {
     const activeProjects = partnerProjects.filter((p) => !p.isArchived);
     const pastProjects = partnerProjects.filter((p) => p.isArchived);
 
-    // a partner is former if they do not have any active project
+    // A partner is former when it has no running project. Note the deliberate
+    // difference from teams and researchers: for those, missing project data
+    // means "not enough information" and stays active.
     const isFormer = activeProjects.length === 0;
     const isCurrent = !isFormer;
     const status = isFormer ? 'former' : 'current';

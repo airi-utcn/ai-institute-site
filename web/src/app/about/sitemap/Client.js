@@ -125,6 +125,7 @@ export default function Client({ aboutData }) {
           />
           {q && (
             <button
+              type="button"
               onClick={() => setQ("")}
               className="rounded-xl px-3 py-2 text-sm bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-200 hover:bg-gray-200 dark:hover:bg-gray-700"
             >

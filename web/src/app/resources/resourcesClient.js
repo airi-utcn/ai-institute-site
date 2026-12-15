@@ -257,6 +257,7 @@ export default function ResourcesClient({ resources = [], pageData }) {
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
+                aria-label={searchPlaceholder || "Search resources"}
                 placeholder={searchPlaceholder}
                 className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 px-4 py-3 text-base focus:ring-2 focus:ring-blue-500 focus:border-transparent"
               />
@@ -266,6 +267,7 @@ export default function ResourcesClient({ resources = [], pageData }) {
             <select
               value={categoryFilter}
               onChange={(e) => setCategoryFilter(e.target.value)}
+              aria-label={allCategories || "Filter by category"}
               className="rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 px-4 py-3 text-base min-w-[180px]"
             >
               <option value="">{allCategories}</option>
@@ -279,6 +281,7 @@ export default function ResourcesClient({ resources = [], pageData }) {
             {/* Clear filters */}
             {hasActiveFilters && (
               <button
+                type="button"
                 onClick={clearFilters}
                 className="text-sm text-blue-600 dark:text-blue-400 hover:underline px-2 whitespace-nowrap"
               >

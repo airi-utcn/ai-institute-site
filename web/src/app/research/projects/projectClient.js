@@ -279,15 +279,18 @@ export default function ProjectsClient({ projects: rawProjects = [], pageData, i
                 <input
                   value={q}
                   onChange={(e) => setQ(e.target.value)}
+                  aria-label={t("searchPlaceholder")}
                   placeholder={t("searchPlaceholder")}
                   className="input pl-11 pr-10 text-base"
                 />
                 {q && (
                   <button
+                    type="button"
                     onClick={() => setQ("")}
+                    aria-label={t("clearAllFilters") || "Clear search"}
                     className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
                   >
-                    <FaTimes />
+                    <FaTimes aria-hidden="true" />
                   </button>
                 )}
               </div>
@@ -297,7 +300,10 @@ export default function ProjectsClient({ projects: rawProjects = [], pageData, i
           {/* Filter toggle button */}
           <motion.div variants={itemVariants} className="flex justify-center mb-6">
             <button
+              type="button"
               onClick={() => setShowFilters(!showFilters)}
+              aria-expanded={showFilters}
+              aria-controls="project-filters-panel"
               className={`
                 inline-flex items-center gap-2 px-4 py-2 rounded-lg font-medium text-sm transition-all
                 ${showFilters || hasActiveFilters
@@ -323,6 +329,7 @@ export default function ProjectsClient({ projects: rawProjects = [], pageData, i
           <AnimatePresence>
             {showFilters && (
               <motion.div
+                id="project-filters-panel"
                 initial={{ opacity: 0, height: 0 }}
                 animate={{ opacity: 1, height: "auto" }}
                 exit={{ opacity: 0, height: 0 }}
@@ -333,8 +340,9 @@ export default function ProjectsClient({ projects: rawProjects = [], pageData, i
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                     {/* Region */}
                     <div>
-                      <label className="label">{t("region")}</label>
+                      <label className="label" htmlFor="project-region-filter">{t("region")}</label>
                       <select
+                        id="project-region-filter"
                         value={regionFilter}
                         onChange={(e) => setRegionFilter(e.target.value)}
                         className="select"
@@ -348,8 +356,9 @@ export default function ProjectsClient({ projects: rawProjects = [], pageData, i
 
                     {/* Department */}
                     <div>
-                      <label className="label">{t("department")}</label>
+                      <label className="label" htmlFor="project-domain-filter">{t("department")}</label>
                       <select
+                        id="project-domain-filter"
                         value={domainFilter}
                         onChange={(e) => setDomainFilter(e.target.value)}
                         className="select"
@@ -363,8 +372,9 @@ export default function ProjectsClient({ projects: rawProjects = [], pageData, i
 
                     {/* Lead */}
                     <div>
-                      <label className="label">{t("lead")}</label>
+                      <label className="label" htmlFor="project-lead-filter">{t("lead")}</label>
                       <select
+                        id="project-lead-filter"
                         value={leadFilter}
                         onChange={(e) => setLeadFilter(e.target.value)}
                         className="select"
@@ -378,8 +388,9 @@ export default function ProjectsClient({ projects: rawProjects = [], pageData, i
 
                     {/* Member */}
                     <div>
-                      <label className="label">{t("member")}</label>
+                      <label className="label" htmlFor="project-member-filter">{t("member")}</label>
                       <select
+                        id="project-member-filter"
                         value={memberFilter}
                         onChange={(e) => setMemberFilter(e.target.value)}
                         className="select"
@@ -393,8 +404,9 @@ export default function ProjectsClient({ projects: rawProjects = [], pageData, i
 
                     {/* Theme */}
                     <div>
-                      <label className="label">{t("theme")}</label>
+                      <label className="label" htmlFor="project-theme-filter">{t("theme")}</label>
                       <input
+                        id="project-theme-filter"
                         value={themeFilter}
                         onChange={(e) => setThemeFilter(e.target.value)}
                         placeholder={t("filterByTheme")}
@@ -412,6 +424,7 @@ export default function ProjectsClient({ projects: rawProjects = [], pageData, i
                         }
                       </span>
                       <button
+                        type="button"
                         onClick={clearFilters}
                         className="text-sm text-primary-600 dark:text-accent-400 hover:underline"
                       >

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import Image from "next/image";
 import {
@@ -61,6 +61,51 @@ export default function MediaClient({ mediaData }) {
   const [searchQuery, setSearchQuery] = usePageState("query", "");
   // Lightbox is a transient overlay; don't reopen it on Back/Forward.
   const [selectedMedia, setSelectedMedia] = useState(null);
+  const modalRef = useRef(null);
+  const modalCloseRef = useRef(null);
+  const previouslyFocusedRef = useRef(null);
+
+  useEffect(() => {
+    if (!selectedMedia) return undefined;
+
+    previouslyFocusedRef.current = document.activeElement;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    modalCloseRef.current?.focus();
+
+    const handleKeyDown = (event) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        setSelectedMedia(null);
+        return;
+      }
+      if (event.key !== "Tab") return;
+
+      const focusable = modalRef.current?.querySelectorAll(
+        'button:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])'
+      );
+      if (!focusable?.length) return;
+
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("keydown", handleKeyDown);
+      document.body.style.overflow = previousOverflow;
+      if (previouslyFocusedRef.current instanceof HTMLElement) {
+        previouslyFocusedRef.current.focus();
+      }
+    };
+  }, [selectedMedia]);
 
   const headerTitle = mediaData?.headerTitle || "Media Gallery";
 
@@ -181,21 +226,23 @@ export default function MediaClient({ mediaData }) {
         {/* navigation tabs and search filter */}
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4 pt-2 border-b border-gray-200 dark:border-gray-800 pb-4">
           {/* tabs */}
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-2" role="group" aria-label="Filter media by category">
             {tabs.map((tab) => {
               const Icon = tab.icon;
               const isActive = activeTab === tab.id;
               return (
                 <button
                   key={tab.id}
+                  type="button"
                   onClick={() => setActiveTab(tab.id)}
+                  aria-pressed={isActive}
                   className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-medium transition-all ${
                     isActive
                       ? "bg-blue-600 text-white shadow-sm"
                       : "bg-white dark:bg-gray-900 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 border border-gray-200 dark:border-gray-800"
                   }`}
                 >
-                  <Icon className="w-3.5 h-3.5" />
+                  <Icon className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>{tab.label}</span>
                   {tab.count !== undefined && (
                     <span
@@ -215,20 +262,23 @@ export default function MediaClient({ mediaData }) {
 
           {/* search box */}
           <div className="relative min-w-[220px]">
-            <FaSearch className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 w-3.5 h-3.5" />
+            <FaSearch className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 w-3.5 h-3.5" aria-hidden="true" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
+              aria-label="Search media"
               placeholder="Search media..."
               className="w-full pl-9 pr-8 py-2 text-sm rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500"
             />
             {searchQuery && (
               <button
+                type="button"
                 onClick={() => setSearchQuery("")}
+                aria-label="Clear search"
                 className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"
               >
-                <FaTimes className="w-3.5 h-3.5" />
+                <FaTimes className="w-3.5 h-3.5" aria-hidden="true" />
               </button>
             )}
           </div>
@@ -237,11 +287,12 @@ export default function MediaClient({ mediaData }) {
         {/* empty search state */}
         {totalResults === 0 && (
           <div className="text-center py-16 bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-800">
-            <FaSearch className="w-8 h-8 mx-auto text-gray-400 mb-3" />
+            <FaSearch className="w-8 h-8 mx-auto text-gray-400 mb-3" aria-hidden="true" />
             <p className="text-gray-600 dark:text-gray-400 font-medium">
               No media matches found for &ldquo;{searchQuery}&rdquo;.
             </p>
             <button
+              type="button"
               onClick={() => setSearchQuery("")}
               className="mt-3 text-sm text-blue-600 dark:text-blue-400 hover:underline font-medium"
             >
@@ -440,8 +491,17 @@ export default function MediaClient({ mediaData }) {
                 <motion.div
                   key={item.id}
                   variants={itemVariants}
+                  role="button"
+                  tabIndex={0}
+                  aria-label={`Open ${item.title}`}
                   onClick={() => setSelectedMedia(item)}
-                  className="rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 overflow-hidden shadow-sm hover:shadow-lg transition-all duration-200 cursor-pointer group flex flex-col justify-between"
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter" || event.key === " ") {
+                      event.preventDefault();
+                      setSelectedMedia(item);
+                    }
+                  }}
+                  className="rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 overflow-hidden shadow-sm hover:shadow-lg transition-all duration-200 cursor-pointer group flex flex-col justify-between focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
                 >
                   {item.type === "image" ? (
                     <div className="relative aspect-video overflow-hidden bg-gray-100 dark:bg-gray-800">
@@ -504,6 +564,10 @@ export default function MediaClient({ mediaData }) {
             onClick={() => setSelectedMedia(null)}
           >
             <motion.div
+              ref={modalRef}
+              role="dialog"
+              aria-modal="true"
+              aria-label={selectedMedia.title}
               className="relative max-w-4xl w-full bg-white dark:bg-gray-900 rounded-2xl overflow-hidden shadow-2xl"
               initial={{ scale: 0.95, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
@@ -511,11 +575,13 @@ export default function MediaClient({ mediaData }) {
               onClick={(e) => e.stopPropagation()}
             >
               <button
+                ref={modalCloseRef}
+                type="button"
                 onClick={() => setSelectedMedia(null)}
                 className="absolute top-4 right-4 z-10 p-2.5 rounded-full bg-black/60 text-white hover:bg-black/80 transition-colors"
                 aria-label="Close"
               >
-                <FaTimes className="w-4 h-4" />
+                <FaTimes className="w-4 h-4" aria-hidden="true" />
               </button>
 
               {selectedMedia.type === "image" && (
@@ -569,16 +635,16 @@ export default function MediaClient({ mediaData }) {
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
                   <span className="text-xs text-gray-400 mr-1 hidden sm:inline">Share:</span>
-                  <FacebookShareButton url={shareUrl} quote={modalTitle}>
+                  <FacebookShareButton url={shareUrl} quote={modalTitle} aria-label="Share on Facebook">
                     <FacebookIcon size={30} round />
                   </FacebookShareButton>
-                  <TwitterShareButton url={shareUrl} title={modalTitle}>
+                  <TwitterShareButton url={shareUrl} title={modalTitle} aria-label="Share on X">
                     <TwitterIcon size={30} round />
                   </TwitterShareButton>
-                  <LinkedinShareButton url={shareUrl} title={modalTitle}>
+                  <LinkedinShareButton url={shareUrl} title={modalTitle} aria-label="Share on LinkedIn">
                     <LinkedinIcon size={30} round />
                   </LinkedinShareButton>
-                  <EmailShareButton url={shareUrl} subject={modalTitle}>
+                  <EmailShareButton url={shareUrl} subject={modalTitle} aria-label="Share by email">
                     <EmailIcon size={30} round />
                   </EmailShareButton>
                 </div>

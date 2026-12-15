@@ -111,7 +111,7 @@ export default function ProjectDetailClient({
 
 
   const projectPhase = getProjectPhase(project?.startDate, project?.endDate);
-  const phaseColors = getPhaseColorClasses(projectPhase);
+  const phaseColors = getPhaseColorClasses(projectPhase.status);
 
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-gray-900 py-10">
@@ -130,8 +130,8 @@ export default function ProjectDetailClient({
         <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-md border border-gray-100 dark:border-gray-700 p-8 mb-8">
           <div className="flex flex-wrap items-center gap-3 mb-4">
             {projectPhase && (
-              <span className={`text-xs px-3 py-1 rounded-full font-semibold ${phaseColors.badge}`}>
-                {getTranslatedPhase(projectPhase)}
+              <span className={`text-xs px-3 py-1 rounded-full font-semibold ${phaseColors}`}>
+                {getTranslatedPhase(projectPhase.status)}
               </span>
             )}
             {(project?.startDate || project?.endDate) && (

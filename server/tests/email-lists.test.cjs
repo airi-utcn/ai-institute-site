@@ -28,8 +28,10 @@ const alice = {
   email: 'alice@example.com',
   type: 'researcher',
   subtype: 'resident_researcher',
+  title: 'Associate Professor',
   department: { documentId: 'ai', name: 'AI' },
   teams: [{ documentId: 'alpha', name: 'Alpha team' }],
+  projects: [{ documentId: 'proj-a', title: 'Alpha Project', role: 'Lead' }],
 };
 const bob = {
   documentId: 'bob',
@@ -37,8 +39,10 @@ const bob = {
   email: 'bob@example.com',
   type: 'staff',
   subtype: null,
+  title: null,
   department: null,
   teams: [],
+  projects: [],
 };
 const carol = {
   documentId: 'carol',
@@ -46,14 +50,33 @@ const carol = {
   email: null,
   type: 'student',
   subtype: 'university',
+  title: 'Student',
   department: { documentId: 'ai', name: 'AI' },
   teams: [
     { documentId: 'alpha', name: 'Alpha team' },
     { documentId: 'beta', name: 'Beta team' },
   ],
+  projects: [
+    { documentId: 'proj-a', title: 'Alpha Project', role: null },
+    { documentId: 'proj-b', title: 'Beta Project', role: 'Researcher' },
+  ],
 };
 
-test('builds a compact payload from published Person and Team rows', () => {
+function filters(overrides = {}) {
+  return {
+    types: [],
+    subtype: lists.ALL,
+    title: lists.ALL,
+    departmentId: lists.ALL,
+    teamId: lists.ALL,
+    projectId: lists.ALL,
+    emailStatus: 'all',
+    query: '',
+    ...overrides,
+  };
+}
+
+test('builds a compact payload from published Person, Team and Project rows', () => {
   const payload = server.buildPeopleEmailPayload(
     [
       {
@@ -63,6 +86,7 @@ test('builds a compact payload from published Person and Team rows', () => {
         email: ' alice@example.com ',
         type: 'researcher',
         type_researcher: 'resident_researcher',
+        title: 'Associate Professor',
         department: { documentId: 'ai', name: ' AI ' },
       },
       {
@@ -71,6 +95,7 @@ test('builds a compact payload from published Person and Team rows', () => {
         email: '   ',
         type: 'student',
         type_student: 'university',
+        title: 'Student',
       },
       { documentId: null, email: 'ignored@example.com' },
     ],
@@ -82,7 +107,40 @@ test('builds a compact payload from published Person and Team rows', () => {
       },
       { documentId: 'beta', name: 'Beta team', members: [{ person: { documentId: 'carol' } }] },
     ],
-    ['staff', 'researcher'],
+    [
+      {
+        documentId: 'proj-a',
+        title: 'Alpha Project',
+        locale: 'en',
+        individualContributors: [
+          { person: { documentId: 'alice' }, role: ' Lead ' },
+          { person: { documentId: 'carol' }, role: null },
+        ],
+      },
+      // The same project in another locale must not create a second option or
+      // overwrite the English title.
+      {
+        documentId: 'proj-a',
+        title: 'Proiect Alfa',
+        locale: 'ro',
+        individualContributors: [{ person: { documentId: 'alice' }, role: 'Lead' }],
+      },
+      {
+        documentId: 'proj-b',
+        title: 'Beta Project',
+        locale: 'en',
+        individualContributors: [{ person: { documentId: 'carol' }, role: 'Researcher' }],
+      },
+    ],
+    {
+      types: ['staff', 'researcher'],
+      subtypes: [
+        { type: 'researcher', value: 'resident_researcher' },
+        { type: 'student', value: 'university' },
+        { type: 'visiting', value: 'guest_speaker' },
+      ],
+      titles: ['Professor'],
+    },
     new Date('2026-01-02T03:04:05.000Z'),
   );
 
@@ -93,55 +151,140 @@ test('builds a compact payload from published Person and Team rows', () => {
   assert.equal(aliceRow.name, 'Alice Researcher');
   assert.equal(aliceRow.email, 'alice@example.com');
   assert.equal(aliceRow.subtype, 'resident_researcher');
+  assert.equal(aliceRow.title, 'Associate Professor');
   assert.equal(aliceRow.department.name, 'AI');
   assert.deepEqual(aliceRow.teams, [{ documentId: 'alpha', name: 'Alpha team' }]);
+  assert.deepEqual(aliceRow.projects, [
+    { documentId: 'proj-a', title: 'Alpha Project', role: 'Lead' },
+  ]);
 
   const carolRow = payload.people.find((person) => person.documentId === 'carol');
   assert.equal(carolRow.email, null);
   assert.equal(carolRow.subtype, 'university');
   assert.equal(carolRow.department, null);
   assert.deepEqual(carolRow.teams.map((team) => team.documentId), ['alpha', 'beta']);
+  assert.deepEqual(carolRow.projects, [
+    { documentId: 'proj-a', title: 'Alpha Project', role: null },
+    { documentId: 'proj-b', title: 'Beta Project', role: 'Researcher' },
+  ]);
 
   assert.deepEqual(payload.options.types.sort(), ['researcher', 'staff', 'student']);
+  assert.deepEqual(payload.options.subtypes, [
+    { type: 'researcher', value: 'resident_researcher' },
+    { type: 'student', value: 'university' },
+    { type: 'visiting', value: 'guest_speaker' },
+  ]);
+  assert.deepEqual(payload.options.titles, ['Associate Professor', 'Professor', 'Student']);
   assert.deepEqual(payload.options.departments, [{ documentId: 'ai', name: 'AI' }]);
   assert.deepEqual(payload.options.teams.map((team) => team.documentId), ['alpha', 'beta']);
+  assert.deepEqual(payload.options.projects, [
+    { documentId: 'proj-a', title: 'Alpha Project' },
+    { documentId: 'proj-b', title: 'Beta Project' },
+  ]);
 });
 
-test('filters people by type, department, team and search text', () => {
+test('filters people by type, sub-type, title, department, team, project, email status and search text', () => {
   const people = [alice, bob, carol];
+  const ids = (result) => result.map((person) => person.documentId);
 
   assert.deepEqual(
-    lists.filterPeople(people, { types: ['researcher', 'student'], departmentId: lists.ALL, teamId: lists.ALL, query: '' }).map((person) => person.documentId),
+    ids(lists.filterPeople(people, filters({ types: ['researcher', 'student'] }))),
     ['alice', 'carol'],
   );
   assert.deepEqual(
-    lists.filterPeople(people, { types: [], departmentId: 'ai', teamId: lists.ALL, query: '' }).map((person) => person.documentId),
+    ids(lists.filterPeople(people, filters({ departmentId: 'ai' }))),
     ['alice', 'carol'],
   );
   assert.deepEqual(
-    lists.filterPeople(people, { types: [], departmentId: lists.NONE, teamId: lists.ALL, query: '' }).map((person) => person.documentId),
+    ids(lists.filterPeople(people, filters({ departmentId: lists.NONE }))),
     ['bob'],
   );
   assert.deepEqual(
-    lists.filterPeople(people, { types: [], departmentId: lists.ALL, teamId: 'beta', query: '' }).map((person) => person.documentId),
+    ids(lists.filterPeople(people, filters({ teamId: 'beta' }))),
     ['carol'],
   );
   assert.deepEqual(
-    lists.filterPeople(people, { types: [], departmentId: lists.ALL, teamId: lists.NONE, query: '' }).map((person) => person.documentId),
+    ids(lists.filterPeople(people, filters({ teamId: lists.NONE }))),
     ['bob'],
   );
   assert.deepEqual(
-    lists.filterPeople(people, { types: [], departmentId: lists.ALL, teamId: lists.ALL, query: 'BOB@' }).map((person) => person.documentId),
+    ids(lists.filterPeople(people, filters({ subtype: 'resident_researcher' }))),
+    ['alice'],
+  );
+  assert.deepEqual(
+    ids(lists.filterPeople(people, filters({ subtype: lists.NONE }))),
     ['bob'],
+  );
+  assert.deepEqual(
+    ids(lists.filterPeople(people, filters({ title: 'Associate Professor' }))),
+    ['alice'],
+  );
+  assert.deepEqual(
+    ids(lists.filterPeople(people, filters({ title: lists.NONE }))),
+    ['bob'],
+  );
+  assert.deepEqual(
+    ids(lists.filterPeople(people, filters({ projectId: 'proj-a' }))),
+    ['alice', 'carol'],
+  );
+  assert.deepEqual(
+    ids(lists.filterPeople(people, filters({ projectId: 'proj-b' }))),
+    ['carol'],
+  );
+  assert.deepEqual(
+    ids(lists.filterPeople(people, filters({ projectId: lists.NONE }))),
+    ['bob'],
+  );
+  assert.deepEqual(
+    ids(lists.filterPeople(people, filters({ emailStatus: 'has' }))),
+    ['alice', 'bob'],
+  );
+  assert.deepEqual(
+    ids(lists.filterPeople(people, filters({ emailStatus: 'missing' }))),
+    ['carol'],
+  );
+  assert.deepEqual(
+    ids(
+      lists.filterPeople([...people, { ...alice, documentId: 'dave', email: 'not-an-email' }], filters({ emailStatus: 'invalid' })),
+    ),
+    ['dave'],
+  );
+  assert.deepEqual(
+    ids(lists.filterPeople(people, filters({ query: 'BOB@' }))),
+    ['bob'],
+  );
+  assert.deepEqual(
+    ids(lists.filterPeople(people, filters({ query: 'Alpha Project' }))),
+    ['alice', 'carol'],
+  );
+  assert.deepEqual(
+    ids(lists.filterPeople(people, filters({ query: 'Beta' }))),
+    ['carol'],
+  );
+  assert.deepEqual(
+    ids(lists.filterPeople(people, filters({ query: 'Associate' }))),
+    ['alice'],
+  );
+  assert.deepEqual(
+    ids(lists.filterPeople(people, filters({ query: 'University' }))),
+    ['carol'],
   );
 });
 
-test('groups by type, department, team and everyone', () => {
+test('groups by type, sub-type, department, team, project and everyone', () => {
   const people = [alice, bob, carol];
 
   const byType = lists.groupPeople(people, 'type');
   assert.deepEqual(byType.map((group) => group.label), ['Staff', 'Researchers', 'Students & interns']);
   assert.deepEqual(byType.map((group) => group.people.length), [1, 1, 1]);
+
+  const bySubtype = lists.groupPeople(people, 'subtype');
+  assert.deepEqual(bySubtype.map((group) => group.label), [
+    'Staff · no sub-type',
+    'Resident researcher',
+    'University student',
+  ]);
+  assert.deepEqual(bySubtype.map((group) => group.people.length), [1, 1, 1]);
 
   const byDepartment = lists.groupPeople(people, 'department');
   assert.deepEqual(byDepartment.map((group) => group.label), ['AI', 'No department']);
@@ -153,12 +296,32 @@ test('groups by type, department, team and everyone', () => {
     [['alice', 'carol'], ['carol'], ['bob']],
   );
 
+  const byProject = lists.groupPeople(people, 'project');
+  assert.deepEqual(byProject.map((group) => group.label), [
+    'Alpha Project',
+    'Beta Project',
+    'No project',
+  ]);
+  assert.deepEqual(
+    byProject.map((group) => group.people.map((person) => person.documentId)),
+    [['alice', 'carol'], ['carol'], ['bob']],
+  );
+
   const everyone = lists.groupPeople(people, 'all');
   assert.equal(everyone.length, 1);
   assert.equal(everyone[0].label, 'Everyone');
   assert.equal(everyone[0].people.length, 3);
 
   assert.deepEqual(lists.groupPeople([], 'type'), []);
+});
+
+test('describes a person with title, sub-type, team and project details', () => {
+  const description = lists.describePerson(alice);
+  assert.match(description, /Associate Professor/);
+  assert.match(description, /Researchers/);
+  assert.match(description, /Resident researcher/);
+  assert.match(description, /Alpha team/);
+  assert.match(description, /Alpha Project \(Lead\)/);
 });
 
 test('collects unique valid addresses and builds a BCC mailto link', () => {
@@ -182,6 +345,72 @@ test('collects unique valid addresses and builds a BCC mailto link', () => {
   assert.equal(lists.mailtoHref(['a@example.com'], { bcc: false }), 'mailto:?to=a%40example.com');
   assert.equal(lists.mailtoMayBeTruncated('mailto:?bcc=short'), false);
   assert.equal(lists.mailtoMayBeTruncated(`mailto:?bcc=${'a'.repeat(lists.MAILTO_WARN_LENGTH)}`), true);
+});
+
+test('the endpoint reads published people, teams and projects for permitted admins', async () => {
+  const queries = [];
+  const strapi = {
+    db: {
+      query(uid) {
+        return {
+          findMany: async () => {
+            queries.push(uid);
+            if (uid === 'api::person.person') {
+              return [
+                {
+                  documentId: 'alice',
+                  fullName: 'Alice Researcher',
+                  email: 'alice@example.com',
+                  type: 'researcher',
+                  type_researcher: 'resident_researcher',
+                  title: 'Associate Professor',
+                },
+              ];
+            }
+            if (uid === 'api::project.project') {
+              return [
+                {
+                  documentId: 'proj-a',
+                  title: 'Alpha Project',
+                  locale: 'en',
+                  individualContributors: [{ person: { documentId: 'alice' }, role: 'Lead' }],
+                },
+              ];
+            }
+            return [];
+          },
+        };
+      },
+    },
+    contentType(uid) {
+      if (uid !== 'api::person.person') return null;
+      return {
+        attributes: {
+          type: { enum: ['researcher'] },
+          title: { enum: ['Professor'] },
+          type_researcher: { enum: ['resident_researcher'] },
+        },
+      };
+    },
+  };
+
+  const headers = [];
+  const ctx = {
+    state: { userAbility: { can: () => true } },
+    set(name, value) {
+      headers.push([name, value]);
+    },
+    body: null,
+  };
+
+  await server.createPeopleEmailListHandler(strapi)(ctx);
+
+  assert.equal(queries.length, 3);
+  assert.deepEqual(headers, [['Cache-Control', 'no-store']]);
+  assert.equal(ctx.body.data.people[0].projects[0].title, 'Alpha Project');
+  assert.deepEqual(ctx.body.data.options.projects, [
+    { documentId: 'proj-a', title: 'Alpha Project' },
+  ]);
 });
 
 test('the endpoint refuses callers without People email permission', async () => {

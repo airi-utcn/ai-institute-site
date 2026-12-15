@@ -27,10 +27,12 @@ import {
   mailtoHref,
   mailtoMayBeTruncated,
   missingEmailCount,
+  personSubtypeLabel,
   personTypeLabel,
   type EmailGroup,
   type EmailOptions,
   type EmailPerson,
+  type EmailStatus,
   type GroupBy,
 } from "./email-lists";
 
@@ -56,9 +58,18 @@ type PageState =
 
 const GROUP_BY_OPTIONS: Array<{ value: GroupBy; label: string }> = [
   { value: "type", label: "Person type" },
+  { value: "subtype", label: "Person sub-type" },
   { value: "department", label: "Department" },
   { value: "team", label: "Team" },
+  { value: "project", label: "Project" },
   { value: "all", label: "One list for everyone" },
+];
+
+const EMAIL_STATUS_OPTIONS: Array<{ value: EmailStatus; label: string }> = [
+  { value: "all", label: "Any email status" },
+  { value: "has", label: "Has a valid email" },
+  { value: "missing", label: "Missing an email" },
+  { value: "invalid", label: "Invalid email address" },
 ];
 
 function plural(count: number, singular: string, pluralForm = `${singular}s`): string {
@@ -159,21 +170,62 @@ function GroupCard({
 function EmailListsContent({ state }: { state: ReadyState }) {
   const [groupBy, setGroupBy] = React.useState<GroupBy>("type");
   const [selectedTypes, setSelectedTypes] = React.useState<string[]>([]);
+  const [subtype, setSubtype] = React.useState<string>(ALL);
+  const [title, setTitle] = React.useState<string>(ALL);
   const [departmentId, setDepartmentId] = React.useState<string>(ALL);
   const [teamId, setTeamId] = React.useState<string>(ALL);
+  const [projectId, setProjectId] = React.useState<string>(ALL);
+  const [emailStatus, setEmailStatus] = React.useState<EmailStatus>("all");
   const [query, setQuery] = React.useState("");
   const { copy } = useClipboard();
   const { toggleNotification } = useNotification();
+
+  const subtypes = state.options.subtypes || [];
+  const titles = state.options.titles || [];
+  const projects = state.options.projects || [];
+
+  // A sub-type only makes sense within its person type. When the selected types
+  // change, hide sub-types that no longer apply and clear an invalid choice.
+  const subtypeOptions = React.useMemo(() => {
+    const seen = new Set<string>();
+    return subtypes.filter((option) => {
+      if (selectedTypes.length > 0 && !selectedTypes.includes(option.type)) return false;
+      if (seen.has(option.value)) return false;
+      seen.add(option.value);
+      return true;
+    });
+  }, [subtypes, selectedTypes]);
+
+  React.useEffect(() => {
+    if (subtype === ALL || subtype === NONE) return;
+    if (!subtypeOptions.some((option) => option.value === subtype)) {
+      setSubtype(ALL);
+    }
+  }, [subtype, subtypeOptions]);
 
   const filtered = React.useMemo(
     () =>
       filterPeople(state.people, {
         types: selectedTypes,
+        subtype,
+        title,
         departmentId,
         teamId,
+        projectId,
+        emailStatus,
         query,
       }),
-    [state.people, selectedTypes, departmentId, teamId, query],
+    [
+      state.people,
+      selectedTypes,
+      subtype,
+      title,
+      departmentId,
+      teamId,
+      projectId,
+      emailStatus,
+      query,
+    ],
   );
 
   const groups = React.useMemo(() => groupPeople(filtered, groupBy), [filtered, groupBy]);
@@ -188,8 +240,12 @@ function EmailListsContent({ state }: { state: ReadyState }) {
 
   const resetFilters = () => {
     setSelectedTypes([]);
+    setSubtype(ALL);
+    setTitle(ALL);
     setDepartmentId(ALL);
     setTeamId(ALL);
+    setProjectId(ALL);
+    setEmailStatus("all");
     setQuery("");
   };
 
@@ -209,7 +265,8 @@ function EmailListsContent({ state }: { state: ReadyState }) {
         <Typography>
           This page is available only to admins who can read People in the Content Manager. Strapi
           does not send anything: <strong>Open in mail app</strong> starts a new message in your
-          default mail app with the addresses in BCC. Only published profiles are listed.
+          default mail app with the addresses in BCC. Only published profiles are listed. Project
+          lists use the <strong>Individual contributors</strong> recorded on each published project.
         </Typography>
       </Box>
 
@@ -227,6 +284,47 @@ function EmailListsContent({ state }: { state: ReadyState }) {
                   {GROUP_BY_OPTIONS.map((option) => (
                     <SingleSelectOption key={option.value} value={option.value}>
                       {option.label}
+                    </SingleSelectOption>
+                  ))}
+                </SingleSelect>
+              </Field.Root>
+            </Box>
+
+            <Box width="16rem">
+              <Field.Root name="email-list-subtype">
+                <Field.Label>Person sub-type</Field.Label>
+                <SingleSelect
+                  aria-label="Person sub-type"
+                  value={subtype}
+                  onChange={(value) => setSubtype(String(value))}
+                >
+                  <SingleSelectOption value={ALL}>All sub-types</SingleSelectOption>
+                  <SingleSelectOption value={NONE}>No sub-type</SingleSelectOption>
+                  {subtypeOptions.map((option) => (
+                    <SingleSelectOption
+                      key={`${option.type}:${option.value}`}
+                      value={option.value}
+                    >
+                      {personSubtypeLabel(option.type, option.value)}
+                    </SingleSelectOption>
+                  ))}
+                </SingleSelect>
+              </Field.Root>
+            </Box>
+
+            <Box width="16rem">
+              <Field.Root name="email-list-title">
+                <Field.Label>Job title</Field.Label>
+                <SingleSelect
+                  aria-label="Job title"
+                  value={title}
+                  onChange={(value) => setTitle(String(value))}
+                >
+                  <SingleSelectOption value={ALL}>All job titles</SingleSelectOption>
+                  <SingleSelectOption value={NONE}>No job title</SingleSelectOption>
+                  {titles.map((option) => (
+                    <SingleSelectOption key={option} value={option}>
+                      {option}
                     </SingleSelectOption>
                   ))}
                 </SingleSelect>
@@ -271,11 +369,47 @@ function EmailListsContent({ state }: { state: ReadyState }) {
               </Field.Root>
             </Box>
 
+            <Box width="16rem">
+              <Field.Root name="email-list-project">
+                <Field.Label>Project</Field.Label>
+                <SingleSelect
+                  aria-label="Project"
+                  value={projectId}
+                  onChange={(value) => setProjectId(String(value))}
+                >
+                  <SingleSelectOption value={ALL}>All projects</SingleSelectOption>
+                  <SingleSelectOption value={NONE}>No project</SingleSelectOption>
+                  {projects.map((project) => (
+                    <SingleSelectOption key={project.documentId} value={project.documentId}>
+                      {project.title}
+                    </SingleSelectOption>
+                  ))}
+                </SingleSelect>
+              </Field.Root>
+            </Box>
+
+            <Box width="16rem">
+              <Field.Root name="email-list-status">
+                <Field.Label>Email status</Field.Label>
+                <SingleSelect
+                  aria-label="Email status"
+                  value={emailStatus}
+                  onChange={(value) => setEmailStatus(String(value) as EmailStatus)}
+                >
+                  {EMAIL_STATUS_OPTIONS.map((option) => (
+                    <SingleSelectOption key={option.value} value={option.value}>
+                      {option.label}
+                    </SingleSelectOption>
+                  ))}
+                </SingleSelect>
+              </Field.Root>
+            </Box>
+
             <Box flex="1 1 14rem" minWidth="14rem">
               <Field.Root name="email-list-search">
                 <Field.Label>Search</Field.Label>
                 <TextInput
-                  placeholder="Name or email address"
+                  placeholder="Name, email, title, project, team…"
                   value={query}
                   onChange={(event: React.ChangeEvent<HTMLInputElement>) =>
                     setQuery(event.target.value)
@@ -319,7 +453,7 @@ function EmailListsContent({ state }: { state: ReadyState }) {
           <Box background="neutral0" hasRadius shadow="tableShadow" padding={6}>
             <Typography textColor="neutral600">
               No people match these filters. Try clearing the search or selecting a different
-              department or team.
+              person type, sub-type, department, team or project.
             </Typography>
           </Box>
         ) : (

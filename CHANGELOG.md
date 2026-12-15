@@ -8,7 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
-- **Admin email lists**: an admin-only **Email lists** page groups published People profiles by person type, department or team, filters them by type/department/team/search, and opens the group in an external mail app as a BCC `mailto:` link or copies the addresses. Strapi does not send anything, and the endpoint follows People/email permissions.
+- **Admin email lists**: an admin-only **Email lists** page groups published People profiles by person type, person sub-type, department, team or direct project contribution, filters them by type/sub-type/job title/department/team/project/email status/search, and opens the group in an external mail app as a BCC `mailto:` link or copies the addresses. Strapi does not send anything, and the endpoint follows People/email permissions.
 - **More footer social icons**: editors can pick WhatsApp, Instagram, Facebook, X, Bluesky, Mastodon, Threads, Telegram, Discord, ResearchGate, ORCID, Google Scholar or RSS for a footer social link in Strapi, and each renders its brand icon; unknown platforms keep the generic link icon.
 - **Knowledge graph query interface and laboratory graph**:
   - `/search/knowledge-graph` is now a faceted, URL-shareable explorer over people, publications, laboratories, projects, teams, departments, and research topics.

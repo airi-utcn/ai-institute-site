@@ -260,21 +260,25 @@ function IndustryContent({
                     type="text"
                     value={query}
                     onChange={(e) => setQuery(e.target.value)}
+                    aria-label={searchPlaceholder || 'Search industry projects'}
                     placeholder={searchPlaceholder || 'Search industry projects...'}
                     className="w-full pl-10 pr-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                   />
                   {query && (
                     <button
+                      type="button"
                       onClick={() => setQuery('')}
+                      aria-label="Clear search"
                       className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
                     >
-                      <FaTimes className="w-4 h-4" />
+                      <FaTimes className="w-4 h-4" aria-hidden="true" />
                     </button>
                   )}
                 </div>
                 <select
                   value={domainFilter}
                   onChange={(e) => setDomainFilter(e.target.value)}
+                  aria-label={allDomainsLabel || 'Filter projects by domain'}
                   className="px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white text-sm focus:ring-2 focus:ring-blue-500"
                 >
                   <option value="">{allDomainsLabel || 'All domains'}</option>
@@ -814,6 +818,7 @@ function PartnersContent({
               type="text"
               value={searchQuery}
               onChange={(event) => setSearchQuery(event.target.value)}
+              aria-label={searchPlaceholder || 'Search by partner, country, or project'}
               placeholder={searchPlaceholder || 'Search by partner, country, project'}
               className="w-full h-12 rounded-xl bg-white pl-11 pr-4 text-sm text-gray-900 border-none shadow-sm focus:ring-2 focus:ring-black dark:focus:ring-white dark:bg-[#0a0a0a] dark:text-white transition-shadow"
             />
@@ -823,6 +828,7 @@ function PartnersContent({
           <select
             value={countryFilter}
             onChange={(event) => setCountryFilter(event.target.value)}
+            aria-label={allCountries || 'Filter by country'}
             className="h-12 rounded-xl bg-white px-4 text-sm text-gray-900 border-none shadow-sm focus:ring-2 focus:ring-black dark:focus:ring-white dark:bg-[#0a0a0a] dark:text-white transition-shadow cursor-pointer min-w-[170px]"
           >
             <option value="">{allCountries || 'All countries'}</option>
@@ -838,6 +844,7 @@ function PartnersContent({
             <select
               value={roleFilter}
               onChange={(event) => setRoleFilter(event.target.value)}
+              aria-label={allRoles || 'Filter by role'}
               className="h-12 rounded-xl bg-white px-4 text-sm text-gray-900 border-none shadow-sm focus:ring-2 focus:ring-black dark:focus:ring-white dark:bg-[#0a0a0a] dark:text-white transition-shadow cursor-pointer min-w-[150px]"
             >
               <option value="">{allRoles || 'All tiers'}</option>
@@ -852,6 +859,7 @@ function PartnersContent({
           {/* clear button */}
           {(searchQuery || countryFilter || roleFilter) ? (
             <button
+              type="button"
               onClick={() => {
                 setSearchQuery('');
                 setCountryFilter('');
@@ -859,7 +867,7 @@ function PartnersContent({
               }}
               className="inline-flex items-center justify-center gap-2 h-12 px-6 rounded-xl bg-gray-200 text-sm font-medium text-gray-700 hover:bg-gray-300 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700 transition-colors shrink-0"
             >
-              <FaTimes className="w-3.5 h-3.5" />
+              <FaTimes className="w-3.5 h-3.5" aria-hidden="true" />
               {clearFilters || 'Clear'}
             </button>
           ) : null}

@@ -199,6 +199,7 @@ export default function ClassicClient({ searchData }) {
           type="search"
           value={q}
           onChange={(e) => setQ(e.target.value)}
+          aria-label={placeholderText || "Search"}
           placeholder={placeholderText}
           className="w-full rounded-xl border px-4 py-3 bg-white dark:bg-slate-900 outline-none focus:ring-2 ring-blue-500"
         />

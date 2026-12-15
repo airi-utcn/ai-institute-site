@@ -84,6 +84,7 @@ function FilterDropdown({ value, onChange, options, placeholder, icon: Icon }) {
       <select
         value={value}
         onChange={(e) => onChange(e.target.value)}
+        aria-label={placeholder}
         className="w-full pl-10 pr-4 py-2.5 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all appearance-none cursor-pointer"
       >
         <option value="">{placeholder}</option>
@@ -337,6 +338,7 @@ export default function StaffDetailClient({ person, publications, teams, news = 
                     type="text"
                     value={pubQuery}
                     onChange={(e) => setPubQuery(e.target.value)}
+                    aria-label={t('searchPubs')}
                     placeholder={t('searchPubs')}
                     className="w-full pl-10 pr-4 py-2.5 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
                   />

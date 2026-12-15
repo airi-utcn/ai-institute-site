@@ -35,12 +35,15 @@ function Chevron({ open }) {
 
 function SectionToggle({ label, children, defaultOpen = false, stateKey }) {
   const [open, setOpen] = usePageState(`section:${stateKey || label}`, defaultOpen);
+  const panelId = React.useId();
 
   return (
     <div className="mt-4">
       <button
         type="button"
         onClick={() => setOpen((prev) => !prev)}
+        aria-expanded={open}
+        aria-controls={panelId}
         className="w-full flex items-center justify-between text-left text-sm font-semibold text-gray-700 dark:text-gray-300 hover:text-black dark:hover:text-white transition-colors"
       >
         <span>{label}</span>
@@ -51,6 +54,7 @@ function SectionToggle({ label, children, defaultOpen = false, stateKey }) {
         {open && (
           <motion.div
             key="content"
+            id={panelId}
             initial={{ height: 0, opacity: 0 }}
             animate={{ height: "auto", opacity: 1 }}
             exit={{ height: 0, opacity: 0 }}

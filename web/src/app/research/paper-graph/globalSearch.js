@@ -16,6 +16,8 @@ export function GlobalGraphSearch({
   const [isOpen, setIsOpen] = useState(false);
   const [scope, setScope] = useState("all"); // "all" or "current"
   const inputRef = useRef(null);
+  const dialogRef = useRef(null);
+  const previousFocusRef = useRef(null);
 
   // Load index when opened or focused
   useEffect(() => {
@@ -54,13 +56,46 @@ export function GlobalGraphSearch({
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [isOpen]);
 
-  // Auto-focus input when opened
+  // Focus the input, lock background scroll, and keep Tab inside the dialog.
   useEffect(() => {
-    if (isOpen) {
-      setTimeout(() => inputRef.current?.focus(), 50);
-    } else {
+    if (!isOpen) {
       setQuery("");
+      return undefined;
     }
+
+    previousFocusRef.current = document.activeElement;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const focusTimer = window.setTimeout(() => inputRef.current?.focus(), 50);
+
+    const handleTabTrap = (event) => {
+      if (event.key !== "Tab") return;
+      const focusable = dialogRef.current?.querySelectorAll(
+        'button:not([disabled]), a[href], input:not([disabled]), [tabindex]:not([tabindex="-1"])'
+      );
+      if (!focusable?.length) return;
+
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+
+    document.addEventListener("keydown", handleTabTrap);
+    return () => {
+      window.clearTimeout(focusTimer);
+      document.removeEventListener("keydown", handleTabTrap);
+      document.body.style.overflow = previousOverflow;
+      const previous = previousFocusRef.current;
+      if (previous instanceof HTMLElement && previous.isConnected) {
+        previous.focus();
+      }
+    };
   }, [isOpen]);
 
   // Filter papers based on active scope

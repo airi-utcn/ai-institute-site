@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef, useEffect, useMemo } from "react";
+import { useState, useRef, useEffect, useId, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import Link from 'next/link';
 import Image from 'next/image';
@@ -73,7 +73,10 @@ function SearchSuggestions({ suggestions, onSelect }) {
   }
 
   return (
-    <ul className="absolute z-50 mt-2 w-full overflow-hidden rounded-lg border border-gray-200 bg-white shadow-lg dark:border-gray-700 dark:bg-gray-900">
+    <ul
+      aria-label="Search suggestions"
+      className="absolute z-50 mt-2 w-full overflow-hidden rounded-lg border border-gray-200 bg-white shadow-lg dark:border-gray-700 dark:bg-gray-900"
+    >
       {suggestions.map((item) => (
         <li key={`${item.route}::${item.title}`}>
           <button
@@ -91,34 +94,127 @@ function SearchSuggestions({ suggestions, onSelect }) {
 }
 
 function DesktopDropdown({ link, open, setOpen, items, alignRight = false }) {
+  const menuId = useId();
+  const containerRef = useRef(null);
+  const triggerRef = useRef(null);
+  const menuRef = useRef(null);
+  const pendingFocusRef = useRef(null);
+
+  useEffect(() => {
+    if (!open) return undefined;
+
+    const handleClickOutside = (event) => {
+      if (containerRef.current && !containerRef.current.contains(event.target)) {
+        setOpen(false);
+      }
+    };
+
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, [open, setOpen]);
+
+  useEffect(() => {
+    if (!open || !pendingFocusRef.current) return;
+    const links = menuRef.current?.querySelectorAll("a[href]");
+    if (!links?.length) return;
+    const index = pendingFocusRef.current === "last" ? links.length - 1 : 0;
+    pendingFocusRef.current = null;
+    links[index]?.focus();
+  }, [open]);
+
+  const handleTriggerKeyDown = (event) => {
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault();
+      if (open) {
+        const links = menuRef.current?.querySelectorAll("a[href]");
+        if (links?.length) {
+          links[event.key === "ArrowDown" ? 0 : links.length - 1]?.focus();
+        }
+      } else {
+        pendingFocusRef.current = event.key === "ArrowDown" ? "first" : "last";
+        setOpen(true);
+      }
+    } else if (event.key === "Escape") {
+      setOpen(false);
+    }
+  };
+
+  const handleMenuKeyDown = (event, index) => {
+    const links = Array.from(menuRef.current?.querySelectorAll("a[href]") || []);
+    if (!links.length) return;
+
+    if (event.key === "ArrowDown") {
+      event.preventDefault();
+      links[(index + 1) % links.length]?.focus();
+    } else if (event.key === "ArrowUp") {
+      event.preventDefault();
+      links[(index - 1 + links.length) % links.length]?.focus();
+    } else if (event.key === "Home") {
+      event.preventDefault();
+      links[0]?.focus();
+    } else if (event.key === "End") {
+      event.preventDefault();
+      links[links.length - 1]?.focus();
+    } else if (event.key === "Escape") {
+      event.preventDefault();
+      setOpen(false);
+      triggerRef.current?.focus();
+    }
+  };
+
+  const handleBlur = (event) => {
+    if (!containerRef.current?.contains(event.relatedTarget)) {
+      setOpen(false);
+    }
+  };
+
   return (
     <li
-      key={link.href}
+      ref={containerRef}
       className="relative"
       onMouseEnter={() => setOpen(true)}
       onMouseLeave={() => setOpen(false)}
+      onBlur={handleBlur}
     >
-      <span
-        role="button"
-        tabIndex={0}
+      <button
+        ref={triggerRef}
+        type="button"
         aria-haspopup="true"
         aria-expanded={open}
-        className="px-3 py-2 rounded-lg text-sm font-medium cursor-default hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors inline-block"
+        aria-controls={menuId}
+        onClick={() => setOpen((value) => !value)}
+        onKeyDown={handleTriggerKeyDown}
+        className="inline-flex items-center gap-1 px-3 py-2 rounded-lg text-sm font-medium hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
       >
-        {link.label}
-      </span>
+        <span>{link.label}</span>
+        <svg
+          viewBox="0 0 20 20"
+          className={`h-4 w-4 transition-transform ${open ? "rotate-180" : ""}`}
+          fill="currentColor"
+          aria-hidden="true"
+        >
+          <path
+            fillRule="evenodd"
+            d="M5.23 7.21a.75.75 0 011.06.02L10 10.94l3.71-3.71a.75.75 0 111.06 1.06l-4.24 4.24a.75.75 0 01-1.06 0L5.21 8.29a.75.75 0 01.02-1.08z"
+            clipRule="evenodd"
+          />
+        </svg>
+      </button>
 
       <div
+        id={menuId}
+        ref={menuRef}
         className={`absolute ${alignRight ? 'right-0' : 'left-0'} top-full z-50 ${open ? 'block' : 'hidden'} max-h-[70vh] overflow-auto min-w-56 pt-1`}
-        role="menu"
       >
         <div className="rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-950 shadow-lg overflow-hidden">
           <ul className="py-1">
-            {items.map((item) => (
+            {items.map((item, index) => (
               <li key={item.href}>
                 <Link
                   href={item.href}
-                  className="block px-4 py-2.5 text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
+                  onClick={() => setOpen(false)}
+                  onKeyDown={(event) => handleMenuKeyDown(event, index)}
+                  className="block px-4 py-2.5 text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 focus-visible:bg-gray-100 dark:focus-visible:bg-gray-800 transition-colors"
                 >
                   {item.label}
                 </Link>
@@ -229,6 +325,17 @@ export default function Navbar({ navbarData: customNavbarData }) {
   }, []);
 
   useEffect(() => {
+    if (!isOpen) return undefined;
+    const handleKeyDown = (event) => {
+      if (event.key === "Escape") {
+        setIsOpen(false);
+      }
+    };
+    document.addEventListener("keydown", handleKeyDown);
+    return () => document.removeEventListener("keydown", handleKeyDown);
+  }, [isOpen]);
+
+  useEffect(() => {
     const handlePointerDown = (event) => {
       const target = event.target;
       if (desktopSearchRef.current?.contains(target)) return;
@@ -296,44 +403,49 @@ export default function Navbar({ navbarData: customNavbarData }) {
     </svg>
   );
 
-  const MobileAccordion = ({ title, open, setOpen, items }) => (
-    <li className="px-4 py-1">
-      <button
-        type="button"
-        className="w-full flex items-center justify-between rounded-lg border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-900 px-4 py-3 text-sm font-medium transition-colors hover:bg-gray-100 dark:hover:bg-gray-800"
-        onClick={() => setOpen((o) => !o)}
-        aria-expanded={open}
-        aria-controls={`${title.toLowerCase().replace(/\s+/g, '-')}-mobile-panel`}
-      >
-        <span>{title}</span>
-        <Arrow open={open} />
-      </button>
+  const MobileAccordion = ({ title, open, setOpen, items }) => {
+    const panelId = `${title.toLowerCase().replace(/\s+/g, '-')}-mobile-panel`;
 
-      <div
-        id={`${title.toLowerCase().replace(/\s+/g, '-')}-mobile-panel`}
-        className={`overflow-hidden transition-[max-height,opacity] duration-300 ${
-          open ? 'max-h-[1000px] opacity-100' : 'max-h-0 opacity-0'
-        }`}
-      >
-        <ul className="mt-1 rounded-lg border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-950 divide-y divide-gray-100 dark:divide-gray-800 overflow-hidden">
-          {items.map((item) => (
-            <li key={item.href}>
-              <Link
-                href={item.href}
-                className="block px-4 py-3 text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors"
-                onClick={() => {
-                  setIsOpen(false);
-                  setOpen(false);
-                }}
-              >
-                {item.label}
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </div>
-    </li>
-  );
+    return (
+      <li className="px-4 py-1">
+        <button
+          type="button"
+          className="w-full flex items-center justify-between rounded-lg border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-900 px-4 py-3 text-sm font-medium transition-colors hover:bg-gray-100 dark:hover:bg-gray-800"
+          onClick={() => setOpen((o) => !o)}
+          aria-expanded={open}
+          aria-controls={panelId}
+        >
+          <span>{title}</span>
+          <Arrow open={open} />
+        </button>
+
+        <div
+          id={panelId}
+          aria-hidden={!open}
+          className={`overflow-hidden transition-[max-height,opacity,visibility] duration-300 ${
+            open ? 'visible max-h-[1000px] opacity-100' : 'invisible max-h-0 opacity-0'
+          }`}
+        >
+          <ul className="mt-1 rounded-lg border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-950 divide-y divide-gray-100 dark:divide-gray-800 overflow-hidden">
+            {items.map((item) => (
+              <li key={item.href}>
+                <Link
+                  href={item.href}
+                  className="block px-4 py-3 text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors"
+                  onClick={() => {
+                    setIsOpen(false);
+                    setOpen(false);
+                  }}
+                >
+                  {item.label}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </li>
+    );
+  };
 
   return (
     <nav
@@ -366,12 +478,14 @@ export default function Navbar({ navbarData: customNavbarData }) {
         </div>
 
         <button
+          type="button"
           className="md:hidden p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
           onClick={() => setIsOpen(!isOpen)}
-          aria-label="Toggle menu"
+          aria-label={isOpen ? "Close menu" : "Open menu"}
           aria-expanded={isOpen}
+          aria-controls="mobile-navigation-menu"
         >
-          {isOpen ? <FaTimes className="w-5 h-5" /> : <FaBars className="w-5 h-5" />}
+          {isOpen ? <FaTimes className="w-5 h-5" aria-hidden="true" /> : <FaBars className="w-5 h-5" aria-hidden="true" />}
         </button>
 
         <ul className="hidden md:flex items-center gap-1">
@@ -402,7 +516,7 @@ export default function Navbar({ navbarData: customNavbarData }) {
           <li className="relative flex items-center ml-2" ref={desktopSearchRef}>
             <div className={`flex items-center transition-all duration-300 ${searchExpanded ? 'w-64' : 'w-auto'}`}>
               {searchExpanded ? (
-                <form onSubmit={handleSearchSubmit} className="flex items-center w-full">
+                <form role="search" aria-label="Site search" onSubmit={handleSearchSubmit} className="flex items-center w-full">
                   <div className="relative flex-1">
                     <input
                       ref={searchInputRef}
@@ -410,6 +524,7 @@ export default function Navbar({ navbarData: customNavbarData }) {
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
                       onKeyDown={handleSearchKeyDown}
+                      aria-label="Search pages"
                       placeholder={nav.searchPlaceholder || 'Type to search pages…'}
                       className="w-full pl-3 pr-8 py-1.5 text-sm border border-gray-300 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                     />
@@ -463,16 +578,17 @@ export default function Navbar({ navbarData: customNavbarData }) {
       </div>
 
       {isOpen && (
-        <ul className="md:hidden flex flex-col border-t border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-950 py-2">
+        <ul id="mobile-navigation-menu" className="md:hidden flex flex-col border-t border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-950 py-2">
           {/* Mobile search bar */}
           <li className="px-4 py-2 mb-2" ref={mobileSearchRef}>
-            <form onSubmit={handleSearchSubmit} className="flex items-center gap-2">
+            <form role="search" aria-label="Site search" onSubmit={handleSearchSubmit} className="flex items-center gap-2">
               <div className="relative flex-1">
-                <FaSearch className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+                <FaSearch className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" aria-hidden="true" />
                 <input
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
+                  aria-label="Search pages"
                   placeholder={nav.searchMobilePlaceholder || 'Search…'}
                   className="w-full pl-10 pr-4 py-2.5 text-sm border border-gray-300 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                 />

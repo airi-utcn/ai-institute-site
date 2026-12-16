@@ -1,4 +1,8 @@
 export default ({ env }) => ({
+	analytics: {
+		enabled: env.bool('ANALYTICS_PLUGIN_ENABLED', true),
+		resolve: './src/plugins/analytics',
+	},
 	i18n: {
 		enabled: true,
 	},

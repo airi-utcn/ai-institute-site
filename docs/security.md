@@ -30,6 +30,11 @@ prevents a future regex location from overriding the block.
 
 Do **not** block `/strapi/uploads/`; the public pages use those files.
 
+The traffic analytics ingest route (`POST /strapi/api/analytics/collect`) is
+covered by the same `/strapi/api/` block. It is only called by the Next.js
+server over the internal Compose network, so it should never be reachable from
+the public internet.
+
 ## 2. Snipe-IT API: rate limit, do not blanket-block
 
 A blanket `return 404` for `/snipeit/api/` broke the Snipe-IT admin panel, so
@@ -85,6 +90,19 @@ location ^~ /strapi/admin/ {
 
 Do not copy the `location /strapi/` block without the allowlist and call it
 protected; the allowlist must come first.
+
+The traffic analytics dashboard (follow-up PR) lives at
+`/strapi/admin/plugins/analytics`, so the admin allowlist above already covers
+the page. Its data endpoint is `/strapi/analytics/report`; add the same
+allowlist there when the dashboard is deployed:
+
+```nginx
+location ^~ /strapi/analytics/ {
+    allow 10.0.0.0/8;
+    deny all;
+    # keep the same proxy_pass settings as /strapi/
+}
+```
 
 The Strapi admin uses local accounts; it is not part of the Entra ID flow.
 `STRAPI_ADMIN_URL` is relative to `PUBLIC_STRAPI_URL`: with

@@ -62,6 +62,10 @@ web/src/app/people/staff/\[slug]/page.js.backup
 log-*.txt
 docs/paper-graph-validation-*.md
 
+# Downloaded GeoIP database for traffic analytics
+/server/data/geoip/*.mmdb
+/server/data/geoip/*.tmp
+
 # python
 __pycache__/
 *.py[cod]

@@ -1,0 +1,12 @@
+{
+  "name": "analytics",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Privacy-friendly traffic analytics for the AIRi site",
+  "main": "strapi-server.js",
+  "strapi": {
+    "kind": "plugin",
+    "name": "analytics",
+    "displayName": "Traffic"
+  }
+}

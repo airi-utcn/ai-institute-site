@@ -100,7 +100,7 @@ test('buildEvent maps request headers without adding browser identifiers', () =>
       'x-forwarded-for': '203.0.113.10',
       'sec-fetch-dest': 'document',
     }),
-    cookies: { NEXT_LOCALE: 'en' },
+    cookies: { NEXT_LOCALE: 'en', airi_session: '' },
     now: new Date('2026-12-11T10:00:00.000Z'),
   });
 
@@ -113,7 +113,9 @@ test('buildEvent maps request headers without adding browser identifiers', () =>
   assert.equal(event.language, 'en-US,en;q=0.9');
   assert.equal(event.mobile, false);
   assert.equal(event.platform, 'Linux');
-  assert.equal(event.locale, 'en');
+  // Existing language preferences are not read for analytics; the Accept-Language
+  // header is enough and keeps the collector free of cookie-derived data.
+  assert.equal(Object.hasOwn(event, 'locale'), false);
   assert.equal(event.isRsc, false);
   assert.equal(Object.hasOwn(event, 'cookie'), false);
 });

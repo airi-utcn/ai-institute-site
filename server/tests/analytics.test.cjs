@@ -17,6 +17,7 @@ const {
 const { classifyBot } = require('../src/plugins/analytics/server/utils/bots');
 const { dayFor, sessionHash, visitorHash } = require('../src/plugins/analytics/server/utils/hash');
 const retentionService = require('../src/plugins/analytics/server/services/retention');
+const { candidateUrls } = require('../scripts/fetch-geoip');
 
 test('normalizePath strips query/hash, collapses slashes, and rejects junk', () => {
   assert.equal(normalizePath('/a//b/?x=1#y'), '/a/b');
@@ -189,6 +190,24 @@ test('normalizeEvent rejects malformed events and generates missing ids', () => 
 
   assert.ok(row);
   assert.match(row.event_id, /^[0-9a-f-]{36}$/);
+});
+
+test('GeoIP download falls back to the previous month and supports an override', () => {
+  const previous = process.env.DBIP_COUNTRY_URL;
+  delete process.env.DBIP_COUNTRY_URL;
+  try {
+    assert.deepEqual(candidateUrls(new Date('2026-01-15T10:00:00.000Z')), [
+      'https://download.db-ip.com/free/dbip-country-lite-2026-01.mmdb.gz',
+      'https://download.db-ip.com/free/dbip-country-lite-2025-12.mmdb.gz',
+    ]);
+    process.env.DBIP_COUNTRY_URL = 'https://example.test/custom.mmdb.gz';
+    assert.deepEqual(candidateUrls(new Date('2026-01-15T10:00:00.000Z')), [
+      'https://example.test/custom.mmdb.gz',
+    ]);
+  } finally {
+    if (previous === undefined) delete process.env.DBIP_COUNTRY_URL;
+    else process.env.DBIP_COUNTRY_URL = previous;
+  }
 });
 
 test('retention service deletes only old rows and can be disabled', async () => {

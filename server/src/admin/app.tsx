@@ -5,12 +5,25 @@
  * https://docs.strapi.io/cms/admin-panel-customization/homepage
  */
 
-import { Eye, Mail } from '@strapi/icons';
+import { Eye, Mail, PresentationChart } from '@strapi/icons';
 import { DoiAutofillPanel } from './publications/DoiAutofillPanel';
 import { AuthorProfilesPanel } from './publications/AuthorProfilesPanel';
 
 export default {
   register(app: any) {
+    app.addMenuLink({
+      to: 'analytics',
+      icon: PresentationChart,
+      intlLabel: {
+        id: 'admin.analytics.title',
+        defaultMessage: 'Traffic analytics',
+      },
+      // The report endpoint only requires an authenticated Strapi admin, so
+      // every admin role can open the page.
+      permissions: [],
+      Component: () => import('./analytics/AnalyticsPage'),
+    });
+
     app.addMenuLink({
       to: 'email-lists',
       icon: Mail,

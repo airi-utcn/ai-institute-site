@@ -34,6 +34,13 @@ import PartnerRoleBadge, { getPartnerRoleConfig } from '@/components/PartnerRole
 import SmartMediaImage from '@/components/shared/SmartMediaImage';
 import BackLink from '@/components/BackLink';
 import { gridSizes } from '@/lib/media';
+import { useLocale } from '@/context/LocaleContext';
+import {
+  DATE_ONLY_TIME_ZONE,
+  SITE_TIME_ZONE,
+  formatDate,
+  formatMonthYear,
+} from '@/lib/formatDate';
 const PROJECT_DETAIL_DEFAULTS = {
   notFound: "Project not found",
   backToProjects: "Back to Projects",
@@ -148,28 +155,20 @@ function parseProjectDate(value) {
   return Number.isNaN(parsed.getTime()) ? null : parsed;
 }
 
-function formatProjectDate(value) {
+function formatProjectDate(value, locale = 'en') {
   const date = parseProjectDate(value);
   if (!date) return null;
 
   const hasExplicitTime = typeof value === 'string' && /T\d{2}:\d{2}/.test(value);
-  const options = hasExplicitTime
-    ? {
-        day: '2-digit',
-        month: 'short',
-        year: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit',
-      }
-    : {
-        day: '2-digit',
-        month: 'short',
-        year: 'numeric',
-      };
-
-  return new Intl.DateTimeFormat(undefined, {
-    ...options,
-  }).format(date);
+  return formatDate(date, {
+    locale,
+    timeZone: hasExplicitTime ? SITE_TIME_ZONE : DATE_ONLY_TIME_ZONE,
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    ...(hasExplicitTime ? { hour: '2-digit', minute: '2-digit' } : {}),
+    fallback: null,
+  });
 }
 
 function truncateText(value, maxLength = 180) {
@@ -574,9 +573,10 @@ function NewsCard({ item, t }) {
 }
 
 function EventCard({ item, t }) {
+  const locale = useLocale();
   const eventSlug = item?.slug ? encodeURIComponent(item.slug) : '';
-  const startFormatted = formatProjectDate(item.startDate);
-  const endFormatted = item.endDate && item.endDate !== item.startDate ? formatProjectDate(item.endDate) : null;
+  const startFormatted = formatProjectDate(item.startDate, locale);
+  const endFormatted = item.endDate && item.endDate !== item.startDate ? formatProjectDate(item.endDate, locale) : null;
   const dateLabel = endFormatted ? `${startFormatted} – ${endFormatted}` : startFormatted;
   const viewDetailsLabel = t.has('viewDetails') ? t('viewDetails') : 'View Details';
 
@@ -679,6 +679,7 @@ function EventCard({ item, t }) {
 }
 
 export default function ProjectDetails({ project, pageData }) {
+  const locale = useLocale();
   const [activeTab, setActiveTab] = usePageState('tab', 'about');
   const t = (key, params) => {
     let val = PROJECT_DETAIL_DEFAULTS[key] ?? key;
@@ -741,8 +742,8 @@ export default function ProjectDetails({ project, pageData }) {
     ? (t.has('phases.ended') ? 'phases.ended' : 'phases.completed')
     : `phases.${phase.status}`;
   const phaseLabel = t.has(phaseLabelKey) ? t(phaseLabelKey) : t('phase');
-  const startLabel = formatProjectDate(phase.start);
-  const endLabel = formatProjectDate(phase.end);
+  const startLabel = formatProjectDate(phase.start, locale);
+  const endLabel = formatProjectDate(phase.end, locale);
   const markdownClassName = 'prose dark:prose-invert max-w-none text-gray-700 dark:text-gray-300';
   const resolveMediaSource = (media) => {
     if (!media) return '';
@@ -928,6 +929,7 @@ export default function ProjectDetails({ project, pageData }) {
                     endDate={project.endDate}
                     timeline={project.timeline}
                     t={t}
+                    locale={locale}
                   />
                 </div>
               </motion.div>
@@ -1206,10 +1208,7 @@ export default function ProjectDetails({ project, pageData }) {
                         <div className="flex items-center justify-between text-sm text-gray-500 dark:text-gray-400 mt-auto">
                           {result.publishedDate && (
                             <span>
-                              {new Date(result.publishedDate).toLocaleDateString('en-US', { 
-                                year: 'numeric', 
-                                month: 'long' 
-                              })}
+                              {formatMonthYear(result.publishedDate, { locale })}
                             </span>
                           )}
                           {result.attachments?.length > 0 && (

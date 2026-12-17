@@ -6,6 +6,7 @@ import Link from "next/link";
 import { FaUser } from "react-icons/fa";
 import { usePageState } from "@/lib/usePageState";
 import BackLink from "@/components/BackLink";
+import { formatShortDate } from "@/lib/formatDate";
 
 const normalizeSearchText = (value) =>
   (value || "")
@@ -59,12 +60,7 @@ export default function ArchiveClient({ newsItems = [], pageData }) {
     return map[key] || key;
   };
 
-  const formatDate = (value) => {
-    if (!value) return "";
-    const d = new Date(value);
-    if (Number.isNaN(d.getTime())) return "";
-    return d.toLocaleDateString(locale, { month: "short", day: "numeric", year: "numeric" });
-  };
+  const formatDate = (value) => formatShortDate(value, { locale });
 
   const filtered = useMemo(() => {
     const terms = parseSearchTerms(query);

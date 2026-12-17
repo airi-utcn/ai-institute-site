@@ -6,6 +6,7 @@ import { FaBuilding, FaFirefox, FaUserTie } from "react-icons/fa";
 import { motion } from "framer-motion";
 import { useEffect, useState } from "react";
 import { useLocale } from "@/context/LocaleContext";
+import { formatShortDate, SITE_TIME_ZONE } from "@/lib/formatDate";
 
 const EVENT_ICONS = [
   <FaBuilding key="1" />,
@@ -18,10 +19,9 @@ const EVENT_ICONS = [
 export default function TimelineClient({ timelineData }) {
   const locale = useLocale();
 
-  const today = new Date().toLocaleDateString(locale === "ro" ? "ro-RO" : "en-US", {
-    year: "numeric",
-    month: "short",
-    day: "numeric",
+  const today = formatShortDate(new Date(), {
+    locale,
+    timeZone: SITE_TIME_ZONE,
   });
 
   const rawEvents = timelineData?.events || [];

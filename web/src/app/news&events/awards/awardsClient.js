@@ -4,6 +4,7 @@ import CatalogNotice from "@/components/CatalogNotice";
 import { useMemo } from "react";
 import { motion } from "framer-motion";
 import { useLocale } from "@/context/LocaleContext";
+import { formatShortDate } from "@/lib/formatDate";
 import Link from "next/link";
 import { FaUser, FaSearch, FaTimes, FaTrophy } from "react-icons/fa";
 import SmartMediaImage from "@/components/shared/SmartMediaImage";
@@ -113,16 +114,7 @@ export default function AwardsClient({ awardsItems = [], pageData }) {
   };
 
   // ── Formatters ──
-  const formatDate = (value) => {
-    if (!value) return "";
-    const d = new Date(value);
-    if (Number.isNaN(d.getTime())) return "";
-    return d.toLocaleDateString(locale, {
-      month: "short",
-      day: "numeric",
-      year: "numeric",
-    });
-  };
+  const formatDate = (value) => formatShortDate(value, { locale });
 
   const renderAuthor = (author, textClassName) => {
     if (!author?.name) return null;

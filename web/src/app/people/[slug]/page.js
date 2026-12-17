@@ -420,7 +420,7 @@ export default async function PersonDetailPage({ params }) {
       </div>
 
       <div className="max-w-5xl mx-auto px-6 py-8">
-        <StaffDetailClient person={person} publications={publications} teams={teams} news={news} slug={slug} />
+        <StaffDetailClient person={person} publications={publications} teams={teams} news={news} slug={slug} locale={locale} />
       </div>
     </div>
     </>

@@ -8,6 +8,7 @@ import BackLink from '@/components/BackLink';
 import { getResultCategoryLabel } from '@/lib/result';
 
 import { useLocale } from '@/context/LocaleContext';
+import { formatLongDate } from '@/lib/formatDate';
 
 export default function ResultDetailsClient({ result }) {
   const locale = useLocale();
@@ -65,10 +66,7 @@ export default function ResultDetailsClient({ result }) {
                   <div className="flex items-center gap-2 text-gray-500 dark:text-gray-400 font-medium">
                     <FaCalendarAlt aria-hidden="true" className="w-4 h-4" />
                     <time dateTime={date.slice(0, 10)}>
-                      {new Date(date).toLocaleDateString(locale === 'ro' ? 'ro-RO' : 'en-US', {
-                        dateStyle: 'long',
-                        timeZone: 'UTC',
-                      })}
+                      {formatLongDate(date, { locale })}
                     </time>
                   </div>
                 )}

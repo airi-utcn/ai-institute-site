@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { motion } from 'framer-motion';
+import { formatDate } from '@/lib/formatDate';
 import {
   FaPlay,
   FaFlag,
@@ -51,33 +52,21 @@ function formatProjectDate(value, locale = 'en') {
     const trimmed = value.trim();
     if (/^\d{4}$/.test(trimmed)) return trimmed;
     if (/^\d{4}-\d{2}$/.test(trimmed)) {
-      const [y, m] = trimmed.split('-');
-      const d = new Date(Date.UTC(Number(y), Number(m) - 1, 1));
-      return new Intl.DateTimeFormat(locale, {
-        month: 'short',
-        year: 'numeric',
-        timeZone: 'UTC',
-      }).format(d);
+      return formatDate(trimmed, { locale, month: 'short', year: 'numeric' });
     }
     if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
-      const [y, m, d] = trimmed.split('-');
-      const dateObj = new Date(Date.UTC(Number(y), Number(m) - 1, Number(d)));
-      return new Intl.DateTimeFormat(locale, {
-        day: 'numeric',
-        month: 'short',
-        year: 'numeric',
-        timeZone: 'UTC',
-      }).format(dateObj);
+      return formatDate(trimmed, { locale, day: 'numeric', month: 'short', year: 'numeric' });
     }
   }
 
   const d = value instanceof Date ? value : parseProjectDate(value);
   if (!d) return '';
-  return new Intl.DateTimeFormat(locale, {
+  return formatDate(d, {
+    locale,
     day: 'numeric',
     month: 'short',
     year: 'numeric',
-  }).format(d);
+  });
 }
 
 /**
@@ -139,6 +128,7 @@ export default function ProjectTimeline({
   timeline = [],
   t = (key) => DEFAULT_TIMELINE_LABELS[key] || key,
   now = null,
+  locale = 'en',
 }) {
   const currentDate = parseProjectDate(now) || new Date();
   const start = parseProjectDate(startDate);
@@ -169,7 +159,7 @@ export default function ProjectTimeline({
         label: event?.label || translate('milestoneFallback', 'Project Milestone'),
         rawDate: event?.date || '',
         date: parsedDate,
-        dateLabel: formatProjectDate(event?.date || parsedDate),
+        dateLabel: formatProjectDate(event?.date || parsedDate, locale),
         description: event?.description || '',
       };
     })
@@ -216,9 +206,9 @@ export default function ProjectTimeline({
   }
 
   // Format key dates
-  const startFormatted = formatProjectDate(startDate || start);
-  const endFormatted = formatProjectDate(endDate || end);
-  const todayFormatted = formatProjectDate(currentDate);
+  const startFormatted = formatProjectDate(startDate || start, locale);
+  const endFormatted = formatProjectDate(endDate || end, locale);
+  const todayFormatted = formatProjectDate(currentDate, locale);
 
   // Build the complete chronological list of timeline nodes
   const timelineNodes = [];

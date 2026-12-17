@@ -7,6 +7,8 @@ import Link from "next/link";
 import { FaMapMarkerAlt, FaVideo, FaCalendar } from "react-icons/fa";
 import SmartMediaImage from "@/components/shared/SmartMediaImage";
 import { gridSizes } from "@/lib/media";
+import { useLocale } from "@/context/LocaleContext";
+import { formatShortDate } from "@/lib/formatDate";
 
 const motionCard = {
   hidden: { y: 10, opacity: 0 },
@@ -25,16 +27,8 @@ export default function EventsClient({ events = [], pageData }) {
   const noEvents = pageData?.eventsNoEvents || "No events available at the moment.";
   const viewDetailsLabel = pageData?.eventsViewDetails || "View Details";
 
-  const formatDate = (dateStr) => {
-    if (!dateStr) return null;
-    const d = new Date(dateStr);
-    return isNaN(d.getTime()) ? null : d.toLocaleDateString("en-US", {
-      month: "short",
-      day: "numeric",
-      year: "numeric",
-      timeZone: "UTC"
-    });
-  };
+  const locale = useLocale();
+  const formatDate = (dateStr) => formatShortDate(dateStr, { locale, fallback: null });
 
   const getFormatIcon = (format) => {
     switch (format) {

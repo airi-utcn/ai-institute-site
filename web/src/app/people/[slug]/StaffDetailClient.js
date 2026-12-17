@@ -29,6 +29,7 @@ import ExpandableMarkdown from '@/components/shared/ExpandableMarkdown';
 import TeamCard from '@/components/TeamCard';
 import ContentCard from '@/components/ContentCard';
 import { usePageState } from '@/lib/usePageState';
+import { formatShortDate } from '@/lib/formatDate';
 
 const DEFAULT_TEXTS = {
   about: 'About',
@@ -205,7 +206,7 @@ function PublicationCard({ publication, t }) {
   );
 }
 
-export default function StaffDetailClient({ person, publications, teams, news = [], slug }) {
+export default function StaffDetailClient({ person, publications, teams, news = [], slug, locale = 'en' }) {
   const t = (k) => DEFAULT_TEXTS[k] || k;
   const tr = (key, fallback) => DEFAULT_TEXTS[key] || fallback;
   
@@ -217,16 +218,7 @@ export default function StaffDetailClient({ person, publications, teams, news = 
     return 'publications'; // default fallback
   });
 
-  const formatNewsDate = (value) => {
-    if (!value) return '';
-    const date = new Date(value);
-    if (Number.isNaN(date.getTime())) return '';
-    return date.toLocaleDateString('en-US', {
-      month: 'short',
-      day: 'numeric',
-      year: 'numeric',
-    });
-  };
+  const formatNewsDate = (value) => formatShortDate(value, { locale });
 
   const formatNewsCategory = (value) =>
     value ? value.charAt(0).toUpperCase() + value.slice(1) : '';

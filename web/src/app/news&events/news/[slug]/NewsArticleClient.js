@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { FaArrowLeft, FaExternalLinkAlt, FaCalendar, FaTag, FaLinkedin } from 'react-icons/fa';
 import { useLocale } from '@/context/LocaleContext';
+import { formatMonthDayYear } from '@/lib/formatDate';
 import BodyContentImage from '@/components/shared/BodyContentImage';
 import MediaPlayer from '@/components/shared/MediaPlayer';
 import RichMarkdown from '@/components/shared/RichMarkdown';
@@ -34,17 +35,7 @@ export default function NewsArticleClient({ article, pageData, shareUrl }) {
     return value ? value.charAt(0).toUpperCase() + value.slice(1) : 'Other';
   };
 
-  const formatDate = (value) => {
-    if (!value) return '';
-    const d = new Date(value);
-    if (Number.isNaN(d.getTime())) return '';
-    return d.toLocaleDateString(locale, {
-      month: 'long',
-      day: 'numeric',
-      year: 'numeric',
-      timeZone: 'UTC',
-    });
-  };
+  const formatDate = (value) => formatMonthDayYear(value, { locale });
 
   const bodyBlocks = Array.isArray(article?.body) ? article.body : [];
   const gallery = Array.isArray(article?.gallery) ? article.gallery : [];

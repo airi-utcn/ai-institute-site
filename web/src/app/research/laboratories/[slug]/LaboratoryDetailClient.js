@@ -41,6 +41,7 @@ import { getPeopleCount } from '@/lib/people';
 import { usePageState } from '@/lib/usePageState';
 import BackLink from '@/components/BackLink';
 import { useLocale } from '@/context/LocaleContext';
+import { formatMediumDate, formatMonthYear } from '@/lib/formatDate';
 
 const DEFAULT_TEXTS = {
   backToLaboratories: 'Back to Laboratories',
@@ -755,11 +756,7 @@ export default function LaboratoryDetailClient({
                           <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted">
                             {result.publishedDate && (
                               <time dateTime={result.publishedDate.slice(0, 10)}>
-                                {new Date(result.publishedDate).toLocaleDateString(locale === 'ro' ? 'ro-RO' : 'en-US', {
-                                  year: 'numeric',
-                                  month: 'long',
-                                  timeZone: 'UTC',
-                                })}
+                                {formatMonthYear(result.publishedDate, { locale })}
                               </time>
                             )}
                             {attachmentCount > 0 && (
@@ -809,10 +806,7 @@ export default function LaboratoryDetailClient({
                       >
                         {article.date && (
                           <time dateTime={article.date.slice(0, 10)} className="mt-3 block text-sm text-muted">
-                            {new Date(article.date).toLocaleDateString(locale === 'ro' ? 'ro-RO' : 'en-US', {
-                              dateStyle: 'medium',
-                              timeZone: 'UTC',
-                            })}
+                            {formatMediumDate(article.date, { locale })}
                           </time>
                         )}
                       </ContentCard>

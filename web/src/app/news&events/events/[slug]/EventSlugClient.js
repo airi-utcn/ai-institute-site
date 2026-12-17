@@ -5,6 +5,8 @@ import RichMarkdown from "@/components/shared/RichMarkdown";
 import DynamicZone from "@/components/shared/DynamicZone";
 import HeroHeader from "@/components/shared/HeroHeader";
 import BackLink from "@/components/BackLink";
+import { useLocale } from "@/context/LocaleContext";
+import { formatEventDateTime } from "@/lib/formatDate";
 import {
   FaArrowLeft,
   FaCalendar,
@@ -22,21 +24,11 @@ import {
 } from "react-icons/fa";
 
 export default function EventSlugClient({ event, pageData, shareUrl }) {
+  const locale = useLocale();
   if (!event) return null;
 
-  const formatDate = (dateString) => {
-    if (!dateString) return null;
-    const d = new Date(dateString);
-    if (isNaN(d.getTime())) return null;
-    return d.toLocaleString("en-US", {
-      weekday: "long",
-      year: "numeric",
-      month: "long",
-      day: "numeric",
-      hour: "2-digit",
-      minute: "2-digit",
-    });
-  };
+  const formatDate = (dateString) =>
+    formatEventDateTime(dateString, { locale, fallback: null });
 
   const startStr = formatDate(event.startDate);
   const endStr = formatDate(event.endDate);

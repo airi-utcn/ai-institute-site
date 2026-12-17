@@ -9,6 +9,7 @@ import { FaUser, FaSearch, FaTimes, FaNewspaper } from "react-icons/fa";
 import SmartMediaImage from "@/components/shared/SmartMediaImage";
 import { gridSizes, heroSizes } from "@/lib/media";
 import { usePageState } from "@/lib/usePageState";
+import { formatShortDate } from "@/lib/formatDate";
 
 // ─── Motion ──────────────────────────────────────────────────────────────────
 
@@ -117,17 +118,7 @@ export default function NewsClient({ newsItems = [], pageData }) {
   };
 
   // ── Formatters ──
-  const formatDate = (value) => {
-    if (!value) return "";
-    const d = new Date(value);
-    if (Number.isNaN(d.getTime())) return "";
-    return d.toLocaleDateString(locale, {
-      month: "short",
-      day: "numeric",
-      year: "numeric",
-      timeZone: "UTC",
-    });
-  };
+  const formatDate = (value) => formatShortDate(value, { locale });
 
   const getCategoryLabel = (value) => {
     const labels = {

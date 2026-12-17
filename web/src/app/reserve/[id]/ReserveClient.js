@@ -103,8 +103,8 @@ export default function ReserveClient({ user }) {
 
   if (status === "success") {
     return (
-      <main className="page-container">
-        <div className="notice notice-info max-w-lg mx-auto">
+      <div className="page-container">
+        <div className="notice notice-info max-w-lg mx-auto" role="status">
           <p className="text-body">
             Your reservation request for <strong>{asset?.name}</strong> has been submitted.
             An administrator will review it shortly.
@@ -113,15 +113,15 @@ export default function ReserveClient({ user }) {
             Back to equipment
           </button>
         </div>
-      </main>
+      </div>
     );
   }
 
   if (loadError) {
     return (
-      <main className="page-container">
+      <div className="page-container">
         <PageHeader title="Reserve Equipment" subtitle="Equipment unavailable" />
-        <div className="notice notice-warning max-w-lg mx-auto">
+        <div className="notice notice-warning max-w-lg mx-auto" role="alert">
           <p className="text-sm">{loadError}</p>
           <button
             onClick={() => router.push("/equipment")}
@@ -130,12 +130,12 @@ export default function ReserveClient({ user }) {
             Back to equipment
           </button>
         </div>
-      </main>
+      </div>
     );
   }
 
   return (
-    <main className="page-container">
+    <div className="page-container">
       <PageHeader
         title="Reserve Equipment"
         subtitle={asset ? `Complete the form for: ${asset.name}` : "Loading..."}
@@ -249,6 +249,6 @@ export default function ReserveClient({ user }) {
           The reservation will be submitted under {user?.email}.
         </p>
       </form>
-    </main>
+    </div>
   );
 }

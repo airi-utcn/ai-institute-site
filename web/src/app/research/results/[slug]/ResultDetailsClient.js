@@ -118,7 +118,7 @@ export default function ResultDetailsClient({ result }) {
           </aside>
 
           {/* RIGHT COLUMN: MAIN CONTENT */}
-          <main className="lg:col-span-8 flex flex-col gap-12">
+          <section className="lg:col-span-8 flex flex-col gap-12">
             
             {/* Description/Abstract */}
             {result.description && (
@@ -147,7 +147,7 @@ export default function ResultDetailsClient({ result }) {
               </div>
             )}
 
-          </main>
+          </section>
 
         </div>
       </div>

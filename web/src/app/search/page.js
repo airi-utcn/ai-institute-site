@@ -17,15 +17,15 @@ export default async function SearchIndex() {
   return (
     <>
       <FallbackDisclaimer isFallback={searchData._isFallback} />
-      <main className="page-container">
+      <div className="page-container">
       <div className="content-wrapper content-padding">
         <section className="card p-6 md:p-10">
-          <Suspense fallback={<div className="text-center py-8 text-gray-500">Loading search...</div>}>
+          <Suspense fallback={<div className="text-center py-8 text-gray-500" role="status">Loading search...</div>}>
             <ClassicClient searchData={searchData} />
           </Suspense>
         </section>
       </div>
-    </main>
+    </div>
     </>
   );
 }

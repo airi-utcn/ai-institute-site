@@ -7,7 +7,7 @@ import {
 
 export default function OutlookCalendar({ title, intro, embedUrl, icsUrl }) {
   return (
-    <main className="min-h-screen bg-gray-50 dark:bg-gray-950 py-12 md:py-16">
+    <div className="min-h-screen bg-gray-50 dark:bg-gray-950 py-12 md:py-16">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
         <header className="mb-8 md:mb-10 text-center">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300 mb-4">
@@ -90,6 +90,6 @@ export default function OutlookCalendar({ title, intro, embedUrl, icsUrl }) {
           </div>
         </section>
       </div>
-    </main>
+    </div>
   );
 }

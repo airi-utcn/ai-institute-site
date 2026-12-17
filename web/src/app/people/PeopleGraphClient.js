@@ -485,7 +485,7 @@ export default function PeopleGraphClient({
   };
 
   return (
-    <main
+    <div
       className="relative w-full h-full overflow-hidden"
       style={{ background: BG_COLOR }}
     >
@@ -723,7 +723,7 @@ export default function PeopleGraphClient({
           locale={locale}
         />
       )}
-    </main>
+    </div>
   );
 }
 

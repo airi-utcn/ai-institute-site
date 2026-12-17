@@ -84,11 +84,11 @@ export default async function MacroIntersectionPage({ params }) {
 
   if (crossLinks.length === 0) {
     return (
-      <main className="min-h-screen flex items-center justify-center" style={{ background: "#03070f" }}>
+      <div className="min-h-screen flex items-center justify-center" style={{ background: "#03070f" }}>
         <div className="font-mono text-amber-500/40 text-sm">
           No cross-macro links yet between {leftMacro.name} and {rightMacro.name}.
         </div>
-      </main>
+      </div>
     );
   }
 
@@ -104,13 +104,13 @@ export default async function MacroIntersectionPage({ params }) {
   );
 
   return (
-    <main className="overflow-hidden" style={{ background: "#03070f" }}>
+    <div className="overflow-hidden" style={{ background: "#03070f" }}>
       <IntersectionGraphClient
         publications={filteredPublications}
         links={filteredLinks}
         leftMacro={leftMacro}
         rightMacro={rightMacro}
       />
-    </main>
+    </div>
   );
 }

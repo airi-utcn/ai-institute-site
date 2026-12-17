@@ -130,11 +130,11 @@ export default async function PaperGraphPage() {
 
   if (macroList.length === 0) {
     return (
-      <main className="min-h-screen flex items-center justify-center" style={{ background: "#03070f" }}>
+      <div className="min-h-screen flex items-center justify-center" style={{ background: "#03070f" }}>
         <div className="font-mono text-amber-500/40 text-sm">
           Graph not initialized yet. Please check back later. Greatness awaits...
         </div>
-      </main>
+      </div>
     );
   }
 

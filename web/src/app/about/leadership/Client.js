@@ -327,7 +327,7 @@ export default function Client({ aboutData, teams = [] }) {
     executiveTeam?.members?.filter((m) => m !== executiveLead) || [];
 
   return (
-    <main className="flex flex-col items-center justify-center bg-gray-50 dark:bg-gray-900 py-10 md:py-14 min-h-[70vh]">
+    <div className="flex flex-col items-center justify-center bg-gray-50 dark:bg-gray-900 py-10 md:py-14 min-h-[70vh]">
       <div className="container max-w-6xl mx-auto px-4 sm:px-6">
         <div className="bg-white dark:bg-gray-950 rounded-2xl shadow-xl p-6 md:p-10 border border-gray-100 dark:border-gray-800/80 animate-fade-in">
           {/* Page Header */}
@@ -412,6 +412,6 @@ export default function Client({ aboutData, teams = [] }) {
           )}
         </div>
       </div>
-    </main>
+    </div>
   );
 }

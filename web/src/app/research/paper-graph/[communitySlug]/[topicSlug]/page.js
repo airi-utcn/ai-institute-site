@@ -74,7 +74,7 @@ export default async function TopicPublicationsPage({ params, searchParams }) {
   const topicPath = `/research/paper-graph/${macroSlug}/${selectedTopic.slug}`;
 
   return (
-    <main className="overflow-hidden" style={{ background: "#03070f" }}>
+    <div className="overflow-hidden" style={{ background: "#03070f" }}>
       <PaperGraphClient
         publications={publications}
         links={links}
@@ -92,6 +92,6 @@ export default async function TopicPublicationsPage({ params, searchParams }) {
           tagged: selectedTopic.taggedCount,
         }}
       />
-    </main>
+    </div>
   );
 }

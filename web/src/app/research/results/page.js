@@ -1,10 +1,10 @@
-import { cookies } from 'next/headers';
 import ContentCard from '@/components/ContentCard';
 import PageHeader from '@/components/PageHeader';
 import { pageMetadata } from '@/lib/metadata';
 import { getResultCategoryLabel } from '@/lib/result';
 import { getResults, transformResultData } from '@/lib/strapi';
 import { formatLongDate } from '@/lib/formatDate';
+import { getLocale } from "@/lib/locale";
 
 export const metadata = pageMetadata({
   title: 'AI Made at AIRi',
@@ -13,8 +13,7 @@ export const metadata = pageMetadata({
 });
 
 export default async function ResultsPage() {
-  const cookieStore = await cookies();
-  const locale = cookieStore.get('NEXT_LOCALE')?.value || 'en';
+  const locale = await getLocale();
   const results = transformResultData(await getResults({ locale }))
     .filter((result) => result.slug && result.projects.length > 0)
     .map((result) => ({ ...result, date: (result.publishedDate || result.publishedAt).slice(0, 10) }))

@@ -30,58 +30,12 @@ import { PARTNER_ROLES, PARTNER_ROLE_ORDER } from '@/lib/partnerRoles';
 import { containerVariants, itemVariants } from '@/lib/animations';
 import DynamicZone from '@/components/shared/DynamicZone';
 import { usePageState } from '@/lib/usePageState';
-import { handleTabListKeyDown } from '@/lib/tabKeyboard';
+import { TabButton, TabList } from '@/components/shared/Tabs';
+import { EmptyState } from '@/components/shared/States';
 
 // ============================================================================
 // SHARED COMPONENTS
 // ============================================================================
-
-function TabButton({ active, onClick, icon: Icon, label, value, onKeyDown }) {
-  return (
-    <button
-      type="button"
-      role="tab"
-      id={`engagement-tab-${value}`}
-      data-tab-id={value}
-      aria-selected={active}
-      aria-controls="engagement-tabpanel"
-      tabIndex={active ? 0 : -1}
-      onClick={onClick}
-      onKeyDown={onKeyDown}
-      className={`flex items-center gap-2 px-4 py-2 rounded-lg font-medium transition-all duration-200 whitespace-nowrap ${
-        active
-          ? 'bg-blue-600 text-white shadow-lg'
-          : 'bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600'
-      }`}
-    >
-      <Icon className="w-4 h-4" aria-hidden="true" />
-      <span>{label}</span>
-    </button>
-  );
-}
-
-function SubTab({ active, onClick, label, value, onKeyDown }) {
-  return (
-    <button
-      type="button"
-      role="tab"
-      id={`industry-subtab-${value}`}
-      data-tab-id={value}
-      aria-selected={active}
-      aria-controls="industry-subtabpanel"
-      tabIndex={active ? 0 : -1}
-      onClick={onClick}
-      onKeyDown={onKeyDown}
-      className={`px-3 py-1.5 text-sm rounded-full transition-all ${
-        active
-          ? 'bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 font-medium'
-          : 'text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800'
-      }`}
-    >
-      {label}
-    </button>
-  );
-}
 
 function FeatureCard({ icon: Icon, title, desc, href }) {
   const content = (
@@ -244,18 +198,23 @@ function IndustryContent({
   return (
     <div className="space-y-6">
       {/* Subtabs */}
-      <div className="flex flex-wrap gap-2 mb-6" role="tablist" aria-label="Industry sections">
+      <TabList
+        label="Industry sections"
+        className="flex flex-wrap gap-2 mb-6"
+      >
         {INDUSTRY_SUBTABS.map(tab => (
-          <SubTab
+          <TabButton
             key={tab.id}
+            variant="subtle"
             active={subTab === tab.id}
-            onClick={() => setSubTab(tab.id)}
-            onKeyDown={(event) => handleTabListKeyDown(event, setSubTab)}
+            onSelect={setSubTab}
             value={tab.id}
+            idPrefix="industry-subtab"
+            panelId="industry-subtabpanel"
             label={tab.label}
           />
         ))}
-      </div>
+      </TabList>
 
       <AnimatePresence mode="wait">
         <motion.div
@@ -793,51 +752,31 @@ function PartnersContent({
       {/* view switcher: current partners vs previous partners */}
       {/* mirrors the clear tab navigation seen on formula student partners page */}
       <motion.div variants={itemVariants} className="flex flex-col sm:flex-row items-center justify-between gap-4">
-        <div
+        <TabList
+          label="Partner Directory View"
           className="inline-flex p-1.5 rounded-2xl bg-white dark:bg-[#0a0a0a] border border-gray-200 dark:border-gray-800 shadow-sm"
-          role="tablist"
-          aria-label="Partner Directory View"
         >
-          <button
-            type="button"
-            role="tab"
-            id="partners-view-tab-current"
-            data-tab-id="current"
-            aria-selected={view === 'current'}
-            aria-controls="partners-view-panel"
-            tabIndex={view === 'current' ? 0 : -1}
-            onKeyDown={(event) => handleTabListKeyDown(event, handleViewChange)}
-            onClick={() => handleViewChange('current')}
-            className={`px-5 sm:px-6 py-2.5 rounded-xl font-bold text-xs sm:text-sm uppercase tracking-wider transition-all duration-200 flex items-center gap-2 cursor-pointer ${
-              view === 'current'
-                ? 'bg-blue-600 text-white shadow-md'
-                : 'text-gray-600 dark:text-gray-300 hover:text-black dark:hover:text-white hover:bg-gray-100 dark:hover:bg-gray-800'
-            }`}
-          >
-            <FaUsers className="w-4 h-4" aria-hidden="true" />
-            <span>{currentPartners || 'Current Partners'} ({currentPartnersList.length})</span>
-          </button>
-
-          <button
-            type="button"
-            role="tab"
-            id="partners-view-tab-previous"
-            data-tab-id="previous"
-            aria-selected={view === 'previous'}
-            aria-controls="partners-view-panel"
-            tabIndex={view === 'previous' ? 0 : -1}
-            onKeyDown={(event) => handleTabListKeyDown(event, handleViewChange)}
-            onClick={() => handleViewChange('previous')}
-            className={`px-5 sm:px-6 py-2.5 rounded-xl font-bold text-xs sm:text-sm uppercase tracking-wider transition-all duration-200 flex items-center gap-2 cursor-pointer ${
-              view === 'previous'
-                ? 'bg-blue-600 text-white shadow-md'
-                : 'text-gray-600 dark:text-gray-300 hover:text-black dark:hover:text-white hover:bg-gray-100 dark:hover:bg-gray-800'
-            }`}
-          >
-            <FaHistory className="w-4 h-4" aria-hidden="true" />
-            <span>{formerPartners || 'Previous Partners'} ({formerPartnersList.length})</span>
-          </button>
-        </div>
+          <TabButton
+            variant="uppercase"
+            active={view === 'current'}
+            onSelect={handleViewChange}
+            value="current"
+            idPrefix="partners-view"
+            panelId="partners-view-panel"
+            icon={FaUsers}
+            label={`${currentPartners || 'Current Partners'} (${currentPartnersList.length})`}
+          />
+          <TabButton
+            variant="uppercase"
+            active={view === 'previous'}
+            onSelect={handleViewChange}
+            value="previous"
+            idPrefix="partners-view"
+            panelId="partners-view-panel"
+            icon={FaHistory}
+            label={`${formerPartners || 'Previous Partners'} (${formerPartnersList.length})`}
+          />
+        </TabList>
       </motion.div>
 
       <div id="partners-view-panel" role="tabpanel" aria-labelledby={`partners-view-tab-${view}`}>
@@ -1093,20 +1032,21 @@ export default function EngagementClient({ projects = [], partners = [], Collabo
         <motion.div
           variants={itemVariants}
           className="flex flex-wrap gap-2 mb-8 -mt-12 relative z-10 bg-white dark:bg-gray-800 rounded-xl shadow-lg p-4"
-          role="tablist"
-          aria-label="Engagement sections"
         >
-          {MAIN_TABS.map(tab => (
-            <TabButton
-              key={tab.id}
-              active={activeTab === tab.id}
-              onClick={() => setTab(tab.id)}
-              onKeyDown={(event) => handleTabListKeyDown(event, setTab)}
-              value={tab.id}
-              icon={tab.icon}
-              label={tab.label}
-            />
-          ))}
+          <TabList label="Engagement sections" className="flex flex-wrap gap-2">
+            {MAIN_TABS.map(tab => (
+              <TabButton
+                key={tab.id}
+                active={activeTab === tab.id}
+                onSelect={setTab}
+                value={tab.id}
+                idPrefix="engagement"
+                panelId="engagement-tabpanel"
+                icon={tab.icon}
+                label={tab.label}
+              />
+            ))}
+          </TabList>
         </motion.div>
 
         {/* Tab Content */}

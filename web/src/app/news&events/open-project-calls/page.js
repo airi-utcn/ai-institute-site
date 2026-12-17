@@ -1,11 +1,10 @@
 import { pageMetadata } from "@/lib/metadata";
-import { cookies } from "next/headers";
 import OpenProjectsCallsClient from "./openProjectsCallsClient";
 import { getSingleType } from "@/lib/strapi";
+import { getLocale } from "@/lib/locale";
 
 export async function generateMetadata() {
-  const cookieStore = await cookies();
-  const locale = cookieStore.get("NEXT_LOCALE")?.value || "en";
+  const locale = await getLocale();
   const openCallsPage = await getSingleType("open-calls-page", locale);
 
   return pageMetadata({
@@ -17,8 +16,7 @@ export async function generateMetadata() {
 }
 
 export default async function OpenProjectsCallsPage() {
-  const cookieStore = await cookies();
-  const locale = cookieStore.get("NEXT_LOCALE")?.value || "en";
+  const locale = await getLocale();
   const pageData = await getSingleType("open-calls-page", locale);
 
   return <OpenProjectsCallsClient pageData={pageData} />;

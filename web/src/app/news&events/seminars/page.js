@@ -1,11 +1,10 @@
 import { pageMetadata } from "@/lib/metadata";
-import { cookies } from "next/headers";
 import SeminarsClient from "./seminarsClient";
 import { getSeminars, transformSeminarData, getSingleType } from "@/lib/strapi";
+import { getLocale } from "@/lib/locale";
 
 export async function generateMetadata() {
-  const cookieStore = await cookies();
-  const locale = cookieStore.get("NEXT_LOCALE")?.value || "en";
+  const locale = await getLocale();
   const seminarsPage = await getSingleType("seminars-page", locale);
 
   return pageMetadata({
@@ -17,8 +16,7 @@ export async function generateMetadata() {
 }
 
 export default async function SeminarsPage() {
-  const cookieStore = await cookies();
-  const locale = cookieStore.get("NEXT_LOCALE")?.value || "en";
+  const locale = await getLocale();
 
   const [seminarsData, pageData] = await Promise.all([
     getSeminars({ locale }),

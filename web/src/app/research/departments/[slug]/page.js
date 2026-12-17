@@ -16,7 +16,7 @@ import {
 import DepartmentDetailClient from "./DepartmentDetailClient";
 import { notFound } from "next/navigation";
 import FallbackDisclaimer from "@/components/FallbackDisclaimer";
-import { cookies } from "next/headers";
+import { getLocale } from "@/lib/locale";
 
 // Generate static paths for all departments
 export async function generateStaticParams() {
@@ -50,8 +50,7 @@ export async function generateMetadata({ params }) {
 
 export default async function DepartmentPage({ params }) {
   const { slug } = await params;
-  const cookieStore = await cookies();
-  const locale = cookieStore.get("NEXT_LOCALE")?.value || "en";
+  const locale = await getLocale();
   
   // Fetch department data and filtered data in parallel
   const [departmentStrapi, projectsData, publicationsData, staffData, rawTeams, pageData] = await Promise.all([

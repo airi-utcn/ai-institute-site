@@ -1,11 +1,10 @@
 import { pageMetadata } from "@/lib/metadata";
-import { cookies } from "next/headers";
 import AwardsClient from "./awardsClient";
 import { getSingleType, getNewsArticles, transformNewsData } from "@/lib/strapi";
+import { getLocale } from "@/lib/locale";
 
 export async function generateMetadata() {
-  const cookieStore = await cookies();
-  const locale = cookieStore.get("NEXT_LOCALE")?.value || "en";
+  const locale = await getLocale();
   const awardsPage = await getSingleType("awards-page", locale);
 
   return pageMetadata({
@@ -17,8 +16,7 @@ export async function generateMetadata() {
 }
 
 export default async function AwardsPage() {
-  const cookieStore = await cookies();
-  const locale = cookieStore.get("NEXT_LOCALE")?.value || "en";
+  const locale = await getLocale();
 
   const [awards, pageData] = await Promise.all([
     getNewsArticles({ locale, filters: { category: { $eq: "award" } } }),

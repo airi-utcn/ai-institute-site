@@ -8,11 +8,10 @@ export const metadata = pageMetadata({
 import ArchiveClient from "./ArchiveClient";
 import { getNewsArticles, transformNewsData, getSingleType } from "@/lib/strapi";
 
-import { cookies } from "next/headers";
+import { getLocale } from "@/lib/locale";
 
 export default async function ArchivePage() {
-  const cookieStore = await cookies();
-  const locale = cookieStore.get("NEXT_LOCALE")?.value || "en";
+  const locale = await getLocale();
   const pageData = await getSingleType("news-page", locale);
   const news = await getNewsArticles({ filters: { category: { $ne: "award" } } });
   const newsItems = transformNewsData(news);

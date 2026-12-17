@@ -1,11 +1,10 @@
 import { pageMetadata } from "@/lib/metadata";
-import { cookies } from "next/headers";
 import { getLaboratories, getSingleType, transformLaboratoryData } from "@/lib/strapi";
 import LaboratoriesClient from "./LaboratoriesClient";
+import { getLocale } from "@/lib/locale";
 
 export async function generateMetadata() {
-  const cookieStore = await cookies();
-  const locale = cookieStore.get("NEXT_LOCALE")?.value || "en";
+  const locale = await getLocale();
   try {
     const pageData = await getSingleType("laboratories-page", locale);
     return pageMetadata({
@@ -25,8 +24,7 @@ export async function generateMetadata() {
 }
 
 export default async function LaboratoriesPage() {
-  const cookieStore = await cookies();
-  const locale = cookieStore.get("NEXT_LOCALE")?.value || "en";
+  const locale = await getLocale();
 
   const [strapiLabs, pageData] = await Promise.all([
     getLaboratories({ locale }),

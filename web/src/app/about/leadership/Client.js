@@ -2,13 +2,13 @@
 
 import Link from "next/link";
 import { FaCrown, FaUsers, FaUniversity, FaEnvelope, FaMapMarkerAlt, FaExternalLinkAlt } from "react-icons/fa";
+import PersonAvatar from "@/components/shared/PersonAvatar";
 
 /**
  * Featured Hero Card for the primary institute leader (e.g. Rector / Director)
  */
 function ExecutiveLeadHeroCard({ member, teamSubtitle }) {
   const person = member.person || {};
-  const avatarUrl = person.image || "/people/Basic_avatar_image.png";
   const name = person.name || "";
   const slug = person.slug;
 
@@ -21,14 +21,14 @@ function ExecutiveLeadHeroCard({ member, teamSubtitle }) {
         {/* Leader Portrait */}
         <div className="relative shrink-0">
           <div className="relative">
-            <img
-              src={avatarUrl}
-              srcSet={person.imageSrcSet || undefined}
+            <PersonAvatar
+              person={person}
+              name={name}
               sizes="(max-width: 768px) 144px, 176px"
-              alt=""
               loading="eager"
-              decoding="async"
-              className="w-36 h-36 md:w-44 md:h-44 rounded-2xl object-cover ring-4 ring-white dark:ring-gray-800 shadow-xl"
+              fallbackImage="/people/Basic_avatar_image.png"
+              className="h-36 w-36 rounded-2xl ring-4 ring-white shadow-xl dark:ring-gray-800 md:h-44 md:w-44"
+              initialsClassName="text-4xl"
             />
             <span
               className="absolute -top-2 -right-2 w-9 h-9 bg-amber-400 dark:bg-amber-500 rounded-full flex items-center justify-center shadow-md ring-2 ring-white dark:ring-gray-900"
@@ -107,7 +107,6 @@ function ExecutiveLeadHeroCard({ member, teamSubtitle }) {
  */
 function ExecutiveMemberCard({ member, highlight = false }) {
   const person = member.person || {};
-  const avatarUrl = person.image || "/people/Basic_avatar_image.png";
   const name = person.name || "";
   const slug = person.slug;
 
@@ -122,14 +121,14 @@ function ExecutiveMemberCard({ member, highlight = false }) {
       }`}
     >
       <div className="relative mb-3">
-        <img
-          src={avatarUrl}
-          srcSet={person.imageSrcSet || undefined}
+        <PersonAvatar
+          person={person}
+          name={name}
+          size={96}
           sizes="96px"
-          alt=""
-          loading="lazy"
-          decoding="async"
-          className="w-24 h-24 rounded-full object-cover ring-2 ring-white dark:ring-gray-800 shadow-md group-hover:ring-primary-400 transition-all"
+          fallbackImage="/people/Basic_avatar_image.png"
+          className="rounded-full ring-2 ring-white shadow-md transition-all group-hover:ring-primary-400 dark:ring-gray-800"
+          initialsClassName="text-2xl"
         />
         {member.isLead && (
           <span
@@ -183,7 +182,6 @@ function ExecutiveMemberCard({ member, highlight = false }) {
  */
 function CommitteeMemberCard({ member }) {
   const person = member.person || {};
-  const avatarUrl = person.image || "/people/Basic_avatar_image.png";
   const name = person.name || "";
   const slug = person.slug;
 
@@ -198,14 +196,14 @@ function CommitteeMemberCard({ member }) {
       }`}
     >
       <div className="relative mb-2.5">
-        <img
-          src={avatarUrl}
-          srcSet={person.imageSrcSet || undefined}
+        <PersonAvatar
+          person={person}
+          name={name}
+          size={64}
           sizes="64px"
-          alt=""
-          loading="lazy"
-          decoding="async"
-          className="w-16 h-16 rounded-full object-cover ring-2 ring-white dark:ring-gray-800 shadow-sm"
+          fallbackImage="/people/Basic_avatar_image.png"
+          className="rounded-full shadow-sm ring-2 ring-white dark:ring-gray-800"
+          initialsClassName="text-lg"
         />
         {member.isLead && (
           <span

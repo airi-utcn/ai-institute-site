@@ -1,9 +1,9 @@
 import { pageMetadata } from "@/lib/metadata";
 import FallbackDisclaimer from "@/components/FallbackDisclaimer";
-import { cookies } from "next/headers";
 import { notFound } from 'next/navigation';
 import { getPartnerBySlug, getPartners, transformPartnerData } from '@/lib/strapi';
 import PartnerDetailsClient from './PartnerDetailsClient';
+import { getLocale } from "@/lib/locale";
 
 export async function generateStaticParams() {
   try {
@@ -18,8 +18,7 @@ export async function generateStaticParams() {
 
 export async function generateMetadata({ params }) {
   const { slug } = await params;
-  const cookieStore = await cookies();
-  const locale = cookieStore.get("NEXT_LOCALE")?.value || "en";
+  const locale = await getLocale();
   const partnerRow = await getPartnerBySlug(slug, locale);
   const partner = transformPartnerData(partnerRow ? [partnerRow] : [])[0];
 
@@ -39,8 +38,7 @@ export async function generateMetadata({ params }) {
 
 export default async function PartnerPage({ params }) {
   const { slug } = await params;
-  const cookieStore = await cookies();
-  const locale = cookieStore.get("NEXT_LOCALE")?.value || "en";
+  const locale = await getLocale();
   const partnerRow = await getPartnerBySlug(slug, locale);
 
   if (!partnerRow) {

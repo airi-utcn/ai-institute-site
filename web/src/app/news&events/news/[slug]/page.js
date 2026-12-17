@@ -1,11 +1,11 @@
 import { canonical, SITE_ORIGIN, socialMetadata } from "@/lib/metadata";
 import FallbackDisclaimer from "@/components/FallbackDisclaimer";
-import { cookies } from "next/headers";
 import { notFound } from 'next/navigation';
 import { getNewsArticleBySlug, getNewsArticles, transformNewsData, getSingleType } from '@/lib/strapi';
 import NewsArticleClient from './NewsArticleClient';
+import { newsPath } from '@/lib/articles';
+import { getLocale } from "@/lib/locale";
 
-const newsPath = (slug) => `/news&events/news/${encodeURIComponent(slug)}`;
 
 export async function generateStaticParams() {
   try {
@@ -20,8 +20,7 @@ export async function generateStaticParams() {
 
 export async function generateMetadata({ params }, parent) {
   const { slug } = await params;
-  const cookieStore = await cookies();
-  const locale = cookieStore.get("NEXT_LOCALE")?.value || "en";
+  const locale = await getLocale();
   const articleRow = await getNewsArticleBySlug(slug, locale);
   const pageData = await getSingleType("news-page", locale);
   const article = transformNewsData(articleRow ? [articleRow] : [])[0];
@@ -48,8 +47,7 @@ export async function generateMetadata({ params }, parent) {
 
 export default async function NewsArticlePage({ params }) {
   const { slug } = await params;
-  const cookieStore = await cookies();
-  const locale = cookieStore.get("NEXT_LOCALE")?.value || "en";
+  const locale = await getLocale();
   const [articleRow, pageData] = await Promise.all([
     getNewsArticleBySlug(slug, locale),
     getSingleType("news-page", locale),

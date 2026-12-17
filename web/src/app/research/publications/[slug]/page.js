@@ -1,10 +1,10 @@
 import { pageMetadata } from "@/lib/metadata";
 import FallbackDisclaimer from "@/components/FallbackDisclaimer";
-import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
 import { getCollectionSlugs, getPublicationBySlug, transformPublicationData } from "@/lib/strapi";
 import PublicationDetailClient from "./PublicationDetailClient";
 import { JsonLd, publicationJsonLd } from "@/lib/jsonld";
+import { getLocale } from "@/lib/locale";
 
 export async function generateStaticParams() {
   try {
@@ -19,9 +19,7 @@ export async function generateMetadata({ params }) {
   const { slug } = await params;
   if (!slug) return { title: "Publication Not Found" };
   const canonicalUrl = `/research/publications/${encodeURIComponent(slug)}`;
-
-  const cookieStore = await cookies();
-  const locale = cookieStore.get("NEXT_LOCALE")?.value || "en";
+  const locale = await getLocale();
   try {
     const pubEntry = await getPublicationBySlug(slug, locale);
     if (!pubEntry) return { title: "Publication Not Found" };
@@ -52,9 +50,7 @@ export async function generateMetadata({ params }) {
 export default async function PublicationDetailPage({ params }) {
   const { slug } = await params;
   if (!slug) notFound();
-
-  const cookieStore = await cookies();
-  const locale = cookieStore.get("NEXT_LOCALE")?.value || "en";
+  const locale = await getLocale();
   const pubEntry = await getPublicationBySlug(slug, locale);
   if (!pubEntry) notFound();
 

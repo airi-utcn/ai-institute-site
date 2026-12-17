@@ -1,11 +1,10 @@
 import { pageMetadata } from "@/lib/metadata";
-import { cookies } from "next/headers";
 import { getSingleType } from "@/lib/strapi";
 import TimelineClient from "./TimelineClient";
+import { getLocale } from "@/lib/locale";
 
 export async function generateMetadata() {
-  const cookieStore = await cookies();
-  const locale = cookieStore.get("NEXT_LOCALE")?.value || "en";
+  const locale = await getLocale();
   const timeline = await getSingleType("timeline-page", locale, "events");
 
   return pageMetadata({
@@ -17,8 +16,7 @@ export async function generateMetadata() {
 }
 
 export default async function TimelinePage() {
-  const cookieStore = await cookies();
-  const locale = cookieStore.get("NEXT_LOCALE")?.value || "en";
+  const locale = await getLocale();
   const timeline = await getSingleType("timeline-page", locale, "events");
 
   return <TimelineClient timelineData={timeline} />;

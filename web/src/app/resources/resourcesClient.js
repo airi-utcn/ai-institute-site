@@ -19,6 +19,8 @@ import {
 } from "react-icons/fa";
 import RichMarkdown from "@/components/shared/RichMarkdown";
 import { usePageState } from "@/lib/usePageState";
+import { normalizeSearchText, parseSearchTerms } from "@/lib/searchText";
+import { getResourceCategoryStyle } from "@/lib/badgeStyles";
 
 /* Icon map based on schema enums */
 const iconMap = {
@@ -32,19 +34,6 @@ const iconMap = {
   cloud: FaCloud,
   ai: FaBrain,
   link: FaLink,
-};
-
-/* Category colors */
-const categoryColors = {
-  resource: "bg-purple-100 text-purple-800 dark:bg-purple-900/30 dark:text-purple-300",
-  tool: "bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-300",
-  software: "bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-300",
-  documentation: "bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-300",
-  api: "bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-300",
-  library: "bg-indigo-100 text-indigo-800 dark:bg-indigo-900/30 dark:text-indigo-300",
-  framework: "bg-pink-100 text-pink-800 dark:bg-pink-900/30 dark:text-pink-300",
-  learning: "bg-teal-100 text-teal-800 dark:bg-teal-900/30 dark:text-teal-300",
-  other: "bg-gray-100 text-gray-800 dark:bg-gray-800/50 dark:text-gray-300",
 };
 
 /* Animations */
@@ -64,21 +53,10 @@ const itemVariants = {
   visible: { y: 0, opacity: 1 } 
 };
 
-const normalizeSearchText = (value) =>
-  (value || "")
-    .toString()
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "");
-
-const parseSearchTerms = (query) =>
-  normalizeSearchText(query)
-    .split(/\s+/)
-    .filter(Boolean);
 
 function ResourceCard({ resource, visitResourceText }) {
   const IconComponent = iconMap[resource.icon] || FaLink;
-  const categoryColor = categoryColors[resource.category] || categoryColors.other;
+  const categoryColor = getResourceCategoryStyle(resource.category);
   const categoryLabel = resource.category ? resource.category.charAt(0).toUpperCase() + resource.category.slice(1) : "Other";
 
   return (

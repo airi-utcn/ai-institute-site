@@ -34,7 +34,13 @@ import PartnerRoleBadge, { getPartnerRoleConfig } from '@/components/PartnerRole
 import SmartMediaImage from '@/components/shared/SmartMediaImage';
 import BackLink from '@/components/BackLink';
 import { gridSizes } from '@/lib/media';
-import { handleTabListKeyDown } from '@/lib/tabKeyboard';
+import { CardOverlayLink, StretchedLink } from '@/components/shared/StretchedLink';
+import { hasNewsLink } from '@/lib/articles';
+import { getResourceCategoryStyle } from '@/lib/badgeStyles';
+import { EmptyState } from '@/components/shared/States';
+import { TabButton, TabList } from '@/components/shared/Tabs';
+import PublicationCard from '@/components/publication/PublicationCard';
+import PersonAvatar from '@/components/shared/PersonAvatar';
 import { useLocale } from '@/context/LocaleContext';
 import {
   DATE_ONLY_TIME_ZONE,
@@ -179,48 +185,12 @@ function truncateText(value, maxLength = 180) {
   return `${raw.slice(0, maxLength).trimEnd()}...`;
 }
 
-function hasNewsLink(value) {
-  return typeof value === 'string' && value.trim().length > 0;
-}
-
 function getNewsCategoryLabel(category, t) {
   const normalized = typeof category === 'string' ? category.trim().toLowerCase() : 'other';
   const key = normalized || 'other';
   if (t.has(`newsCategories.${key}`)) return t(`newsCategories.${key}`);
   if (t.has('newsCategories.other')) return t('newsCategories.other');
   return key.replace(/[-_]/g, ' ').replace(/\b\w/g, (char) => char.toUpperCase());
-}
-
-// Tab Button Component
-function TabButton({ active, onClick, icon: Icon, label, count, value, onKeyDown }) {
-  return (
-    <button
-      type="button"
-      role="tab"
-      id={`project-tab-${value}`}
-      data-tab-id={value}
-      aria-selected={active}
-      aria-controls="project-tabpanel"
-      tabIndex={active ? 0 : -1}
-      onClick={onClick}
-      onKeyDown={onKeyDown}
-      className={`flex items-center gap-2 px-4 py-2 rounded-lg font-medium transition-all duration-200 ${
-        active
-          ? 'bg-blue-600 text-white shadow-lg'
-          : 'bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600'
-      }`}
-    >
-      <Icon className="w-4 h-4" aria-hidden="true" />
-      <span>{label}</span>
-      {count !== undefined && count > 0 && (
-        <span className={`text-xs px-2 py-0.5 rounded-full ${
-          active ? 'bg-white/20' : 'bg-gray-300 dark:bg-gray-600'
-        }`}>
-          {count}
-        </span>
-      )}
-    </button>
-  );
 }
 
 // Partner Card Component
@@ -264,7 +234,7 @@ function PartnerCard({ partner }) {
           {partnerProfileHref ? (
             <>
               {/* Invisible overlay linking the whole card to the profile */}
-              <Link href={partnerProfileHref} className="absolute inset-0 z-10" aria-label={`View ${partner.name} profile`} />
+              <CardOverlayLink href={partnerProfileHref} ariaLabel={`View ${partner.name} profile`} />
               <span 
                 className="text-xs font-bold text-black dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors inline-flex items-center gap-1.5"
                 aria-hidden="true"
@@ -346,20 +316,8 @@ function ResourceCard({ resource, t }) {
     link: FaExternalLinkAlt,
   };
   
-  const categoryColors = {
-    resource: "bg-purple-100 text-purple-800 dark:bg-purple-900/30 dark:text-purple-300",
-    tool: "bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-300",
-    software: "bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-300",
-    documentation: "bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-300",
-    api: "bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-300",
-    library: "bg-indigo-100 text-indigo-800 dark:bg-indigo-900/30 dark:text-indigo-300",
-    framework: "bg-pink-100 text-pink-800 dark:bg-pink-900/30 dark:text-pink-300",
-    learning: "bg-teal-100 text-teal-800 dark:bg-teal-900/30 dark:text-teal-300",
-    other: "bg-gray-100 text-gray-800 dark:bg-gray-800/50 dark:text-gray-300",
-  };
-  
   const IconComponent = iconMap[resource.icon] || FaLink;
-  const categoryColor = categoryColors[resource.category] || categoryColors.other;
+  const categoryColor = getResourceCategoryStyle(resource.category);
   const categoryLabel = t.has(`categories.${resource.category}`) 
     ? t(`categories.${resource.category}`) 
     : resource.category || 'Other';
@@ -401,101 +359,6 @@ function ResourceCard({ resource, t }) {
         </span>
       </div>
     </motion.a>
-  );
-}
-
-// Publication Card Component
-function PublicationCard({ publication, t }) {
-  const slug = publication.slug ? encodeURIComponent(publication.slug) : '';
-
-  return (
-    <motion.div
-      variants={itemVariants}
-      className="relative bg-white dark:bg-gray-800 rounded-xl shadow-md hover:shadow-lg transition-all duration-300 p-5 group focus-within:ring-2 focus-within:ring-primary-500 focus-within:ring-offset-2 dark:focus-within:ring-offset-gray-950"
-    >
-      <div className="flex items-start gap-4">
-        {/* Icon */}
-        <div className="p-2.5 bg-purple-100 dark:bg-purple-900/30 rounded-lg flex-shrink-0 mt-0.5">
-          <FaBookOpen className="w-5 h-5 text-purple-600 dark:text-purple-400" />
-        </div>
-
-        {/* Content */}
-        <div className="flex-1 min-w-0">
-          {/* Title */}
-          <h3 className="font-semibold text-gray-900 dark:text-white leading-snug">
-            {slug ? (
-              <Link
-                href={`/research/publications/${slug}`}
-                className="hover:text-purple-600 dark:hover:text-purple-400 transition-colors focus-visible:outline-none"
-              >
-                <span className="absolute inset-0 z-10" aria-hidden="true" />
-                {publication.title}
-              </Link>
-            ) : (
-              publication.title
-            )}
-          </h3>
-
-          {/* Badges */}
-          <div className="flex flex-wrap items-center gap-2 mt-2">
-            {publication.year && (
-              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-purple-100 dark:bg-purple-900/40 text-purple-700 dark:text-purple-300">
-                {publication.year}
-              </span>
-            )}
-            {publication.kind && (
-              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300">
-                {publication.kind}
-              </span>
-            )}
-            {publication.domain && (
-              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400">
-                {publication.domain}
-              </span>
-            )}
-          </div>
-
-          {/* Authors */}
-          {publication.authors && publication.authors.length > 0 && (
-            <p className="text-sm text-gray-500 dark:text-gray-400 mt-2.5 leading-relaxed">
-              <span className="font-medium text-gray-600 dark:text-gray-300">{t("authors")}</span>{' '}
-              {publication.authors.join(', ')}
-            </p>
-          )}
-
-          {/* Description */}
-          {publication.description && (
-            <p className="text-sm text-gray-500 dark:text-gray-400 mt-2 line-clamp-2 leading-relaxed">
-              {publication.description}
-            </p>
-          )}
-
-          {/* Action buttons */}
-          <div className="flex flex-wrap gap-2 mt-3">
-            {slug && (
-              <span
-                aria-hidden="true"
-                className="inline-flex items-center gap-1.5 text-sm font-medium text-purple-600 dark:text-purple-400 group-hover:text-purple-700 dark:group-hover:text-purple-300 transition-colors"
-              >
-                {t("viewDetails")}
-                <FaExternalLinkAlt className="w-3 h-3" />
-              </span>
-            )}
-            {publication.pdfFile?.url && (
-              <a
-                href={publication.pdfFile.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="relative z-20 inline-flex items-center gap-1.5 text-sm font-medium text-red-600 dark:text-red-400 hover:text-red-700 dark:hover:text-red-300 transition-colors"
-              >
-                <FaFilePdf className="w-3.5 h-3.5" />
-                {t("pdf")}
-              </a>
-            )}
-          </div>
-        </div>
-      </div>
-    </motion.div>
   );
 }
 
@@ -558,15 +421,14 @@ function NewsCard({ item, t }) {
 
       <div className="px-5 pb-5 pt-1 mt-auto flex flex-wrap items-center gap-4">
         {articleSlug && (
-          <Link
+          <StretchedLink
             href={`/news&events/news/${articleSlug}`}
-            aria-label={`${viewArticleLabel}: ${item.title}`}
-            className="inline-flex items-center gap-2 text-sm font-semibold text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 transition-colors focus-visible:outline-none"
+            ariaLabel={`${viewArticleLabel}: ${item.title}`}
+            className="inline-flex items-center gap-2 text-sm font-semibold text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 transition-colors"
           >
-            <span className="absolute inset-0 z-10" aria-hidden="true" />
             {viewArticleLabel}
-            <FaExternalLinkAlt className="w-3 h-3" />
-          </Link>
+            <FaExternalLinkAlt className="w-3 h-3" aria-hidden="true" />
+          </StretchedLink>
         )}
         {hasNewsLink(item.linkUrl) && (
           <a
@@ -650,10 +512,9 @@ function EventCard({ item, t }) {
 
         <h2 className="text-lg font-bold text-gray-900 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors line-clamp-2 mb-3">
           {item.slug ? (
-            <Link href={`/news&events/events/${eventSlug}`} className="focus-visible:outline-none">
-              <span className="absolute inset-0 z-10" aria-hidden="true" />
+            <StretchedLink href={`/news&events/events/${eventSlug}`}>
               {item.title || 'Event'}
-            </Link>
+            </StretchedLink>
           ) : (
             item.title || 'Event'
           )}
@@ -874,24 +735,25 @@ export default function ProjectDetails({ project, pageData }) {
         </motion.div>
 
         {/* Tabs */}
-        <motion.div
-          variants={itemVariants}
-          className="flex flex-wrap gap-2 mb-8"
-          role="tablist"
-          aria-label="Project sections"
-        >
-          {tabs.map(tab => (
-            <TabButton
-              key={tab.id}
-              active={activeTab === tab.id}
-              onClick={() => setActiveTab(tab.id)}
-              onKeyDown={(event) => handleTabListKeyDown(event, setActiveTab)}
-              value={tab.id}
-              icon={tab.icon}
-              label={tab.label}
-              count={tab.count}
-            />
-          ))}
+        <motion.div variants={itemVariants}>
+          <TabList
+            label="Project sections"
+            className="flex flex-wrap gap-2 mb-8"
+          >
+            {tabs.map((tab) => (
+              <TabButton
+                key={tab.id}
+                active={activeTab === tab.id}
+                onSelect={setActiveTab}
+                value={tab.id}
+                idPrefix="project"
+                panelId="project-tabpanel"
+                icon={tab.icon}
+                label={tab.label}
+                count={tab.count}
+              />
+            ))}
+          </TabList>
         </motion.div>
 
         {/* Tab Content */}
@@ -1062,17 +924,13 @@ export default function ProjectDetails({ project, pageData }) {
                         className="bg-white dark:bg-gray-800 rounded-xl shadow-sm hover:shadow-md transition-all duration-300 p-4"
                       >
                         <Link href={person.slug ? `/people/${encodeURIComponent(person.slug)}` : '/people'} className="block text-center group">
-                          <div className="relative w-20 h-20 mx-auto mb-3">
-                            <img
-                              src={person.image || '/people/Basic_avatar_image.png'}
-                              srcSet={person.imageSrcSet || undefined}
-                              sizes="80px"
-                              alt=""
-                              loading="lazy"
-                              decoding="async"
-                              className="w-full h-full rounded-full object-cover ring-2 ring-gray-100 dark:ring-gray-800"
-                            />
-                          </div>
+                          <PersonAvatar
+                            person={person}
+                            size={80}
+                            sizes="80px"
+                            className="relative mx-auto mb-3 rounded-full ring-2 ring-gray-100 dark:ring-gray-800"
+                            initialsClassName="text-xl"
+                          />
                           <h3 className="text-sm font-semibold text-gray-900 dark:text-white line-clamp-2 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">
                             {person.name}
                           </h3>
@@ -1090,12 +948,9 @@ export default function ProjectDetails({ project, pageData }) {
 
               {/* ── Empty state ── */}
               {teams.length === 0 && contributors.length === 0 && (
-                <div className="text-center py-12">
-                  <FaUsers className="w-16 h-16 text-gray-300 dark:text-gray-600 mx-auto mb-4" />
-                  <p className="text-gray-500 dark:text-gray-400">
-                    {t("noPeople")}
-                  </p>
-                </div>
+                <EmptyState icon={FaUsers}>
+                  {t("noPeople")}
+                </EmptyState>
               )}
             </div>
           )}
@@ -1114,12 +969,9 @@ export default function ProjectDetails({ project, pageData }) {
                   ))}
                 </motion.div>
               ) : (
-                <div className="text-center py-12">
-                  <FaDatabase className="w-16 h-16 text-gray-300 dark:text-gray-600 mx-auto mb-4" />
-                  <p className="text-gray-500 dark:text-gray-400">
-                    {t("noResources")}
-                  </p>
-                </div>
+                <EmptyState icon={FaDatabase}>
+                  {t("noResources")}
+                </EmptyState>
               )}
             </div>
           )}
@@ -1159,7 +1011,7 @@ export default function ProjectDetails({ project, pageData }) {
                           className="grid gap-4"
                         >
                           {pubs.map((pub, index) => (
-                            <PublicationCard key={pub.slug || pub.id || index} publication={pub} t={t} />
+                            <PublicationCard key={pub.slug || pub.id || index} publication={pub} t={t} headingLevel="h3" />
                           ))}
                         </motion.div>
                       </div>
@@ -1167,12 +1019,7 @@ export default function ProjectDetails({ project, pageData }) {
                   })()}
                 </>
               ) : (
-                <div className="text-center py-12">
-                  <FaBookOpen className="w-16 h-16 text-gray-300 dark:text-gray-600 mx-auto mb-4" />
-                  <p className="text-gray-500 dark:text-gray-400">
-                    {t("noPublications")}
-                  </p>
-                </div>
+                <EmptyState icon={FaBookOpen}>{t("noPublications")}</EmptyState>
               )}
             </div>
           )}
@@ -1190,12 +1037,7 @@ export default function ProjectDetails({ project, pageData }) {
                   <DynamicZone blocks={project.researchContent} />
                 </motion.div>
               ) : (
-                <div className="text-center py-12">
-                  <FaFlask className="w-16 h-16 text-gray-300 dark:text-gray-600 mx-auto mb-4" />
-                  <p className="text-gray-500 dark:text-gray-400">
-                    {t('noResearch')}
-                  </p>
-                </div>
+                <EmptyState icon={FaFlask}>{t('noResearch')}</EmptyState>
               )}
             </div>
           )}
@@ -1245,12 +1087,7 @@ export default function ProjectDetails({ project, pageData }) {
                   ))}
                 </motion.div>
               ) : (
-                <div className="text-center py-12">
-                  <FaCog className="w-16 h-16 text-gray-300 dark:text-gray-600 mx-auto mb-4" />
-                  <p className="text-gray-500 dark:text-gray-400">
-                    {t('noResults')}
-                  </p>
-                </div>
+                <EmptyState icon={FaCog}>{t('noResults')}</EmptyState>
               )}
             </div>
           )}
@@ -1320,12 +1157,9 @@ export default function ProjectDetails({ project, pageData }) {
 
               {/* Empty state when neither events nor news exist */}
               {projectEvents.length === 0 && projectNews.length === 0 && (
-                <div className="text-center py-12">
-                  <FaNewspaper className="w-16 h-16 text-gray-300 dark:text-gray-600 mx-auto mb-4" />
-                  <p className="text-gray-500 dark:text-gray-400">
-                    {t('noNewsOrEvents')}
-                  </p>
-                </div>
+                <EmptyState icon={FaNewspaper}>
+                  {t('noNewsOrEvents')}
+                </EmptyState>
               )}
             </div>
           )}
@@ -1345,12 +1179,9 @@ export default function ProjectDetails({ project, pageData }) {
                   ))}
                 </motion.div>
               ) : (
-                <div className="text-center py-12">
-                  <FaHandshake className="w-16 h-16 text-gray-300 dark:text-gray-600 mx-auto mb-4" />
-                  <p className="text-gray-500 dark:text-gray-400">
-                    {t('noPartners')}
-                  </p>
-                </div>
+                <EmptyState icon={FaHandshake}>
+                  {t('noPartners')}
+                </EmptyState>
               )}
             </div>
           )}
@@ -1456,12 +1287,9 @@ export default function ProjectDetails({ project, pageData }) {
                   </div>
                 </motion.div>
               ) : (
-                <div className="text-center py-12">
-                  <FaPhone className="w-16 h-16 text-gray-300 dark:text-gray-600 mx-auto mb-4" />
-                  <p className="text-gray-500 dark:text-gray-400">
-                    {t('noContact')}
-                  </p>
-                </div>
+                <EmptyState icon={FaPhone}>
+                  {t('noContact')}
+                </EmptyState>
               )}
             </div>
           )}

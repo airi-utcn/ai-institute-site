@@ -39,7 +39,9 @@ import ContentCard from '@/components/ContentCard';
 import PeopleTeamsSection from '@/components/shared/PeopleTeamsSection';
 import { getPeopleCount } from '@/lib/people';
 import { usePageState } from '@/lib/usePageState';
-import { handleTabListKeyDown } from '@/lib/tabKeyboard';
+import { TabButton, TabList } from '@/components/shared/Tabs';
+import { EmptyState, LoadingState } from '@/components/shared/States';
+import PublicationCard from '@/components/publication/PublicationCard';
 import BackLink from '@/components/BackLink';
 import { useLocale } from '@/context/LocaleContext';
 import { formatMediumDate, formatMonthYear } from '@/lib/formatDate';
@@ -94,20 +96,17 @@ const itemVariants = {
   show: { opacity: 1, y: 0 },
 };
 
-const EmptyState = ({ children }) => (
-  <div className="rounded-2xl border border-dashed border-gray-200 dark:border-gray-800 p-10 text-center text-sm text-gray-500 dark:text-gray-400">
-    {children}
-  </div>
-);
-
 function GraphLoading() {
   const locale = useLocale();
   return (
-    <div className="flex min-h-[560px] items-center justify-center rounded-2xl border border-gray-200 bg-gray-50 text-sm text-gray-500 dark:border-gray-800 dark:bg-slate-900 dark:text-gray-400">
-      {locale === 'ro'
-        ? 'Se încarcă graful laboratorului…'
-        : 'Loading the laboratory graph…'}
-    </div>
+    <LoadingState
+      className="min-h-[560px] rounded-2xl border border-gray-200 bg-gray-50 dark:border-gray-800 dark:bg-slate-900"
+      message={
+        locale === 'ro'
+          ? 'Se încarcă graful laboratorului…'
+          : 'Loading the laboratory graph…'
+      }
+    />
   );
 }
 
@@ -306,45 +305,25 @@ export default function LaboratoryDetailClient({
       {/* Navigation tabs */}
       <div className="border-b border-gray-200 dark:border-gray-800 bg-white dark:bg-[#0a0a0a]">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex -mb-px overflow-x-auto" role="tablist" aria-label="Laboratory sections">
-            {TABS.map((tab) => {
-              const Icon = tab.icon;
-              const isActive = activeTab === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  role="tab"
-                  id={`lab-tab-${tab.id}`}
-                  data-tab-id={tab.id}
-                  aria-selected={isActive}
-                  aria-controls="lab-tabpanel"
-                  tabIndex={isActive ? 0 : -1}
-                  onKeyDown={(event) => handleTabListKeyDown(event, setActiveTab)}
-                  onClick={() => setActiveTab(tab.id)}
-                  className={`flex items-center gap-2 px-5 py-3 text-sm font-medium border-b-2 whitespace-nowrap transition-colors ${
-                    isActive
-                      ? 'border-primary-600 text-primary-600 dark:border-accent-400 dark:text-accent-400'
-                      : 'border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300 hover:border-gray-300 dark:hover:border-gray-600'
-                  }`}
-                >
-                  <Icon className="w-4 h-4" />
-                  <span>{tab.label}</span>
-                  {typeof tab.count === 'number' && tab.count > 0 && (
-                    <span
-                      className={`text-xs px-2 py-0.5 rounded-full font-semibold ${
-                        isActive
-                          ? 'bg-primary-100 dark:bg-primary-900/40 text-primary-700 dark:text-primary-300'
-                          : 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400'
-                      }`}
-                    >
-                      {tab.count}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-          </div>
+          <TabList
+            label="Laboratory sections"
+            className="flex -mb-px overflow-x-auto"
+          >
+            {TABS.map((tab) => (
+              <TabButton
+                key={tab.id}
+                variant="underline"
+                active={activeTab === tab.id}
+                onSelect={setActiveTab}
+                value={tab.id}
+                idPrefix="lab"
+                panelId="lab-tabpanel"
+                icon={tab.icon}
+                label={tab.label}
+                count={tab.count}
+              />
+            ))}
+          </TabList>
         </div>
       </div>
 
@@ -652,59 +631,16 @@ export default function LaboratoryDetailClient({
               className="space-y-3"
             >
               {publications.length > 0 ? (
-                publications.map((pub, index) => {
-                  const authors = Array.isArray(pub.authors)
-                    ? pub.authors
-                        .map((author) => (typeof author === 'object' ? author?.name : author))
-                        .filter(Boolean)
-                        .join(', ')
-                    : typeof pub.authors === 'string'
-                    ? pub.authors
-                    : '';
-
-                  return (
-                    <motion.div
-                      key={pub.slug || index}
-                      variants={itemVariants}
-                      className="rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-4 shadow-sm hover:shadow-md transition-shadow"
-                    >
-                      <div className="flex items-start justify-between gap-4">
-                        <h3 className="font-semibold text-gray-900 dark:text-white text-sm mb-1">
-                          {pub.slug ? (
-                            <Link
-                              href={`/research/publications/${encodeURIComponent(pub.slug)}`}
-                              className="hover:text-primary-600 dark:hover:text-accent-400 transition-colors"
-                            >
-                              {pub.title}
-                            </Link>
-                          ) : (
-                            pub.title
-                          )}
-                        </h3>
-                        {pub.pdfFile?.url && (
-                          <a
-                            href={pub.pdfFile.url}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1 text-xs font-semibold text-red-600 dark:text-red-400 hover:underline shrink-0"
-                          >
-                            <FaFilePdf className="w-3 h-3" />
-                            <span>PDF</span>
-                          </a>
-                        )}
-                      </div>
-                      <div className="flex flex-wrap items-center gap-3 text-xs text-gray-500 dark:text-gray-400">
-                        {authors && <span>{authors}</span>}
-                        {pub.year && <span>• {pub.year}</span>}
-                        {pub.kind && (
-                          <span className="px-2 py-0.5 bg-gray-100 dark:bg-gray-800 rounded">
-                            {pub.kind}
-                          </span>
-                        )}
-                      </div>
-                    </motion.div>
-                  );
-                })
+                publications.map((pub, index) => (
+                  <PublicationCard
+                    key={pub.slug || index}
+                    publication={pub}
+                    variant="compact"
+                    headingLevel="h3"
+                    showDescription={false}
+                    showSource={false}
+                  />
+                ))
               ) : (
                 <EmptyState>{t('publications.noPublications')}</EmptyState>
               )}

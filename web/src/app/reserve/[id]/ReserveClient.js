@@ -5,8 +5,10 @@ import { FaMapMarkerAlt } from "react-icons/fa";
 import PageHeader from "@/components/PageHeader";
 import SmartMediaImage from "@/components/shared/SmartMediaImage";
 import { heroSizes } from "@/lib/media";
+import { LoadingState } from "@/components/shared/States";
+import { localized } from "@/lib/i18n";
 
-export default function ReserveClient({ user }) {
+export default function ReserveClient({ user, locale = "en" }) {
   const { id } = useParams();
   const router = useRouter();
   const today = new Date().toISOString().slice(0, 10);
@@ -19,6 +21,11 @@ export default function ReserveClient({ user }) {
   const [status, setStatus] = useState("idle");
   const [errorMsg, setErrorMsg] = useState("");
   const [loadError, setLoadError] = useState("");
+
+  const loadingLabel = localized(locale, {
+    en: "Loading equipment…",
+    ro: "Se încarcă echipamentul…",
+  });
 
   const displayName =
     [user?.givenName, user?.familyName].filter(Boolean).join(" ") ||
@@ -138,8 +145,10 @@ export default function ReserveClient({ user }) {
     <div className="page-container">
       <PageHeader
         title="Reserve Equipment"
-        subtitle={asset ? `Complete the form for: ${asset.name}` : "Loading..."}
+        subtitle={asset ? `Complete the form for: ${asset.name}` : loadingLabel}
       />
+
+      {!asset && <LoadingState message={loadingLabel} />}
 
       {asset && (
         <section className="card max-w-3xl mx-auto mb-6 overflow-hidden">
@@ -186,6 +195,8 @@ export default function ReserveClient({ user }) {
         </div>
       )}
 
+      {asset && (
+      <>
       <section className="card content-padding max-w-lg mx-auto mb-6">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
@@ -251,6 +262,8 @@ export default function ReserveClient({ user }) {
           The reservation will be submitted under {user?.email}.
         </p>
       </form>
+      </>
+      )}
     </div>
   );
 }

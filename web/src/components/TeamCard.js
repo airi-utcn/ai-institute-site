@@ -4,13 +4,7 @@ import Link from "next/link";
 import { FaBuilding, FaProjectDiagram, FaUsers } from "react-icons/fa";
 import ExpandableMarkdown from "@/components/shared/ExpandableMarkdown";
 import PersonChip from "@/components/shared/PersonChip";
-
-const PHASE_STYLES = {
-  ongoing: "bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-300",
-  planned: "bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300",
-  ended: "bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300",
-  archived: "bg-orange-100 dark:bg-orange-900/30 text-orange-700 dark:text-orange-300",
-};
+import { getPhaseColorClasses } from "@/lib/projectPhase";
 
 export default function TeamCard({
   team,
@@ -144,7 +138,7 @@ export default function TeamCard({
           </div>
           <div className="flex flex-wrap gap-1.5">
             {team.projects.map((p, idx) => {
-              const phaseClass = PHASE_STYLES[p.phase] || PHASE_STYLES.planned;
+              const phaseClass = getPhaseColorClasses(p.phase || "planned");
               return (
                 <span key={p.id || p.slug || idx}>
                   {p.slug ? (

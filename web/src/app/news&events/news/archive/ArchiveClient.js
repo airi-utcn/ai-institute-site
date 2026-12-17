@@ -8,41 +8,9 @@ import { usePageState } from "@/lib/usePageState";
 import BackLink from "@/components/BackLink";
 import { formatShortDate } from "@/lib/formatDate";
 
-const normalizeSearchText = (value) =>
-  (value || "")
-    .toString()
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "");
-
-const parseSearchTerms = (query) =>
-  normalizeSearchText(query)
-    .split(/\s+/)
-    .filter(Boolean);
-
-const hasNewsLink = (value) => typeof value === "string" && value.trim().length > 0;
-
-const Highlight = ({ text = "", highlight = "" }) => {
-  if (!highlight.trim() || !text) return <>{text}</>;
-  const terms = parseSearchTerms(highlight).filter(Boolean);
-  if (!terms.length) return <>{text}</>;
-  
-  const regex = new RegExp("(" + terms.map(t => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|") + ")", "gi");
-  const splitted = text.toString().split(regex);
-  return (
-    <>
-      {splitted.map((part, i) =>
-        regex.test(part) ? (
-          <mark key={i} className="bg-yellow-200 dark:bg-yellow-900/50 text-inherit px-1 rounded-sm">
-            {part}
-          </mark>
-        ) : (
-          part
-        )
-      )}
-    </>
-  );
-};
+import { normalizeSearchText, parseSearchTerms } from "@/lib/searchText";
+import { hasNewsLink } from "@/lib/articles";
+import HighlightText from "@/components/shared/HighlightText";
 
 export default function ArchiveClient({ newsItems = [], pageData }) {
   const locale = useLocale();
@@ -103,8 +71,8 @@ export default function ArchiveClient({ newsItems = [], pageData }) {
           <div key={item.id ?? item.slug ?? item.title} className="p-5 sm:p-6 flex flex-col md:flex-row gap-4 md:items-start justify-between hover:bg-gray-50/50 dark:hover:bg-gray-900/50 transition-colors">
              <div className="flex-1 space-y-2">
                 <div className="text-sm font-medium text-gray-500 dark:text-gray-400 uppercase tracking-widest">{formatDate(item.date)}</div>
-                <h2 className="text-xl font-semibold text-gray-900 dark:text-gray-100 leading-snug"><Highlight text={item.title} highlight={query} /></h2>
-                {item.summary && <p className="text-sm text-gray-600 dark:text-gray-400 leading-relaxed line-clamp-2"><Highlight text={item.summary} highlight={query} /></p>}
+                <h2 className="text-xl font-semibold text-gray-900 dark:text-gray-100 leading-snug"><HighlightText text={item.title} highlight={query} /></h2>
+                {item.summary && <p className="text-sm text-gray-600 dark:text-gray-400 leading-relaxed line-clamp-2"><HighlightText text={item.summary} highlight={query} /></p>}
              </div>
              <div className="shrink-0 flex items-center md:flex-col lg:flex-row gap-4 mt-2 md:mt-0 font-medium">
                {item.slug && (

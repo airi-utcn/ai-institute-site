@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { FaStar } from "react-icons/fa";
+import PersonAvatar from "@/components/shared/PersonAvatar";
 
 /**
  * Reusable PersonChip component for displaying a team member or person
@@ -20,14 +21,14 @@ export default function PersonChip({ person, role, isLead, image, imageSrcSet, n
       }`}
     >
       <div className="relative shrink-0">
-        <img
+        <PersonAvatar
           src={avatarUrl}
           srcSet={imageSrcSet || (!image ? person?.imageSrcSet : '') || undefined}
+          name={name}
+          size={40}
           sizes="40px"
-          alt=""
-          loading="lazy"
-          decoding="async"
-          className="w-10 h-10 rounded-full object-cover ring-2 ring-white dark:ring-gray-800 shadow-sm"
+          fallbackImage="/people/Basic_avatar_image.png"
+          className="rounded-full ring-2 ring-white dark:ring-gray-800 shadow-sm"
         />
         {isLead && (
           <span

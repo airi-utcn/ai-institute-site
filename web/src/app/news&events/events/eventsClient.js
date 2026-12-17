@@ -4,6 +4,7 @@ import CatalogNotice from "@/components/CatalogNotice";
 import { motion } from "framer-motion";
 import PageHeader from "@/components/PageHeader";
 import Link from "next/link";
+import { StretchedLink } from "@/components/shared/StretchedLink";
 import { FaMapMarkerAlt, FaVideo, FaCalendar } from "react-icons/fa";
 import SmartMediaImage from "@/components/shared/SmartMediaImage";
 import { gridSizes } from "@/lib/media";
@@ -97,10 +98,12 @@ export default function EventsClient({ events = [], pageData }) {
                   </div>
                   
                   <h2 className="text-xl font-bold leading-snug line-clamp-2 text-gray-900 dark:text-white">
-                    <Link href={`/news&events/events/${ev.slug}`} className="hover:text-blue-600 dark:hover:text-blue-400 transition-colors focus-visible:outline-none">
-                      <span className="absolute inset-0 z-10" aria-hidden="true" />
+                    <StretchedLink
+                      href={`/news&events/events/${ev.slug}`}
+                      className="transition-colors hover:text-blue-600 dark:hover:text-blue-400"
+                    >
                       {ev.title}
-                    </Link>
+                    </StretchedLink>
                   </h2>
                   
                   {ev.description && (

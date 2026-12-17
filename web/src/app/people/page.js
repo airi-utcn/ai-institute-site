@@ -8,7 +8,7 @@ import FallbackDisclaimer from "@/components/FallbackDisclaimer";
  * everything to PeopleClient.
  */
 
-import { cookies } from "next/headers";
+import Link from "next/link";
 import { 
   getStaff, 
   transformStaffData, 
@@ -26,6 +26,8 @@ import { attachScholarCitationCounts } from "@/lib/googleScholar";
 import { buildGraph } from "./graphModel";
 import { parsePeopleState } from "./peopleUrlState";
 import PeopleClient from "./PeopleClient";
+import { ErrorState } from "@/components/shared/States";
+import { getLocale } from "@/lib/locale";
 
 function normalizeTeams(rawTeams) {
   return (rawTeams || []).map((t) => {
@@ -61,8 +63,7 @@ function normalizeProjects(rawProjects) {
 }
 
 export async function generateMetadata() {
-  const cookieStore = await cookies();
-  const locale = cookieStore.get("NEXT_LOCALE")?.value || "en";
+  const locale = await getLocale();
   const people = await getSingleType("people-page", locale);
 
   return pageMetadata({
@@ -74,8 +75,7 @@ export async function generateMetadata() {
 }
 
 export default async function PeoplePage({ searchParams }) {
-  const cookieStore = await cookies();
-  const locale = cookieStore.get("NEXT_LOCALE")?.value || "en";
+  const locale = await getLocale();
   const params = await searchParams;
   const initialFilters = parsePeopleState(params);
 
@@ -181,6 +181,18 @@ export default async function PeoplePage({ searchParams }) {
     );
   } catch (error) {
     console.error("Error fetching people data:", error);
-    return <div>Error loading data. Please try again later.</div>;
+    return (
+      <div className="page-container py-16">
+        <ErrorState
+          title="Could not load the people directory"
+          message="Please try again in a moment."
+          action={
+            <Link href="/people" className="btn-primary">
+              Try again
+            </Link>
+          }
+        />
+      </div>
+    );
   }
 }

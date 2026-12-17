@@ -1,12 +1,11 @@
 import { pageMetadata } from "@/lib/metadata";
-import { cookies } from "next/headers";
 import EventsClient from "./eventsClient";
 import { getEvents, transformEventData, getSingleType } from "@/lib/strapi";
 import FallbackDisclaimer from "@/components/FallbackDisclaimer";
+import { getLocale } from "@/lib/locale";
 
 export async function generateMetadata() {
-  const cookieStore = await cookies();
-  const locale = cookieStore.get("NEXT_LOCALE")?.value || "en";
+  const locale = await getLocale();
   const eventsPage = await getSingleType("events-page", locale);
 
   return pageMetadata({
@@ -18,8 +17,7 @@ export async function generateMetadata() {
 }
 
 export default async function EventsPage() {
-  const cookieStore = await cookies();
-  const locale = cookieStore.get("NEXT_LOCALE")?.value || "en";
+  const locale = await getLocale();
 
   const [eventsData, pageData] = await Promise.all([
     getEvents({ locale }),

@@ -1,9 +1,11 @@
 import { pageMetadata } from "@/lib/metadata";
-import { cookies } from "next/headers";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import FallbackDisclaimer from "@/components/FallbackDisclaimer";
 import VisitPeriod from "@/components/shared/VisitPeriod";
+import PersonAvatar from "@/components/shared/PersonAvatar";
+import PersonRoleBadge from "@/components/PersonRoleBadge";
+import { getPersonRoleLabel } from "@/lib/peopleRoles";
 import {
   FaEnvelope,
   FaPhone,
@@ -12,12 +14,6 @@ import {
   FaCalendarAlt,
   FaExternalLinkAlt,
   FaFlask,
-  FaUserTie,
-  FaGraduationCap,
-  FaGlobe,
-  FaHandshake,
-  FaTrophy,
-  FaUserClock
 } from "react-icons/fa";
 import {
   getStaff,
@@ -37,6 +33,7 @@ import { getPersonSubtypeLabel } from "@/lib/people";
 import { getProjectPhase } from "@/lib/projectPhase";
 import StaffDetailClient from "./StaffDetailClient";
 import { JsonLd, personJsonLd } from "@/lib/jsonld";
+import { getLocale } from "@/lib/locale";
 
 export async function generateStaticParams() {
   try {
@@ -54,9 +51,7 @@ export async function generateMetadata({ params }) {
   const resolvedParams = await params;
   const slug = Array.isArray(resolvedParams?.slug) ? resolvedParams.slug[0] : resolvedParams?.slug;
   if (!slug) return { title: "Person Not Found" };
-
-  const cookieStore = await cookies();
-  const locale = cookieStore.get("NEXT_LOCALE")?.value || "en";
+  const locale = await getLocale();
   try {
     const strapiPerson = await getStaffMember(slug, locale);
     if (!strapiPerson) return { title: "Person Not Found" };
@@ -91,9 +86,7 @@ export default async function PersonDetailPage({ params }) {
   if (!slug) {
     notFound();
   }
-
-  const cookieStore = await cookies();
-  const locale = cookieStore.get("NEXT_LOCALE")?.value || "en";
+  const locale = await getLocale();
   const [strapiPerson, personTeamsRaw, personLaboratoriesRaw, personNewsRaw, personProjectsRaw] = await Promise.all([
     getStaffMember(slug, locale),
     getPersonTeams(slug),
@@ -243,60 +236,8 @@ export default async function PersonDetailPage({ params }) {
 
   const getSocialLabel = (link) => link?.label || link?.url || "Link";
 
-  // Get role configuration for badge display (same as PeopleClient.js)
-  const getRoleConfig = (type) => {
-    const configs = {
-      researcher: { 
-        label: "Researcher", 
-        labelRo: "Cercetător",
-        icon: FaFlask, 
-        color: "bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300"
-      },
-      staff: { 
-        label: "Staff", 
-        labelRo: "Personal",
-        icon: FaUserTie, 
-        color: "bg-gray-100 text-gray-700 dark:bg-gray-900/30 dark:text-gray-300"
-      },
-      student: { 
-        label: "Student", 
-        labelRo: "Student",
-        icon: FaGraduationCap, 
-        color: "bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-300"
-      },
-      visiting: { 
-        label: "Visitor",
-        labelRo: "Vizitator",
-        icon: FaGlobe, 
-        color: "bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-300"
-      },
-      external: { 
-        label: "External Collaborator",
-        labelRo: "Colaborator extern",
-        icon: FaHandshake, 
-        color: "bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300"
-      },
-      alumni: { 
-        label: "Alumni", 
-        labelRo: "Absolvent",
-        icon: FaTrophy, 
-        color: "bg-indigo-100 text-indigo-700 dark:bg-indigo-900/30 dark:text-indigo-300"
-      },
-      former: {
-        label: "Former Researcher",
-        labelRo: "Cercetător fost",
-        icon: FaUserClock,
-        color: "bg-slate-100 text-slate-700 dark:bg-slate-900/40 dark:text-slate-300"
-      },
-    };
-    
-    return configs[type] || configs.researcher;
-  };
-
-  const roleConfig = getRoleConfig(isFormer ? "former" : person.type);
-  const RoleIcon = roleConfig.icon;
-  const roleLabel =
-    locale === "ro" ? roleConfig.labelRo || roleConfig.label : roleConfig.label;
+  const roleType = isFormer ? "former" : person.type || "researcher";
+  const roleLabel = getPersonRoleLabel(roleType, locale, { fallback: "researcher" });
   const badgeLabel = isFormer
     ? roleLabel
     : getPersonSubtypeLabel(person, locale) || roleLabel;
@@ -309,37 +250,29 @@ export default async function PersonDetailPage({ params }) {
       <div className="bg-gradient-to-r from-blue-600 to-blue-800 text-white">
         <div className="max-w-5xl mx-auto px-6 py-12">
           <div className="flex flex-col md:flex-row items-center gap-8">
-            <div className="relative w-40 h-40 flex-shrink-0">
-              {(() => {
-                const imageSrc = person.image || "/people/Basic_avatar_image.png";
-                return (
-                  <img
-                    src={imageSrc}
-                    srcSet={person.imageSrcSet || undefined}
-                    sizes="160px"
-                    alt=""
-                    width={160}
-                    height={160}
-                    loading="lazy"
-                    decoding="async"
-                    className="w-full h-full rounded-full object-cover border-4 border-white/30 shadow-xl"
-                  />
-                );
-              })()}
-            </div>
+            <PersonAvatar
+              person={person}
+              name={person.name}
+              size={160}
+              sizes="160px"
+              loading="eager"
+              className="relative flex-shrink-0 rounded-full border-4 border-white/30 shadow-xl"
+              initialsClassName="text-4xl"
+            />
             <div className="text-center md:text-left">
               <h1 className="text-3xl md:text-4xl font-bold mb-2">{person.name}</h1>
               
               {/* Role badge with type and subtype */}
               {(person.type || person.subtype) && (
                 <div className="flex justify-center md:justify-start mb-3">
-                  <span className={`inline-flex items-center gap-2 text-sm px-3 py-1 rounded-full font-medium whitespace-nowrap ${roleConfig.color}`}>
-                    <RoleIcon className="w-3.5 h-3.5 flex-shrink-0" />
-                    <span className="whitespace-nowrap">{badgeLabel}</span>
-                  </span>
+                  <PersonRoleBadge
+                    type={roleType}
+                    label={badgeLabel}
+                    locale={locale}
+                  />
                 </div>
               )}
-              
+
               {person.title && (
                 <p className="text-xl text-blue-100 mb-3">{person.title}</p>
               )}

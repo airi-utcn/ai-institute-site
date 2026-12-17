@@ -4,6 +4,7 @@ import { useMemo } from "react";
 import Link from "next/link";
 import { motion } from "framer-motion";
 import { usePageState } from "@/lib/usePageState";
+import { localized } from "@/lib/i18n";
 
 const container = {
   hidden: { opacity: 0 },
@@ -14,13 +15,13 @@ const item = {
   visible: { y: 0, opacity: 1, transition: { duration: 0.45, ease: "easeOut" } },
 };
 
-export default function Client({ aboutData }) {
+export default function Client({ aboutData, locale = "en" }) {
   const [q, setQ] = usePageState("query", "");
 
   const title = aboutData?.sitemapTitle || "Sitemap";
-  const filterPlaceholder = "Filter pages…";
-  const clearText = "Clear";
-  const noResultsText = `No results for “${q}”.`;
+  const filterPlaceholder = localized(locale, { en: "Filter pages…", ro: "Filtrează paginile…" });
+  const clearText = localized(locale, { en: "Clear", ro: "Șterge" });
+  const noResultsText = localized(locale, { en: `No results for “${q}”.`, ro: `Niciun rezultat pentru „${q}”.` });
 
   const SECTIONS = useMemo(() => [
     {

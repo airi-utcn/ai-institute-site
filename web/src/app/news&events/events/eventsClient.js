@@ -54,14 +54,14 @@ export default function EventsClient({ events = [], pageData }) {
           <motion.div
             className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"
             variants={containerVariants}
-            initial="hidden"
+            initial={false}
             animate="visible"
           >
             {items.map((ev, idx) => (
               <motion.article
                 key={ev.id ?? ev.slug ?? idx}
                 variants={motionCard}
-                className="card card-hover overflow-hidden flex flex-col bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-2xl shadow-sm"
+                className="card card-hover group relative overflow-hidden flex flex-col bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-2xl shadow-sm focus-within:ring-2 focus-within:ring-primary-500 focus-within:ring-offset-2 dark:focus-within:ring-offset-gray-950"
               >
                 <div className="relative">
                   {ev.image ? (
@@ -96,11 +96,12 @@ export default function EventsClient({ events = [], pageData }) {
                     )}
                   </div>
                   
-                  <h3 className="text-xl font-bold leading-snug line-clamp-2 text-gray-900 dark:text-white">
-                    <Link href={`/news&events/events/${ev.slug}`} className="hover:text-blue-600 dark:hover:text-blue-400 transition-colors">
+                  <h2 className="text-xl font-bold leading-snug line-clamp-2 text-gray-900 dark:text-white">
+                    <Link href={`/news&events/events/${ev.slug}`} className="hover:text-blue-600 dark:hover:text-blue-400 transition-colors focus-visible:outline-none">
+                      <span className="absolute inset-0 z-10" aria-hidden="true" />
                       {ev.title}
                     </Link>
-                  </h3>
+                  </h2>
                   
                   {ev.description && (
                     <p className="text-sm text-gray-600 dark:text-gray-400 leading-relaxed line-clamp-3">
@@ -115,15 +116,15 @@ export default function EventsClient({ events = [], pageData }) {
                     <span className="truncate">{ev.locationType || ev.format || "Location TBA"}</span>
                   </div>
                   
-                  <Link
-                    href={`/news&events/events/${ev.slug}`}
-                    className="inline-flex items-center justify-center gap-2 w-full py-2 bg-gray-100 hover:bg-blue-50 dark:bg-gray-800 dark:hover:bg-gray-700 text-gray-900 dark:text-white text-sm font-semibold rounded-lg transition-colors"
+                  <span
+                    aria-hidden="true"
+                    className="inline-flex items-center justify-center gap-2 w-full py-2 bg-gray-100 group-hover:bg-blue-50 dark:bg-gray-800 dark:group-hover:bg-gray-700 text-gray-900 dark:text-white text-sm font-semibold rounded-lg transition-colors"
                   >
                     {viewDetailsLabel}
                     <svg viewBox="0 0 24 24" className="w-4 h-4" aria-hidden="true">
                       <path fill="currentColor" d="M12 4l-1.41 1.41L16.17 11H4v2h12.17l-5.58 5.59L12 20l8-8z" />
                     </svg>
-                  </Link>
+                  </span>
                 </div>
               </motion.article>
             ))}

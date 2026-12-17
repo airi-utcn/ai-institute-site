@@ -317,7 +317,7 @@ export default async function PersonDetailPage({ params }) {
                     src={imageSrc}
                     srcSet={person.imageSrcSet || undefined}
                     sizes="160px"
-                    alt={person.name}
+                    alt=""
                     width={160}
                     height={160}
                     loading="lazy"

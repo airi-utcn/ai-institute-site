@@ -43,7 +43,7 @@ export default function EquipmentClient({ notice = "" }) {
       <div className="content-wrapper content-padding">
         <motion.div
           className="page-header"
-          initial={{ opacity: 0, y: -20 }}
+          initial={false}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.5 }}
         >
@@ -87,7 +87,7 @@ export default function EquipmentClient({ notice = "" }) {
             <motion.div
               key="empty"
               className="empty-state py-16 text-center"
-              initial={{ opacity: 0 }}
+              initial={false}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
             >
@@ -100,7 +100,7 @@ export default function EquipmentClient({ notice = "" }) {
                 key="grid"
                 className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 items-stretch"
                 variants={containerVariants}
-                initial="hidden"
+                initial={false}
                 animate="show"
               >
                 {assets.map((a) => (

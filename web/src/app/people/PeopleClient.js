@@ -252,7 +252,7 @@ function PersonCard({ person, basePath = "/people", showRoleBadge = true, locale
               src={person.image}
               srcSet={person.imageSrcSet || undefined}
               sizes="80px"
-              alt={person.name}
+              alt=""
               loading="lazy"
               decoding="async"
               className="w-full h-full rounded-full object-cover"
@@ -262,9 +262,9 @@ function PersonCard({ person, basePath = "/people", showRoleBadge = true, locale
           )}
         </div>
 
-        <h3 className="heading-3 text-sm font-semibold text-gray-900 dark:text-white line-clamp-1 group-hover:text-primary-600 dark:group-hover:text-accent-400 transition-colors">
+        <h2 className="heading-3 text-sm font-semibold text-gray-900 dark:text-white line-clamp-1 group-hover:text-primary-600 dark:group-hover:text-accent-400 transition-colors">
           {person.name}
-        </h3>
+        </h2>
 
         {person.title && (
           <p className="text-xs text-muted line-clamp-1 mt-0.5">
@@ -711,7 +711,7 @@ export default function PeopleClient({
       <div className="content-wrapper content-padding">
         <motion.div
           className="page-header text-center mb-8"
-          initial={{ opacity: 0, y: -20 }}
+          initial={false}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.5 }}
         >
@@ -802,7 +802,7 @@ export default function PeopleClient({
         {section === "people" && (
           <motion.div
             className="mb-5"
-            initial={{ opacity: 0 }}
+            initial={false}
             animate={{ opacity: 1 }}
             transition={{ delay: 0.2 }}
           >
@@ -825,8 +825,10 @@ export default function PeopleClient({
                     key={option.id}
                     type="button"
                     role="tab"
+                    id={`people-tab-${option.id}`}
                     ref={isActive ? activeTabRef : undefined}
                     aria-selected={isActive}
+                    aria-controls="people-tabpanel"
                     tabIndex={isActive ? 0 : -1}
                     onClick={() => handleTabChange(option.id)}
                     onKeyDown={(event) => handleTabKeyDown(event, index)}
@@ -863,7 +865,7 @@ export default function PeopleClient({
         {/* Search bar */}
         <motion.div
           className="max-w-2xl mx-auto mb-6"
-          initial={{ opacity: 0, y: 10 }}
+          initial={false}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.2 }}
         >
@@ -892,11 +894,16 @@ export default function PeopleClient({
           </div>
         </motion.div>
 
+        <div
+          role="tabpanel"
+          id="people-tabpanel"
+          aria-labelledby={section === "people" ? `people-tab-${tab}` : undefined}
+        >
         {/* ─── TEAMS SECTION ─── */}
         {section === "teams" && (
           <>
             {deferredQuery && (
-              <motion.p className="text-center text-muted text-sm mb-6" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
+              <motion.p className="text-center text-muted text-sm mb-6" initial={false} animate={{ opacity: 1 }}>
                 Found {displayedTeams.length} team{displayedTeams.length !== 1 ? "s" : ""} for &quot;{deferredQuery}&quot;
               </motion.p>
             )}
@@ -905,7 +912,7 @@ export default function PeopleClient({
               {displayedTeams.length === 0 ? (
                 <motion.div
                   key="empty-teams"
-                  initial={{ opacity: 0 }}
+                  initial={false}
                   animate={{ opacity: 1 }}
                   exit={{ opacity: 0 }}
                 >
@@ -931,7 +938,7 @@ export default function PeopleClient({
                   className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"
                   variants={containerVariants}
                   custom={displayedTeams.length}
-                  initial="hidden"
+                  initial={false}
                   animate="show"
                   exit={{ opacity: 0 }}
                 >
@@ -963,7 +970,7 @@ export default function PeopleClient({
                 className="mb-6 flex flex-nowrap items-center gap-2 overflow-x-auto pb-1 sm:flex-wrap sm:justify-center"
                 role="group"
                 aria-label={ui.category}
-                initial={{ opacity: 0, y: -6 }}
+                initial={false}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.2 }}
               >
@@ -1001,7 +1008,7 @@ export default function PeopleClient({
             {view === "cards" && displayedPeople.length > 0 && (
               <motion.div
                 className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
-                initial={{ opacity: 0 }}
+                initial={false}
                 animate={{ opacity: 1 }}
                 transition={{ delay: 0.3 }}
               >
@@ -1051,7 +1058,7 @@ export default function PeopleClient({
                 {displayedPeople.length === 0 ? (
                   <motion.div
                     key="empty"
-                    initial={{ opacity: 0 }}
+                    initial={false}
                     animate={{ opacity: 1 }}
                     exit={{ opacity: 0 }}
                   >
@@ -1101,7 +1108,7 @@ export default function PeopleClient({
                     className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4"
                     variants={containerVariants}
                     custom={displayedPeople.length}
-                    initial="hidden"
+                    initial={false}
                     animate="show"
                     exit={{ opacity: 0 }}
                   >
@@ -1124,7 +1131,7 @@ export default function PeopleClient({
 
         {section === "people" && view === "graph" && (
           <motion.div
-            initial={{ opacity: 0, y: 10 }}
+            initial={false}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0 }}
             className="w-full h-[75vh] min-h-[600px] rounded-2xl overflow-hidden shadow-xl border border-gray-200 dark:border-gray-800 relative bg-[#0b0f17]"
@@ -1142,6 +1149,7 @@ export default function PeopleClient({
             />
           </motion.div>
         )}
+        </div>
       </div>
     </div>
   );

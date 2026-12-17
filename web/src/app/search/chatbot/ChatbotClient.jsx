@@ -17,7 +17,7 @@ export default function ChatbotClient({ searchData }) {
   const comingSoon = searchData?.chatbotComingSoon || "Coming soon. We are developing an AI-powered conversational assistant to help you navigate AIRi's research.";
 
   return (
-    <motion.div variants={container} initial="hidden" animate="visible">
+    <motion.div variants={container} initial={false} animate="visible">
       <motion.h1
         className="text-2xl md:text-3xl font-extrabold mb-6 text-blue-600 dark:text-yellow-400 tracking-tight text-center"
         variants={item}

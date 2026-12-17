@@ -204,12 +204,13 @@ export default function ReserveClient({ user }) {
       </section>
 
       <form onSubmit={handleSubmit} className="max-w-lg mx-auto card content-padding space-y-5">
-        <div>
-          <p className="label mb-3">Reservation period</p>
+        <fieldset>
+          <legend className="label mb-3">Reservation period</legend>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="text-subtle mb-1 block">Start date</label>
+              <label htmlFor="reserve-start-date" className="text-subtle mb-1 block">Start date</label>
               <input
+                id="reserve-start-date"
                 type="date"
                 name="startDate"
                 value={form.startDate}
@@ -221,8 +222,9 @@ export default function ReserveClient({ user }) {
             </div>
 
             <div>
-              <label className="text-subtle mb-1 block">End date</label>
+              <label htmlFor="reserve-end-date" className="text-subtle mb-1 block">End date</label>
               <input
+                id="reserve-end-date"
                 type="date"
                 name="endDate"
                 value={form.endDate}
@@ -233,10 +235,10 @@ export default function ReserveClient({ user }) {
               />
             </div>
           </div>
-        </div>
+        </fieldset>
 
         {status === "error" && (
-          <div className="notice notice-warning">
+          <div className="notice notice-warning" role="alert">
             <p className="text-sm">{errorMsg}</p>
           </div>
         )}

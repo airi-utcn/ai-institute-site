@@ -30,31 +30,48 @@ import { PARTNER_ROLES, PARTNER_ROLE_ORDER } from '@/lib/partnerRoles';
 import { containerVariants, itemVariants } from '@/lib/animations';
 import DynamicZone from '@/components/shared/DynamicZone';
 import { usePageState } from '@/lib/usePageState';
+import { handleTabListKeyDown } from '@/lib/tabKeyboard';
 
 // ============================================================================
 // SHARED COMPONENTS
 // ============================================================================
 
-function TabButton({ active, onClick, icon: Icon, label }) {
+function TabButton({ active, onClick, icon: Icon, label, value, onKeyDown }) {
   return (
     <button
+      type="button"
+      role="tab"
+      id={`engagement-tab-${value}`}
+      data-tab-id={value}
+      aria-selected={active}
+      aria-controls="engagement-tabpanel"
+      tabIndex={active ? 0 : -1}
       onClick={onClick}
+      onKeyDown={onKeyDown}
       className={`flex items-center gap-2 px-4 py-2 rounded-lg font-medium transition-all duration-200 whitespace-nowrap ${
         active
           ? 'bg-blue-600 text-white shadow-lg'
           : 'bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600'
       }`}
     >
-      <Icon className="w-4 h-4" />
+      <Icon className="w-4 h-4" aria-hidden="true" />
       <span>{label}</span>
     </button>
   );
 }
 
-function SubTab({ active, onClick, label }) {
+function SubTab({ active, onClick, label, value, onKeyDown }) {
   return (
     <button
+      type="button"
+      role="tab"
+      id={`industry-subtab-${value}`}
+      data-tab-id={value}
+      aria-selected={active}
+      aria-controls="industry-subtabpanel"
+      tabIndex={active ? 0 : -1}
       onClick={onClick}
+      onKeyDown={onKeyDown}
       className={`px-3 py-1.5 text-sm rounded-full transition-all ${
         active
           ? 'bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 font-medium'
@@ -227,12 +244,14 @@ function IndustryContent({
   return (
     <div className="space-y-6">
       {/* Subtabs */}
-      <div className="flex flex-wrap gap-2 mb-6">
+      <div className="flex flex-wrap gap-2 mb-6" role="tablist" aria-label="Industry sections">
         {INDUSTRY_SUBTABS.map(tab => (
           <SubTab
             key={tab.id}
             active={subTab === tab.id}
             onClick={() => setSubTab(tab.id)}
+            onKeyDown={(event) => handleTabListKeyDown(event, setSubTab)}
+            value={tab.id}
             label={tab.label}
           />
         ))}
@@ -242,10 +261,13 @@ function IndustryContent({
         <motion.div
           key={subTab}
           variants={containerVariants}
-          initial="hidden"
+          initial={false}
           animate="visible"
           exit={{ opacity: 0, y: -10, transition: { duration: 0.15 } }}
           className="space-y-6"
+          role="tabpanel"
+          id="industry-subtabpanel"
+          aria-labelledby={`industry-subtab-${subTab}`}
         >
           {subTab === 'info' && (
             <DynamicZone blocks={infoBlocks} />
@@ -325,7 +347,7 @@ function IndustryContent({
                       </div>
                       <div className="flex items-center justify-between pt-3 border-t border-gray-100 dark:border-gray-700 text-xs">
                         {p.lead && (
-                          <span className="text-gray-500">
+                          <span className="text-gray-500 dark:text-gray-400">
                         {leadLabel || 'Lead:'} {p.lead}
                           </span>
                         )}
@@ -535,7 +557,7 @@ function PartnerCard({
                     </Link>
                   ))}
                   {activeProjs.length > 3 && (
-                    <span className="inline-flex items-center px-2 py-1 text-xs font-medium text-gray-500">
+                    <span className="inline-flex items-center px-2 py-1 text-xs font-medium text-gray-500 dark:text-gray-400">
                       +{activeProjs.length - 3} more
                     </span>
                   )}
@@ -561,7 +583,7 @@ function PartnerCard({
                     </Link>
                   ))}
                   {pastProjs.length > 2 && (
-                    <span className="inline-flex items-center px-2 py-1 text-xs font-medium text-gray-500">
+                    <span className="inline-flex items-center px-2 py-1 text-xs font-medium text-gray-500 dark:text-gray-400">
                       +{pastProjs.length - 2} more
                     </span>
                   )}
@@ -724,7 +746,7 @@ function PartnersContent({
   }, [partnerList]);
 
   return (
-    <motion.div key="partners" variants={containerVariants} initial="hidden" animate="visible" className="space-y-8">
+    <motion.div key="partners" variants={containerVariants} initial={false} animate="visible" className="space-y-8">
       {/* hero header card */}
       <motion.section
         variants={itemVariants}
@@ -733,7 +755,7 @@ function PartnersContent({
         <div className="absolute top-0 right-0 w-[30rem] h-[30rem] bg-white/5 dark:bg-black/5 rounded-full blur-3xl -translate-y-1/2 translate-x-1/3" />
 
         <div className="relative z-10 max-w-2xl">
-          <p className="text-xs font-bold tracking-[0.2em] uppercase mb-4 text-gray-400 dark:text-gray-500">
+          <p className="text-xs font-bold tracking-[0.2em] uppercase mb-4 text-gray-300 dark:text-gray-600">
             {eyebrow || 'Strategic Network'}
           </p>
           <h2 className="text-3xl md:text-5xl font-extrabold tracking-tight mb-4 leading-tight">
@@ -747,21 +769,21 @@ function PartnersContent({
         <div className="relative z-10 flex flex-wrap items-center gap-8 md:gap-12">
           <div className="flex flex-col">
             <span className="text-4xl md:text-5xl font-bold tracking-tighter">{partnerList.length}</span>
-            <span className="text-xs font-semibold text-gray-400 dark:text-gray-500 uppercase tracking-widest mt-2">
+            <span className="text-xs font-semibold text-gray-300 dark:text-gray-600 uppercase tracking-widest mt-2">
               {statsPartners || 'Partners'}
             </span>
           </div>
           <div className="w-px h-16 bg-white/10 dark:bg-black/10 hidden sm:block" />
           <div className="flex flex-col">
             <span className="text-4xl md:text-5xl font-bold tracking-tighter">{countryOptions.length}</span>
-            <span className="text-xs font-semibold text-gray-400 dark:text-gray-500 uppercase tracking-widest mt-2">
+            <span className="text-xs font-semibold text-gray-300 dark:text-gray-600 uppercase tracking-widest mt-2">
               {statsCountries || 'Countries'}
             </span>
           </div>
           <div className="w-px h-16 bg-white/10 dark:bg-black/10 hidden sm:block" />
           <div className="flex flex-col">
             <span className="text-4xl md:text-5xl font-bold tracking-tighter">{totalProjects}</span>
-            <span className="text-xs font-semibold text-gray-400 dark:text-gray-500 uppercase tracking-widest mt-2">
+            <span className="text-xs font-semibold text-gray-300 dark:text-gray-600 uppercase tracking-widest mt-2">
               {statsProjects || 'Projects'}
             </span>
           </div>
@@ -779,7 +801,12 @@ function PartnersContent({
           <button
             type="button"
             role="tab"
+            id="partners-view-tab-current"
+            data-tab-id="current"
             aria-selected={view === 'current'}
+            aria-controls="partners-view-panel"
+            tabIndex={view === 'current' ? 0 : -1}
+            onKeyDown={(event) => handleTabListKeyDown(event, handleViewChange)}
             onClick={() => handleViewChange('current')}
             className={`px-5 sm:px-6 py-2.5 rounded-xl font-bold text-xs sm:text-sm uppercase tracking-wider transition-all duration-200 flex items-center gap-2 cursor-pointer ${
               view === 'current'
@@ -787,14 +814,19 @@ function PartnersContent({
                 : 'text-gray-600 dark:text-gray-300 hover:text-black dark:hover:text-white hover:bg-gray-100 dark:hover:bg-gray-800'
             }`}
           >
-            <FaUsers className="w-4 h-4" />
+            <FaUsers className="w-4 h-4" aria-hidden="true" />
             <span>{currentPartners || 'Current Partners'} ({currentPartnersList.length})</span>
           </button>
 
           <button
             type="button"
             role="tab"
+            id="partners-view-tab-previous"
+            data-tab-id="previous"
             aria-selected={view === 'previous'}
+            aria-controls="partners-view-panel"
+            tabIndex={view === 'previous' ? 0 : -1}
+            onKeyDown={(event) => handleTabListKeyDown(event, handleViewChange)}
             onClick={() => handleViewChange('previous')}
             className={`px-5 sm:px-6 py-2.5 rounded-xl font-bold text-xs sm:text-sm uppercase tracking-wider transition-all duration-200 flex items-center gap-2 cursor-pointer ${
               view === 'previous'
@@ -802,12 +834,13 @@ function PartnersContent({
                 : 'text-gray-600 dark:text-gray-300 hover:text-black dark:hover:text-white hover:bg-gray-100 dark:hover:bg-gray-800'
             }`}
           >
-            <FaHistory className="w-4 h-4" />
+            <FaHistory className="w-4 h-4" aria-hidden="true" />
             <span>{formerPartners || 'Previous Partners'} ({formerPartnersList.length})</span>
           </button>
         </div>
       </motion.div>
 
+      <div id="partners-view-panel" role="tabpanel" aria-labelledby={`partners-view-tab-${view}`}>
       {/* search and filter bar */}
       <motion.div variants={itemVariants} className="rounded-2xl p-2 bg-gray-50/80 border border-gray-100 dark:bg-gray-900/50 dark:border-gray-800">
         <div className="flex flex-col md:flex-row gap-2">
@@ -986,6 +1019,7 @@ function PartnersContent({
           <CollaboratorsClient partners={partners} />
         </motion.div>
       )}
+      </div>
     </motion.div>
   );
 }
@@ -1036,7 +1070,7 @@ export default function EngagementClient({ projects = [], partners = [], Collabo
   return (
     <motion.div
       key="main-page-container"
-      initial="hidden"
+      initial={false}
       animate="visible"
       variants={containerVariants}
       className="min-h-screen bg-gray-50 dark:bg-gray-900"
@@ -1059,12 +1093,16 @@ export default function EngagementClient({ projects = [], partners = [], Collabo
         <motion.div
           variants={itemVariants}
           className="flex flex-wrap gap-2 mb-8 -mt-12 relative z-10 bg-white dark:bg-gray-800 rounded-xl shadow-lg p-4"
+          role="tablist"
+          aria-label="Engagement sections"
         >
           {MAIN_TABS.map(tab => (
             <TabButton
               key={tab.id}
               active={activeTab === tab.id}
               onClick={() => setTab(tab.id)}
+              onKeyDown={(event) => handleTabListKeyDown(event, setTab)}
+              value={tab.id}
               icon={tab.icon}
               label={tab.label}
             />
@@ -1075,10 +1113,13 @@ export default function EngagementClient({ projects = [], partners = [], Collabo
         <AnimatePresence mode="wait">
           <motion.div
             key={activeTab} // <-- The Main Tab Key
-            initial={{ opacity: 0, y: 20 }}
+            initial={false}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -20 }}
             transition={{ duration: 0.3 }}
+            role="tabpanel"
+            id="engagement-tabpanel"
+            aria-labelledby={`engagement-tab-${activeTab}`}
           >
             {activeTab === 'public' && (
               <PublicContent blocks={pageData?.publicContent} />

@@ -503,7 +503,7 @@ export default function ProjectTimeline({
             return (
               <motion.div
                 key={node.id}
-                initial={{ opacity: 0, y: 15 }}
+                initial={false}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.25, delay: index * 0.05 }}
                 className="relative flex items-start gap-4 sm:gap-6 group"

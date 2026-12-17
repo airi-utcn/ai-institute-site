@@ -75,7 +75,7 @@ export default function ResultDetailsClient({ result }) {
               {/* Related Project */}
               {projects.length > 0 && (
                 <div className="p-6 rounded-2xl bg-gray-50 dark:bg-[#141414] border border-gray-100 dark:border-gray-800 space-y-3 mb-8">
-                  <span className="text-xs font-semibold tracking-wider text-gray-400 dark:text-gray-500 uppercase">
+                  <span className="text-xs font-semibold tracking-wider text-gray-500 dark:text-gray-400 uppercase">
                     Part of Project
                   </span>
                   <div className="space-y-2">

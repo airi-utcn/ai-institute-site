@@ -39,6 +39,7 @@ import ContentCard from '@/components/ContentCard';
 import PeopleTeamsSection from '@/components/shared/PeopleTeamsSection';
 import { getPeopleCount } from '@/lib/people';
 import { usePageState } from '@/lib/usePageState';
+import { handleTabListKeyDown } from '@/lib/tabKeyboard';
 import BackLink from '@/components/BackLink';
 import { useLocale } from '@/context/LocaleContext';
 import { formatMediumDate, formatMonthYear } from '@/lib/formatDate';
@@ -305,7 +306,7 @@ export default function LaboratoryDetailClient({
       {/* Navigation tabs */}
       <div className="border-b border-gray-200 dark:border-gray-800 bg-white dark:bg-[#0a0a0a]">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex -mb-px overflow-x-auto">
+          <div className="flex -mb-px overflow-x-auto" role="tablist" aria-label="Laboratory sections">
             {TABS.map((tab) => {
               const Icon = tab.icon;
               const isActive = activeTab === tab.id;
@@ -313,7 +314,13 @@ export default function LaboratoryDetailClient({
                 <button
                   key={tab.id}
                   type="button"
-                  aria-pressed={isActive}
+                  role="tab"
+                  id={`lab-tab-${tab.id}`}
+                  data-tab-id={tab.id}
+                  aria-selected={isActive}
+                  aria-controls="lab-tabpanel"
+                  tabIndex={isActive ? 0 : -1}
+                  onKeyDown={(event) => handleTabListKeyDown(event, setActiveTab)}
                   onClick={() => setActiveTab(tab.id)}
                   className={`flex items-center gap-2 px-5 py-3 text-sm font-medium border-b-2 whitespace-nowrap transition-colors ${
                     isActive
@@ -341,13 +348,18 @@ export default function LaboratoryDetailClient({
         </div>
       </div>
 
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 md:py-12">
+      <div
+        className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 md:py-12"
+        role="tabpanel"
+        id="lab-tabpanel"
+        aria-labelledby={`lab-tab-${activeTab}`}
+      >
         <AnimatePresence mode="wait">
           {activeTab === 'overview' && (
             <motion.div
               key="overview"
               variants={containerVariants}
-              initial="hidden"
+              initial={false}
               animate="show"
               exit={{ opacity: 0 }}
               className="space-y-10"
@@ -563,7 +575,7 @@ export default function LaboratoryDetailClient({
             <motion.div
               key="people"
               variants={containerVariants}
-              initial="hidden"
+              initial={false}
               animate="show"
               exit={{ opacity: 0 }}
               className="space-y-10"
@@ -585,7 +597,7 @@ export default function LaboratoryDetailClient({
             <motion.div
               key="projects"
               variants={containerVariants}
-              initial="hidden"
+              initial={false}
               animate="show"
               exit={{ opacity: 0 }}
             >
@@ -634,7 +646,7 @@ export default function LaboratoryDetailClient({
             <motion.div
               key="publications"
               variants={containerVariants}
-              initial="hidden"
+              initial={false}
               animate="show"
               exit={{ opacity: 0 }}
               className="space-y-3"
@@ -703,7 +715,7 @@ export default function LaboratoryDetailClient({
             <motion.div
               key="graph"
               variants={containerVariants}
-              initial="hidden"
+              initial={false}
               animate="show"
               exit={{ opacity: 0 }}
             >
@@ -733,7 +745,7 @@ export default function LaboratoryDetailClient({
             <motion.div
               key="results"
               variants={containerVariants}
-              initial="hidden"
+              initial={false}
               animate="show"
               exit={{ opacity: 0 }}
             >
@@ -781,7 +793,7 @@ export default function LaboratoryDetailClient({
             <motion.div
               key="news"
               variants={containerVariants}
-              initial="hidden"
+              initial={false}
               animate="show"
               exit={{ opacity: 0 }}
             >
@@ -823,7 +835,7 @@ export default function LaboratoryDetailClient({
             <motion.div
               key="schedule"
               variants={containerVariants}
-              initial="hidden"
+              initial={false}
               animate="show"
               exit={{ opacity: 0 }}
             >
@@ -838,7 +850,7 @@ export default function LaboratoryDetailClient({
             <motion.div
               key="equipment"
               variants={containerVariants}
-              initial="hidden"
+              initial={false}
               animate="show"
               exit={{ opacity: 0 }}
             >

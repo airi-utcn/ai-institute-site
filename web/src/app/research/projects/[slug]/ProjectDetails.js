@@ -34,6 +34,7 @@ import PartnerRoleBadge, { getPartnerRoleConfig } from '@/components/PartnerRole
 import SmartMediaImage from '@/components/shared/SmartMediaImage';
 import BackLink from '@/components/BackLink';
 import { gridSizes } from '@/lib/media';
+import { handleTabListKeyDown } from '@/lib/tabKeyboard';
 import { useLocale } from '@/context/LocaleContext';
 import {
   DATE_ONLY_TIME_ZONE,
@@ -191,17 +192,25 @@ function getNewsCategoryLabel(category, t) {
 }
 
 // Tab Button Component
-function TabButton({ active, onClick, icon: Icon, label, count }) {
+function TabButton({ active, onClick, icon: Icon, label, count, value, onKeyDown }) {
   return (
     <button
+      type="button"
+      role="tab"
+      id={`project-tab-${value}`}
+      data-tab-id={value}
+      aria-selected={active}
+      aria-controls="project-tabpanel"
+      tabIndex={active ? 0 : -1}
       onClick={onClick}
+      onKeyDown={onKeyDown}
       className={`flex items-center gap-2 px-4 py-2 rounded-lg font-medium transition-all duration-200 ${
         active
           ? 'bg-blue-600 text-white shadow-lg'
           : 'bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600'
       }`}
     >
-      <Icon className="w-4 h-4" />
+      <Icon className="w-4 h-4" aria-hidden="true" />
       <span>{label}</span>
       {count !== undefined && count > 0 && (
         <span className={`text-xs px-2 py-0.5 rounded-full ${
@@ -374,9 +383,9 @@ function ResourceCard({ resource, t }) {
       </div>
 
       {/* Title */}
-      <h3 className="text-lg font-bold text-gray-900 dark:text-white mb-3 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">
+      <h2 className="text-lg font-bold text-gray-900 dark:text-white mb-3 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">
         {resource.title}
-      </h3>
+      </h2>
 
       {/* Description */}
       {resource.description && (
@@ -402,7 +411,7 @@ function PublicationCard({ publication, t }) {
   return (
     <motion.div
       variants={itemVariants}
-      className="bg-white dark:bg-gray-800 rounded-xl shadow-md hover:shadow-lg transition-all duration-300 p-5 group"
+      className="relative bg-white dark:bg-gray-800 rounded-xl shadow-md hover:shadow-lg transition-all duration-300 p-5 group focus-within:ring-2 focus-within:ring-primary-500 focus-within:ring-offset-2 dark:focus-within:ring-offset-gray-950"
     >
       <div className="flex items-start gap-4">
         {/* Icon */}
@@ -413,18 +422,19 @@ function PublicationCard({ publication, t }) {
         {/* Content */}
         <div className="flex-1 min-w-0">
           {/* Title */}
-          <h4 className="font-semibold text-gray-900 dark:text-white leading-snug">
+          <h3 className="font-semibold text-gray-900 dark:text-white leading-snug">
             {slug ? (
               <Link
                 href={`/research/publications/${slug}`}
-                className="hover:text-purple-600 dark:hover:text-purple-400 transition-colors"
+                className="hover:text-purple-600 dark:hover:text-purple-400 transition-colors focus-visible:outline-none"
               >
+                <span className="absolute inset-0 z-10" aria-hidden="true" />
                 {publication.title}
               </Link>
             ) : (
               publication.title
             )}
-          </h4>
+          </h3>
 
           {/* Badges */}
           <div className="flex flex-wrap items-center gap-2 mt-2">
@@ -463,20 +473,20 @@ function PublicationCard({ publication, t }) {
           {/* Action buttons */}
           <div className="flex flex-wrap gap-2 mt-3">
             {slug && (
-              <Link
-                href={`/research/publications/${slug}`}
-                className="inline-flex items-center gap-1.5 text-sm font-medium text-purple-600 dark:text-purple-400 hover:text-purple-700 dark:hover:text-purple-300 transition-colors"
+              <span
+                aria-hidden="true"
+                className="inline-flex items-center gap-1.5 text-sm font-medium text-purple-600 dark:text-purple-400 group-hover:text-purple-700 dark:group-hover:text-purple-300 transition-colors"
               >
                 {t("viewDetails")}
                 <FaExternalLinkAlt className="w-3 h-3" />
-              </Link>
+              </span>
             )}
             {publication.pdfFile?.url && (
               <a
                 href={publication.pdfFile.url}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 text-sm font-medium text-red-600 dark:text-red-400 hover:text-red-700 dark:hover:text-red-300 transition-colors"
+                className="relative z-20 inline-flex items-center gap-1.5 text-sm font-medium text-red-600 dark:text-red-400 hover:text-red-700 dark:hover:text-red-300 transition-colors"
               >
                 <FaFilePdf className="w-3.5 h-3.5" />
                 {t("pdf")}
@@ -497,7 +507,7 @@ function NewsCard({ item, t }) {
   return (
     <motion.article
       variants={itemVariants}
-      className="group flex flex-col h-full overflow-hidden rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-950 shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-300"
+      className="group relative flex flex-col h-full overflow-hidden rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-950 shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-300 focus-within:ring-2 focus-within:ring-primary-500 focus-within:ring-offset-2 dark:focus-within:ring-offset-gray-950"
     >
       <div className="relative h-52 bg-gray-100 dark:bg-gray-800 overflow-hidden">
         {item.image ? (
@@ -524,9 +534,9 @@ function NewsCard({ item, t }) {
       </div>
 
       <div className="p-5 flex-1 flex flex-col gap-3">
-        <h3 className="text-lg font-semibold text-gray-900 dark:text-white leading-snug line-clamp-2">
+        <h2 className="text-lg font-semibold text-gray-900 dark:text-white leading-snug line-clamp-2">
           {item.title || t('tabs.news')}
-        </h3>
+        </h2>
         {item.summary && (
           <p className="text-sm text-gray-600 dark:text-gray-300 leading-relaxed line-clamp-3 flex-1">
             {item.summary}
@@ -550,8 +560,10 @@ function NewsCard({ item, t }) {
         {articleSlug && (
           <Link
             href={`/news&events/news/${articleSlug}`}
-            className="inline-flex items-center gap-2 text-sm font-semibold text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 transition-colors"
+            aria-label={`${viewArticleLabel}: ${item.title}`}
+            className="inline-flex items-center gap-2 text-sm font-semibold text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 transition-colors focus-visible:outline-none"
           >
+            <span className="absolute inset-0 z-10" aria-hidden="true" />
             {viewArticleLabel}
             <FaExternalLinkAlt className="w-3 h-3" />
           </Link>
@@ -561,7 +573,7 @@ function NewsCard({ item, t }) {
             href={item.linkUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-2 text-sm font-semibold text-gray-600 dark:text-gray-400 hover:text-blue-700 dark:hover:text-blue-300 transition-colors"
+            className="relative z-20 inline-flex items-center gap-2 text-sm font-semibold text-gray-600 dark:text-gray-400 hover:text-blue-700 dark:hover:text-blue-300 transition-colors"
           >
             {t('openArticle')}
             <FaExternalLinkAlt className="w-3 h-3" />
@@ -596,7 +608,7 @@ function EventCard({ item, t }) {
   return (
     <motion.article
       variants={itemVariants}
-      className="group flex flex-col h-full overflow-hidden rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-950 shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-300"
+      className="group relative flex flex-col h-full overflow-hidden rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-950 shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-300 focus-within:ring-2 focus-within:ring-primary-500 focus-within:ring-offset-2 dark:focus-within:ring-offset-gray-950"
     >
       <div className="relative h-52 bg-gray-100 dark:bg-gray-800 overflow-hidden">
         {item.image ? (
@@ -636,15 +648,16 @@ function EventCard({ item, t }) {
           </div>
         )}
 
-        <h3 className="text-lg font-bold text-gray-900 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors line-clamp-2 mb-3">
+        <h2 className="text-lg font-bold text-gray-900 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors line-clamp-2 mb-3">
           {item.slug ? (
-            <Link href={`/news&events/events/${eventSlug}`}>
+            <Link href={`/news&events/events/${eventSlug}`} className="focus-visible:outline-none">
+              <span className="absolute inset-0 z-10" aria-hidden="true" />
               {item.title || 'Event'}
             </Link>
           ) : (
             item.title || 'Event'
           )}
-        </h3>
+        </h2>
 
         {item.description && (
           <p className="text-sm text-gray-600 dark:text-gray-400 line-clamp-3 mb-4 leading-relaxed">
@@ -662,13 +675,13 @@ function EventCard({ item, t }) {
           )}
 
           {item.slug ? (
-            <Link
-              href={`/news&events/events/${eventSlug}`}
-              className="inline-flex items-center gap-1.5 font-semibold text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 ml-auto"
+            <span
+              aria-hidden="true"
+              className="inline-flex items-center gap-1.5 font-semibold text-blue-600 dark:text-blue-400 group-hover:text-blue-700 dark:group-hover:text-blue-300 ml-auto"
             >
               <span>{viewDetailsLabel}</span>
               <FaExternalLinkAlt className="w-3 h-3" />
-            </Link>
+            </span>
           ) : (
             <span />
           )}
@@ -773,7 +786,7 @@ export default function ProjectDetails({ project, pageData }) {
 
   return (
     <motion.div
-      initial="hidden"
+      initial={false}
       animate="visible"
       variants={containerVariants}
       className="min-h-screen bg-gray-50 dark:bg-gray-900"
@@ -861,12 +874,19 @@ export default function ProjectDetails({ project, pageData }) {
         </motion.div>
 
         {/* Tabs */}
-        <motion.div variants={itemVariants} className="flex flex-wrap gap-2 mb-8">
+        <motion.div
+          variants={itemVariants}
+          className="flex flex-wrap gap-2 mb-8"
+          role="tablist"
+          aria-label="Project sections"
+        >
           {tabs.map(tab => (
             <TabButton
               key={tab.id}
               active={activeTab === tab.id}
               onClick={() => setActiveTab(tab.id)}
+              onKeyDown={(event) => handleTabListKeyDown(event, setActiveTab)}
+              value={tab.id}
               icon={tab.icon}
               label={tab.label}
               count={tab.count}
@@ -877,13 +897,16 @@ export default function ProjectDetails({ project, pageData }) {
         {/* Tab Content */}
         <motion.div
           key={activeTab}
-          initial={{ opacity: 0, y: 20 }}
+          initial={false}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.3 }}
+          role="tabpanel"
+          id="project-tabpanel"
+          aria-labelledby={`project-tab-${activeTab}`}
         >
           {activeTab === 'about' && (
             <motion.div
-              initial="hidden"
+              initial={false}
               animate="visible"
               variants={containerVariants}
               className="space-y-8"
@@ -1027,7 +1050,7 @@ export default function ProjectDetails({ project, pageData }) {
                     </span>
                   </div>
                   <motion.div
-                    initial="hidden"
+                    initial={false}
                     animate="visible"
                     variants={containerVariants}
                     className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4"
@@ -1044,7 +1067,7 @@ export default function ProjectDetails({ project, pageData }) {
                               src={person.image || '/people/Basic_avatar_image.png'}
                               srcSet={person.imageSrcSet || undefined}
                               sizes="80px"
-                              alt={person.name}
+                              alt=""
                               loading="lazy"
                               decoding="async"
                               className="w-full h-full rounded-full object-cover ring-2 ring-gray-100 dark:ring-gray-800"
@@ -1081,7 +1104,7 @@ export default function ProjectDetails({ project, pageData }) {
             <div className="space-y-6">
               {project.resources && project.resources.length > 0 ? (
                 <motion.div
-                  initial="hidden"
+                  initial={false}
                   animate="visible"
                   variants={containerVariants}
                   className="grid gap-4 md:grid-cols-2"
@@ -1118,9 +1141,9 @@ export default function ProjectDetails({ project, pageData }) {
                     return Object.entries(grouped).map(([year, pubs]) => (
                       <div key={year}>
                         <div className="flex items-center gap-3 mb-4">
-                          <h3 className="text-lg font-bold text-gray-900 dark:text-white">
+                          <h2 className="text-lg font-bold text-gray-900 dark:text-white">
                             {year}
-                          </h3>
+                          </h2>
                           <div className="flex-1 h-px bg-gray-200 dark:bg-gray-700" />
                           <span className="text-sm text-gray-500 dark:text-gray-400 font-medium">
                             {pubs.length === 1 
@@ -1130,7 +1153,7 @@ export default function ProjectDetails({ project, pageData }) {
                           </span>
                         </div>
                         <motion.div
-                          initial="hidden"
+                          initial={false}
                           animate="visible"
                           variants={containerVariants}
                           className="grid gap-4"
@@ -1159,7 +1182,7 @@ export default function ProjectDetails({ project, pageData }) {
             <div className="space-y-6">
               {project.researchContent && project.researchContent.length > 0 ? (
                 <motion.div
-                  initial="hidden"
+                  initial={false}
                   animate="visible"
                   variants={containerVariants}
                   className="space-y-8"
@@ -1182,7 +1205,7 @@ export default function ProjectDetails({ project, pageData }) {
             <div className="space-y-6">
               {project.results && project.results.length > 0 ? (
                 <motion.div
-                  initial="hidden"
+                  initial={false}
                   animate="visible"
                   variants={containerVariants}
                   className="grid gap-4 md:grid-cols-2"
@@ -1197,9 +1220,9 @@ export default function ProjectDetails({ project, pageData }) {
                         variants={itemVariants}
                         className="bg-white dark:bg-gray-800 rounded-xl shadow-md p-6 hover:shadow-lg transition h-full flex flex-col"
                       >
-                        <h3 className="text-xl font-bold text-gray-900 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-400 mb-2">
+                        <h2 className="text-xl font-bold text-gray-900 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-400 mb-2">
                           {result.title}
-                        </h3>
+                        </h2>
                         {result.description && (
                           <p className="text-gray-600 dark:text-gray-300 line-clamp-3 mb-3 flex-1">
                             {result.description}
@@ -1239,16 +1262,16 @@ export default function ProjectDetails({ project, pageData }) {
               {projectEvents.length > 0 && (
                 <div className="space-y-6">
                   <div className="flex items-center justify-between border-b border-gray-200 dark:border-gray-800 pb-3">
-                    <h3 className="text-xl font-bold text-gray-900 dark:text-white flex items-center gap-2.5">
+                    <h2 className="text-xl font-bold text-gray-900 dark:text-white flex items-center gap-2.5">
                       <FaCalendar className="text-blue-600 dark:text-blue-400 w-5 h-5" />
                       <span>{t('events')}</span>
-                    </h3>
+                    </h2>
                     <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-blue-100 text-blue-800 dark:bg-blue-900/50 dark:text-blue-300">
                       {projectEvents.length}
                     </span>
                   </div>
                   <motion.div
-                    initial="hidden"
+                    initial={false}
                     animate="visible"
                     variants={containerVariants}
                     className="grid gap-6 md:grid-cols-2 xl:grid-cols-3"
@@ -1269,17 +1292,17 @@ export default function ProjectDetails({ project, pageData }) {
                 <div className="space-y-6">
                   {projectEvents.length > 0 && (
                     <div className="flex items-center justify-between border-b border-gray-200 dark:border-gray-800 pb-3">
-                      <h3 className="text-xl font-bold text-gray-900 dark:text-white flex items-center gap-2.5">
+                      <h2 className="text-xl font-bold text-gray-900 dark:text-white flex items-center gap-2.5">
                         <FaNewspaper className="text-blue-600 dark:text-blue-400 w-5 h-5" />
                         <span>{t('news')}</span>
-                      </h3>
+                      </h2>
                       <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-blue-100 text-blue-800 dark:bg-blue-900/50 dark:text-blue-300">
                         {projectNews.length}
                       </span>
                     </div>
                   )}
                   <motion.div
-                    initial="hidden"
+                    initial={false}
                     animate="visible"
                     variants={containerVariants}
                     className="grid gap-6 md:grid-cols-2 xl:grid-cols-3"
@@ -1312,7 +1335,7 @@ export default function ProjectDetails({ project, pageData }) {
             <div className="space-y-6">
               {partners && partners.length > 0 ? (
                 <motion.div
-                  initial="hidden"
+                  initial={false}
                   animate="visible"
                   variants={containerVariants}
                   className="grid gap-6 md:grid-cols-2 lg:grid-cols-3"
@@ -1337,7 +1360,7 @@ export default function ProjectDetails({ project, pageData }) {
             <div className="space-y-6">
               {project.contactInfo ? (
                 <motion.div
-                  initial="hidden"
+                  initial={false}
                   animate="visible"
                   variants={containerVariants}
                 >

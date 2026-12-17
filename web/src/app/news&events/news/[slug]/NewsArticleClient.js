@@ -181,9 +181,9 @@ export default function NewsArticleClient({ article, pageData, shareUrl }) {
         {/* Related Projects */}
         {relatedProjects.length > 0 && (
           <section className="my-8 pt-6 border-t border-gray-100 dark:border-gray-800">
-            <h3 className="text-lg font-bold text-gray-900 dark:text-white mb-4">
+            <h2 className="text-lg font-bold text-gray-900 dark:text-white mb-4">
               {tr('relatedProjects', 'Related Projects')}
-            </h3>
+            </h2>
             <div className="grid gap-3 sm:grid-cols-2">
               {relatedProjects.map((project) => {
                 const projectTitle = typeof project === 'string' ? project : project.title || project.name;
@@ -217,9 +217,9 @@ export default function NewsArticleClient({ article, pageData, shareUrl }) {
         {/* Featured People */}
         {featuredPeople.length > 0 && (
           <section className="my-8 pt-6 border-t border-gray-100 dark:border-gray-800">
-            <h3 className="text-lg font-bold text-gray-900 dark:text-white mb-4">
+            <h2 className="text-lg font-bold text-gray-900 dark:text-white mb-4">
               {tr('featuredPeople', 'Featured People')}
-            </h3>
+            </h2>
             <div className="grid gap-3 sm:grid-cols-2">
               {featuredPeople.map((person, index) => {
                 const normalized = typeof person === 'string' ? { name: person } : person;
@@ -240,9 +240,9 @@ export default function NewsArticleClient({ article, pageData, shareUrl }) {
         {/* Related Departments */}
         {relatedDepartments.length > 0 && (
           <section className="my-8 pt-6 border-t border-gray-100 dark:border-gray-800">
-            <h3 className="text-lg font-bold text-gray-900 dark:text-white mb-4">
+            <h2 className="text-lg font-bold text-gray-900 dark:text-white mb-4">
               {tr('relatedDepartments', 'Related Departments')}
-            </h3>
+            </h2>
             <div className="flex flex-wrap gap-2">
               {relatedDepartments.map((dept) => (
                 <span

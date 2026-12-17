@@ -143,7 +143,7 @@ export default function EventSlugClient({ event, pageData, shareUrl }) {
                                 src={avatarImg}
                                 srcSet={avatarSrcSet || undefined}
                                 sizes="(max-width: 640px) 80px, 96px"
-                                alt={displayName}
+                                alt=""
                                 loading="lazy"
                                 decoding="async"
                                 className="w-full h-full object-cover"
@@ -200,9 +200,9 @@ export default function EventSlugClient({ event, pageData, shareUrl }) {
             {/* Registration & Access Conditions */}
             {event.accessConditions && (
               <section className="bg-blue-50 dark:bg-blue-950/30 p-6 rounded-2xl border border-blue-100 dark:border-blue-900/40">
-                <h3 className="font-bold flex items-center gap-2 mb-2 text-blue-900 dark:text-blue-200 text-base">
+                <h2 className="font-bold flex items-center gap-2 mb-2 text-blue-900 dark:text-blue-200 text-base">
                   <FaLock /> {pageData?.registrationAndAccess || "Registration & Access Conditions"}
-                </h3>
+                </h2>
                 <div className="prose dark:prose-invert prose-sm max-w-none text-blue-950 dark:text-blue-100">
                   <RichMarkdown content={event.accessConditions} />
                 </div>
@@ -212,9 +212,9 @@ export default function EventSlugClient({ event, pageData, shareUrl }) {
             {/* Additional Notes */}
             {event.additionalNotes && (
               <section className="bg-amber-50 dark:bg-amber-950/30 p-6 rounded-2xl border border-amber-200/80 dark:border-amber-900/40">
-                <h3 className="font-bold flex items-center gap-2 mb-2 text-amber-900 dark:text-amber-200 text-base">
+                <h2 className="font-bold flex items-center gap-2 mb-2 text-amber-900 dark:text-amber-200 text-base">
                   <FaInfoCircle /> {pageData?.additionalNotes || "Additional Notes"}
-                </h3>
+                </h2>
                 <div className="prose dark:prose-invert prose-sm max-w-none text-amber-950 dark:text-amber-100">
                   <RichMarkdown content={event.additionalNotes} />
                 </div>
@@ -234,9 +234,9 @@ export default function EventSlugClient({ event, pageData, shareUrl }) {
           {/* Right Column: Sidebar */}
           <aside className="w-full lg:w-80 flex-shrink-0 space-y-6">
             <div className="bg-gray-50 dark:bg-gray-900 rounded-2xl p-6 border border-gray-200/80 dark:border-gray-800 space-y-6 shadow-sm">
-              <h3 className="text-lg font-bold text-gray-900 dark:text-white">
+              <h2 className="text-lg font-bold text-gray-900 dark:text-white">
                 {pageData?.eventDetails || "Event Details"}
-              </h3>
+              </h2>
 
               <div className="space-y-4 text-sm">
                 <div className="flex gap-3">
@@ -250,7 +250,7 @@ export default function EventSlugClient({ event, pageData, shareUrl }) {
                         <>
                           <div>{startStr}</div>
                           {endStr && event.endDate !== event.startDate && (
-                            <div className="text-gray-500 text-xs mt-0.5">
+                            <div className="text-gray-500 dark:text-gray-400 text-xs mt-0.5">
                               {pageData?.toLabel || "to"} {endStr}
                             </div>
                           )}
@@ -438,9 +438,9 @@ export default function EventSlugClient({ event, pageData, shareUrl }) {
 
             {/* Social Share */}
             <div className="bg-gray-50 dark:bg-gray-900 rounded-2xl p-6 border border-gray-200/80 dark:border-gray-800 shadow-sm">
-              <h3 className="text-sm font-bold text-gray-900 dark:text-white mb-4 flex items-center gap-2">
-                <FaShareAlt className="text-gray-500" /> {pageData?.shareEvent || "Share Event"}
-              </h3>
+              <h2 className="text-sm font-bold text-gray-900 dark:text-white mb-4 flex items-center gap-2">
+                <FaShareAlt className="text-gray-500" aria-hidden="true" /> {pageData?.shareEvent || "Share Event"}
+              </h2>
               <div className="flex gap-2">
                 <a
                   href={`https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(

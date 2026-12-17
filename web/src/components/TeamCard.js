@@ -54,9 +54,9 @@ export default function TeamCard({
         <div className="flex items-start justify-between gap-4 mb-3">
           <div className="min-w-0">
             <div className="flex items-center gap-2 mb-1 flex-wrap">
-              <h3 className="text-base font-semibold text-gray-900 dark:text-white leading-snug">
+              <h2 className="text-base font-semibold text-gray-900 dark:text-white leading-snug">
                 {team.name}
-              </h3>
+              </h2>
               {team.isLead && (
                 <span className="text-xs px-2 py-0.5 bg-yellow-100 dark:bg-yellow-900/30 text-yellow-700 dark:text-yellow-300 rounded-full font-medium shrink-0">
                   {getLabel("lead", "Team Lead")}

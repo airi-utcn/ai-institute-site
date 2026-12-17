@@ -25,7 +25,7 @@ function ExecutiveLeadHeroCard({ member, teamSubtitle }) {
               src={avatarUrl}
               srcSet={person.imageSrcSet || undefined}
               sizes="(max-width: 768px) 144px, 176px"
-              alt={name || "Institute Leader"}
+              alt=""
               loading="eager"
               decoding="async"
               className="w-36 h-36 md:w-44 md:h-44 rounded-2xl object-cover ring-4 ring-white dark:ring-gray-800 shadow-xl"
@@ -126,7 +126,7 @@ function ExecutiveMemberCard({ member, highlight = false }) {
           src={avatarUrl}
           srcSet={person.imageSrcSet || undefined}
           sizes="96px"
-          alt={name || "Member"}
+          alt=""
           loading="lazy"
           decoding="async"
           className="w-24 h-24 rounded-full object-cover ring-2 ring-white dark:ring-gray-800 shadow-md group-hover:ring-primary-400 transition-all"
@@ -202,7 +202,7 @@ function CommitteeMemberCard({ member }) {
           src={avatarUrl}
           srcSet={person.imageSrcSet || undefined}
           sizes="64px"
-          alt={name || "Member"}
+          alt=""
           loading="lazy"
           decoding="async"
           className="w-16 h-16 rounded-full object-cover ring-2 ring-white dark:ring-gray-800 shadow-sm"

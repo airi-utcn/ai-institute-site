@@ -348,7 +348,7 @@ export default function ProjectDetailClient({
                             src={member.image || FALLBACK_AVATAR}
                             srcSet={member.imageSrcSet || undefined}
                             sizes="40px"
-                            alt={member.name}
+                            alt=""
                             loading="lazy"
                             decoding="async"
                             className="w-10 h-10 rounded-full object-cover border-2 border-blue-500"
@@ -380,7 +380,7 @@ export default function ProjectDetailClient({
                             src={member.image || FALLBACK_AVATAR}
                             srcSet={member.imageSrcSet || undefined}
                             sizes="28px"
-                            alt={member.name}
+                            alt=""
                             loading="lazy"
                             decoding="async"
                             className="w-7 h-7 rounded-full object-cover"

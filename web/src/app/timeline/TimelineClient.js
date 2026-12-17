@@ -73,7 +73,7 @@ export default function TimelineClient({ timelineData }) {
         <div className="card p-6 md:p-10">
           <motion.h1
             className="heading-1 heading-accent text-center mb-8"
-            initial={{ opacity: 0, y: -50 }}
+            initial={false}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 1 }}
           >
@@ -96,16 +96,16 @@ export default function TimelineClient({ timelineData }) {
                 iconStyle={{ background: "#dc2626", color: "#fff" }}
                 icon={event.icon}
               >
-                <motion.h3
+                <motion.h2
                   className="text-xl font-bold"
-                  initial={{ opacity: 0 }}
+                  initial={false}
                   animate={{ opacity: 1 }}
                   transition={{ duration: 0.5, delay: index * 0.2 }}
                 >
                   {event.title}
-                </motion.h3>
+                </motion.h2>
                 <motion.div
-                  initial={{ opacity: 0 }}
+                  initial={false}
                   animate={{ opacity: 1 }}
                   transition={{ duration: 0.5, delay: index * 0.2 }}
                   className="text-body"

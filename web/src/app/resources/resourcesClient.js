@@ -107,15 +107,15 @@ function ResourceCard({ resource, visitResourceText }) {
       </div>
 
       {/* Title */}
-      <h3 className="text-xl font-bold text-gray-900 dark:text-white mb-3 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">
+      <h2 className="text-xl font-bold text-gray-900 dark:text-white mb-3 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">
         {resource.title}
-      </h3>
+      </h2>
 
       {/* Description */}
       <RichMarkdown
         content={resource.description || ""}
         className="mb-5 flex-grow text-gray-600 dark:text-gray-400 text-sm leading-relaxed prose dark:prose-invert prose-sm max-w-none prose-p:my-1 prose-headings:my-2 prose-ul:my-1"
-        linkClassName="text-blue-600 dark:text-blue-400 font-medium hover:underline break-words"
+        linkClassName="text-blue-600 dark:text-blue-400 font-medium underline underline-offset-2 break-words"
         imageClassName="rounded-lg shadow-sm my-3"
       />
 
@@ -131,7 +131,7 @@ function ResourceCard({ resource, visitResourceText }) {
             </span>
           ))}
           {resource.tags.length > 5 && (
-            <span className="px-2.5 py-1 rounded-md text-xs font-medium bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-500 border border-gray-200 dark:border-gray-700">
+            <span className="px-2.5 py-1 rounded-md text-xs font-medium bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400 border border-gray-200 dark:border-gray-700">
               +{resource.tags.length - 5}
             </span>
           )}
@@ -141,7 +141,7 @@ function ResourceCard({ resource, visitResourceText }) {
       {/* Footer with department and link indicator */}
       <div className="flex items-center justify-between pt-5 border-t border-gray-100 dark:border-gray-800 mt-auto">
         {resource.department ? (
-          <span className="text-xs font-medium text-gray-500 dark:text-gray-500 truncate max-w-[65%]">
+          <span className="text-xs font-medium text-gray-500 dark:text-gray-400 truncate max-w-[65%]">
             {resource.department.name}
           </span>
         ) : (
@@ -229,7 +229,7 @@ export default function ResourcesClient({ resources = [], pageData }) {
       <div className="container max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         {/* Header */}
         <motion.div
-          initial={{ opacity: 0, y: -20 }}
+          initial={false}
           animate={{ opacity: 1, y: 0 }}
           className="text-center mb-12"
         >
@@ -245,7 +245,7 @@ export default function ResourcesClient({ resources = [], pageData }) {
 
         {/* Filters */}
         <motion.div
-          initial={{ opacity: 0, y: 10 }}
+          initial={false}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.1 }}
           className="bg-white dark:bg-gray-950 rounded-xl border border-gray-200 dark:border-gray-800 p-5 mb-10 shadow-sm"
@@ -293,7 +293,7 @@ export default function ResourcesClient({ resources = [], pageData }) {
 
         {/* Results count */}
         <motion.div
-          initial={{ opacity: 0 }}
+          initial={false}
           animate={{ opacity: 1 }}
           transition={{ delay: 0.2 }}
           className="mb-8 text-sm text-gray-500 dark:text-gray-400 font-medium"
@@ -306,7 +306,7 @@ export default function ResourcesClient({ resources = [], pageData }) {
         {featuredResources.length > 0 && (
           <motion.section 
             variants={containerVariants}
-            initial="hidden"
+            initial={false}
             animate="visible"
             className="mb-16"
           >
@@ -328,7 +328,7 @@ export default function ResourcesClient({ resources = [], pageData }) {
         {regularResources.length > 0 ? (
           <motion.section
             variants={containerVariants}
-            initial="hidden"
+            initial={false}
             animate="visible"
           >
             {featuredResources.length > 0 && (

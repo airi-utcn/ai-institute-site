@@ -61,7 +61,7 @@ export default function ContentCard({
           <span className={`${badgeClass} mb-3`}>{badge}</span>
         )}
         {title && (
-          <h3 className="heading-3 mb-2">{title}</h3>
+          <h2 className="heading-3 mb-2">{title}</h2>
         )}
         {description && (
           <p className="text-muted text-sm line-clamp-3">{description}</p>
@@ -71,12 +71,15 @@ export default function ContentCard({
     </>
   );
 
-  const cardClasses = `card-interactive ${className}`;
+  const cardClasses = href ? `card-interactive ${className}` : `card ${className}`;
 
   // If href is provided, render as a Link
   if (href) {
     const linkCard = (
-      <Link href={href} className={cardClasses}>
+      <Link
+        href={href}
+        className={`${cardClasses} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-gray-950`}
+      >
         {cardContent}
       </Link>
     );

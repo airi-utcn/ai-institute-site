@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePageState } from "@/lib/usePageState";
+import { handleTabListKeyDown } from "@/lib/tabKeyboard";
 import BackLink from "@/components/BackLink";
 import PublicationCitation from "@/components/publication/PublicationCitation";
 import VideoShowcase from "@/components/laboratory/VideoShowcase";
@@ -69,7 +70,7 @@ export default function PublicationDetailClient({ publication }) {
         <div className="mb-6">
           <BackLink
             href="/research/publications"
-            className="text-sm font-medium text-blue-600 dark:text-blue-400 hover:underline"
+            className="text-sm font-medium text-blue-600 dark:text-blue-400 underline underline-offset-2"
           >
             {t("backToPublications")}
           </BackLink>
@@ -109,10 +110,21 @@ export default function PublicationDetailClient({ publication }) {
           {(pdfFile?.url || bibFile?.url || bibtex) ? (
             <div className="mt-5">
               <div className="flex flex-wrap items-center gap-3">
-                <div className="inline-flex rounded-full border border-gray-200 dark:border-gray-800 p-1 bg-gray-50 dark:bg-gray-900">
+                <div
+                  className="inline-flex rounded-full border border-gray-200 dark:border-gray-800 p-1 bg-gray-50 dark:bg-gray-900"
+                  role="tablist"
+                  aria-label="Publication files"
+                >
                   {pdfFile?.url ? (
                     <button
                       type="button"
+                      role="tab"
+                      id="publication-file-tab-pdf"
+                      data-tab-id="pdf"
+                      aria-selected={activeTab === "pdf"}
+                      aria-controls="publication-file-panel"
+                      tabIndex={activeTab === "pdf" ? 0 : -1}
+                      onKeyDown={(event) => handleTabListKeyDown(event, setActiveTab)}
                       onClick={() => setActiveTab("pdf")}
                       className={`px-4 py-1.5 text-xs font-semibold rounded-full transition ${
                         activeTab === "pdf"
@@ -126,6 +138,13 @@ export default function PublicationDetailClient({ publication }) {
                   {(bibFile?.url || bibtex) ? (
                     <button
                       type="button"
+                      role="tab"
+                      id="publication-file-tab-bib"
+                      data-tab-id="bib"
+                      aria-selected={activeTab === "bib"}
+                      aria-controls="publication-file-panel"
+                      tabIndex={activeTab === "bib" ? 0 : -1}
+                      onKeyDown={(event) => handleTabListKeyDown(event, setActiveTab)}
                       onClick={() => setActiveTab("bib")}
                       className={`px-4 py-1.5 text-xs font-semibold rounded-full transition ${
                         activeTab === "bib"
@@ -144,25 +163,31 @@ export default function PublicationDetailClient({ publication }) {
                 )}
               </div>
 
-              {activeTab === "pdf" && pdfFile?.url ? (
-                <div className="mt-3">
-                  <a
-                    href={pdfFile.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-blue-600 text-white font-semibold hover:bg-blue-700 transition"
-                  >
-                    {t("openPdf")}
-                  </a>
-                </div>
-              ) : null}
+              <div
+                role="tabpanel"
+                id="publication-file-panel"
+                aria-labelledby={`publication-file-tab-${activeTab}`}
+              >
+                {activeTab === "pdf" && pdfFile?.url ? (
+                  <div className="mt-3">
+                    <a
+                      href={pdfFile.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-blue-600 text-white font-semibold hover:bg-blue-700 transition"
+                    >
+                      {t("openPdf")}
+                    </a>
+                  </div>
+                ) : null}
 
-              {activeTab === "bib" && (bibFile?.url || bibtex) ? (
-                <PublicationCitation key={`${slug}-${bibtex}-${bibFile?.url}`} bibtex={bibtex} bibFile={bibFile} />
-              ) : null}
+                {activeTab === "bib" && (bibFile?.url || bibtex) ? (
+                  <PublicationCitation key={`${slug}-${bibtex}-${bibFile?.url}`} bibtex={bibtex} bibFile={bibFile} />
+                ) : null}
+              </div>
             </div>
           ) : codeUrl ? (
-            <a href={codeUrl} target="_blank" rel="noopener noreferrer" className="mt-5 inline-flex items-center gap-2 text-sm font-medium text-blue-600 dark:text-blue-400 hover:underline">
+            <a href={codeUrl} target="_blank" rel="noopener noreferrer" className="mt-5 inline-flex items-center gap-2 text-sm font-medium text-blue-600 dark:text-blue-400 underline underline-offset-2">
               <FaCode aria-hidden="true" /> Source code
             </a>
           ) : null}
@@ -179,7 +204,7 @@ export default function PublicationDetailClient({ publication }) {
                     const content = (
                       <>
                         {!author.isExternal && author.image && (
-                          <img src={author.image} srcSet={author.imageSrcSet || undefined} sizes="36px" alt={label} width={36} height={36} loading="lazy" decoding="async" className="h-9 w-9 shrink-0 rounded-full object-cover" />
+                          <img src={author.image} srcSet={author.imageSrcSet || undefined} sizes="36px" alt="" width={36} height={36} loading="lazy" decoding="async" className="h-9 w-9 shrink-0 rounded-full object-cover" />
                         )}
                         <span className="min-w-0">
                           <span className="block font-medium">{label}</span>
@@ -198,7 +223,7 @@ export default function PublicationDetailClient({ publication }) {
                   })}
                 </div>
               ) : (
-                <p className="mt-3 text-sm text-gray-500">{t("noAuthors")}</p>
+                <p className="mt-3 text-sm text-gray-500 dark:text-gray-400">{t("noAuthors")}</p>
               )}
             </div>
 
@@ -227,7 +252,7 @@ export default function PublicationDetailClient({ publication }) {
                   })}
                 </div>
               ) : (
-                <p className="mt-3 text-sm text-gray-500">{t("noProjects")}</p>
+                <p className="mt-3 text-sm text-gray-500 dark:text-gray-400">{t("noProjects")}</p>
               )}
             </div>
 
@@ -248,7 +273,7 @@ export default function PublicationDetailClient({ publication }) {
                   ))}
                 </div>
               ) : (
-                <p className="mt-2 text-sm text-gray-500">{t("noThemes")}</p>
+                <p className="mt-2 text-sm text-gray-500 dark:text-gray-400">{t("noThemes")}</p>
               )}
             </div>
 
@@ -262,14 +287,14 @@ export default function PublicationDetailClient({ publication }) {
                         {resource.title || "Resource"}
                       </div>
                       {resource.platform ? (
-                        <div className="text-xs text-gray-500 mt-1">{resource.platform}</div>
+                        <div className="text-xs text-gray-500 dark:text-gray-400 mt-1">{resource.platform}</div>
                       ) : null}
                       {resource.url ? (
                         <a
                           href={resource.url}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="mt-2 inline-flex text-xs text-blue-600 dark:text-blue-400 hover:underline"
+                          className="mt-2 inline-flex text-xs text-blue-600 dark:text-blue-400 underline underline-offset-2"
                         >
                           {t("viewResource")}
                         </a>
@@ -278,7 +303,7 @@ export default function PublicationDetailClient({ publication }) {
                   ))}
                 </div>
               ) : (
-                <p className="mt-2 text-sm text-gray-500">{t("noResources")}</p>
+                <p className="mt-2 text-sm text-gray-500 dark:text-gray-400">{t("noResources")}</p>
               )}
             </div>
           </aside>
@@ -289,7 +314,7 @@ export default function PublicationDetailClient({ publication }) {
             <h2 className="text-lg font-bold text-gray-900 dark:text-white">Video presentation</h2>
             <VideoShowcase key={`${videoFile?.url || ''}-${videoUrl}`} videoFile={videoFile} videoUrl={videoUrl} title={title} badge="Publication video" />
             {videoUrl && (
-              <a href={videoUrl} target="_blank" rel="noopener noreferrer" className="inline-flex text-sm font-medium text-blue-600 dark:text-blue-400 hover:underline">Watch external video ↗</a>
+              <a href={videoUrl} target="_blank" rel="noopener noreferrer" className="inline-flex text-sm font-medium text-blue-600 dark:text-blue-400 underline underline-offset-2">Watch external video ↗</a>
             )}
           </section>
         )}
@@ -336,7 +361,7 @@ export default function PublicationDetailClient({ publication }) {
                               <div className="text-sm font-medium text-gray-900 dark:text-white line-clamp-1">
                                 {file.name || "Image"}
                               </div>
-                              <div className="text-xs text-gray-500">
+                              <div className="text-xs text-gray-500 dark:text-gray-400">
                                 {file.ext || file.mime || "image"}
                               </div>
                             </div>
@@ -362,7 +387,7 @@ export default function PublicationDetailClient({ publication }) {
                               <div className="text-sm font-medium text-gray-900 dark:text-white">
                                 {file.name || "Attachment"}
                               </div>
-                              <div className="text-xs text-gray-500">
+                              <div className="text-xs text-gray-500 dark:text-gray-400">
                                 {file.ext || file.mime || "file"}
                                 {typeof file.size === "number"
                                   ? ` • ${(file.size / 1024).toFixed(2)} MB`
@@ -379,7 +404,7 @@ export default function PublicationDetailClient({ publication }) {
               );
             })()
           ) : (
-            <p className="mt-3 text-sm text-gray-500">{t("noAttachments")}</p>
+            <p className="mt-3 text-sm text-gray-500 dark:text-gray-400">{t("noAttachments")}</p>
           )}
         </section>
       </div>

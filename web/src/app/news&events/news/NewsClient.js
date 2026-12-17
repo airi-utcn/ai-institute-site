@@ -149,7 +149,7 @@ export default function NewsClient({ newsItems = [], pageData }) {
     return (
       <Link
         href={`/people/${author.slug}`}
-        className="inline-flex items-center hover:text-current transition-colors"
+        className="inline-flex min-h-6 items-center py-0.5 hover:text-current transition-colors"
       >
         {content}
       </Link>
@@ -258,7 +258,7 @@ export default function NewsClient({ newsItems = [], pageData }) {
         {/* Spotlight / Hero card */}
         {hero ? (
           <motion.div
-            initial={{ opacity: 0, y: 16 }}
+            initial={false}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.45 }}
             className="group relative overflow-hidden rounded-2xl border border-gray-100 dark:border-gray-800 bg-gray-50 dark:bg-gray-900 shadow-sm hover:shadow-xl transition-shadow duration-300"
@@ -350,7 +350,7 @@ export default function NewsClient({ newsItems = [], pageData }) {
         {gridItems.length > 0 && (
           <motion.div
             variants={containerVariants}
-            initial="hidden"
+            initial={false}
             animate="visible"
             className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6"
           >
@@ -417,6 +417,7 @@ export default function NewsClient({ newsItems = [], pageData }) {
                   {item.slug && (
                     <Link
                       href={`/news&events/news/${item.slug}`}
+                      aria-label={`${t("viewArticle")}: ${item.title}`}
                       className="link-accent inline-flex items-center gap-1.5 text-sm font-semibold"
                     >
                       {/* Full card is visually clickable via absolute overlay */}

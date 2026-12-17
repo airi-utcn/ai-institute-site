@@ -35,7 +35,7 @@ export default function EquipmentCard({ asset, variants }) {
     >
       <Link
         href={`/reserve/${asset.id}`}
-        className="flex h-full flex-col focus:outline-none"
+        className="flex h-full flex-col rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-inset"
       >
         <div className="relative overflow-hidden bg-gray-100 dark:bg-gray-800">
           <SmartMediaImage
@@ -66,9 +66,9 @@ export default function EquipmentCard({ asset, variants }) {
         </div>
 
         <div className="flex flex-1 flex-col p-5">
-          <h3 className="heading-3 mb-2 line-clamp-2 text-gray-900 dark:text-white">
+          <h2 className="heading-3 mb-2 line-clamp-2 text-gray-900 dark:text-white">
             {asset.name}
-          </h3>
+          </h2>
 
           {asset.description && (
             <p className="text-muted text-sm leading-relaxed line-clamp-3">

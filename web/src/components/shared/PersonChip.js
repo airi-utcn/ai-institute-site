@@ -24,7 +24,7 @@ export default function PersonChip({ person, role, isLead, image, imageSrcSet, n
           src={avatarUrl}
           srcSet={imageSrcSet || (!image ? person?.imageSrcSet : '') || undefined}
           sizes="40px"
-          alt={person?.imageAlt || name || "Avatar"}
+          alt=""
           loading="lazy"
           decoding="async"
           className="w-10 h-10 rounded-full object-cover ring-2 ring-white dark:ring-gray-800 shadow-sm"

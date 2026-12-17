@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useRef, useEffect, useId, useMemo } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import Link from 'next/link';
 import Image from 'next/image';
 import { FaBars, FaTimes, FaSearch, FaRss } from 'react-icons/fa';
@@ -63,10 +63,14 @@ const getBasePath = () => {
 
 const isExternalRoute = (route) => /^https?:\/\//i.test(route || '');
 
-function SearchSuggestions({ suggestions, onSelect }) {
+function SearchSuggestions({ id, suggestions, onSelect, activeIndex = -1, onActiveIndexChange }) {
   if (!suggestions?.length) {
     return (
-      <div className="absolute z-50 mt-2 w-full overflow-hidden rounded-lg border border-gray-200 bg-white shadow-lg dark:border-gray-700 dark:bg-gray-900">
+      <div
+        id={id}
+        role="status"
+        className="absolute z-50 mt-2 w-full overflow-hidden rounded-lg border border-gray-200 bg-white shadow-lg dark:border-gray-700 dark:bg-gray-900"
+      >
         <div className="px-3 py-2 text-xs text-gray-500 dark:text-gray-400">No quick matches.</div>
       </div>
     );
@@ -74,31 +78,47 @@ function SearchSuggestions({ suggestions, onSelect }) {
 
   return (
     <ul
+      id={id}
+      role="listbox"
       aria-label="Search suggestions"
       className="absolute z-50 mt-2 w-full overflow-hidden rounded-lg border border-gray-200 bg-white shadow-lg dark:border-gray-700 dark:bg-gray-900"
     >
-      {suggestions.map((item) => (
-        <li key={`${item.route}::${item.title}`}>
-          <button
-            type="button"
-            onClick={() => onSelect(item)}
-            className="w-full border-b border-gray-100 px-3 py-2 text-left last:border-b-0 hover:bg-gray-50 dark:border-gray-800 dark:hover:bg-gray-800"
-          >
-            <p className="truncate text-sm font-medium text-gray-900 dark:text-gray-100">{item.title}</p>
-            <p className="truncate text-xs text-gray-500 dark:text-gray-400">{item.route}</p>
-          </button>
+      {suggestions.map((item, index) => (
+        <li
+          key={`${item.route}::${item.title}`}
+          id={`${id}-option-${index}`}
+          role="option"
+          aria-selected={index === activeIndex}
+          onMouseDown={(event) => event.preventDefault()}
+          onMouseEnter={() => onActiveIndexChange?.(index)}
+          onClick={() => onSelect(item)}
+          className={`cursor-pointer border-b border-gray-100 px-3 py-2 text-left last:border-b-0 dark:border-gray-800 ${
+            index === activeIndex
+              ? 'bg-gray-100 dark:bg-gray-800'
+              : 'hover:bg-gray-50 dark:hover:bg-gray-800'
+          }`}
+        >
+          <p className="truncate text-sm font-medium text-gray-900 dark:text-gray-100">{item.title}</p>
+          <p className="truncate text-xs text-gray-500 dark:text-gray-400">{item.route}</p>
         </li>
       ))}
     </ul>
   );
 }
 
-function DesktopDropdown({ link, open, setOpen, items, alignRight = false }) {
+function DesktopDropdown({ link, open, setOpen, items, alignRight = false, active = false }) {
   const menuId = useId();
+  const pathname = usePathname();
   const containerRef = useRef(null);
   const triggerRef = useRef(null);
   const menuRef = useRef(null);
   const pendingFocusRef = useRef(null);
+
+  const isItemActive = (href) => {
+    if (!pathname) return false;
+    const base = href.split('#')[0];
+    return pathname === base || pathname.startsWith(`${base}/`);
+  };
 
   useEffect(() => {
     if (!open) return undefined;
@@ -182,6 +202,7 @@ function DesktopDropdown({ link, open, setOpen, items, alignRight = false }) {
         aria-haspopup="true"
         aria-expanded={open}
         aria-controls={menuId}
+        aria-current={active ? "page" : undefined}
         onClick={() => setOpen((value) => !value)}
         onKeyDown={handleTriggerKeyDown}
         className="inline-flex items-center gap-1 px-3 py-2 rounded-lg text-sm font-medium hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
@@ -214,6 +235,7 @@ function DesktopDropdown({ link, open, setOpen, items, alignRight = false }) {
                   href={item.href}
                   onClick={() => setOpen(false)}
                   onKeyDown={(event) => handleMenuKeyDown(event, index)}
+                  aria-current={isItemActive(item.href) ? 'page' : undefined}
                   className="block px-4 py-2.5 text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 focus-visible:bg-gray-100 dark:focus-visible:bg-gray-800 transition-colors"
                 >
                   {item.label}
@@ -243,12 +265,32 @@ export default function Navbar({ navbarData: customNavbarData }) {
   const [newsMobileOpen, setNewsMobileOpen] = useState(false);
   const [aboutMobileOpen, setAboutMobileOpen] = useState(false);
 
+  const pathname = usePathname();
   const [searchExpanded, setSearchExpanded] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [searchIndex, setSearchIndex] = useState([]);
+  const [activeSuggestionIndex, setActiveSuggestionIndex] = useState(-1);
   const searchInputRef = useRef(null);
   const desktopSearchRef = useRef(null);
   const mobileSearchRef = useRef(null);
+  const mobileMenuRef = useRef(null);
+  const menuToggleRef = useRef(null);
+  const navRef = useRef(null);
+  const wasMenuOpenRef = useRef(false);
+  const desktopSuggestionsId = useId();
+  const mobileSuggestionsId = useId();
+
+  const isNavActive = (href) => {
+    if (!pathname) return false;
+    if (href === '/') return pathname === '/';
+    if (href === '/research') {
+      return pathname.startsWith('/research') || pathname.startsWith('/resources');
+    }
+    if (href === '/news') {
+      return pathname.startsWith('/news&events') || pathname.startsWith('/media');
+    }
+    return pathname === href || pathname.startsWith(`${href}/`);
+  };
 
   const navLinks = [
     { href: '/research', label: nav.navResearch || 'Research' },
@@ -336,8 +378,23 @@ export default function Navbar({ navbarData: customNavbarData }) {
   }, [isOpen]);
 
   useEffect(() => {
+    if (isOpen) {
+      const firstFocusable = mobileMenuRef.current?.querySelector(
+        'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled])'
+      );
+      firstFocusable?.focus();
+    } else if (wasMenuOpenRef.current) {
+      menuToggleRef.current?.focus();
+    }
+    wasMenuOpenRef.current = isOpen;
+  }, [isOpen]);
+
+  useEffect(() => {
     const handlePointerDown = (event) => {
       const target = event.target;
+      if (isOpen && navRef.current && !navRef.current.contains(target)) {
+        setIsOpen(false);
+      }
       if (desktopSearchRef.current?.contains(target)) return;
       if (mobileSearchRef.current?.contains(target)) return;
       setSearchExpanded(false);
@@ -345,7 +402,11 @@ export default function Navbar({ navbarData: customNavbarData }) {
 
     document.addEventListener('mousedown', handlePointerDown);
     return () => document.removeEventListener('mousedown', handlePointerDown);
-  }, []);
+  }, [isOpen]);
+
+  useEffect(() => {
+    setActiveSuggestionIndex(-1);
+  }, [searchQuery]);
 
   const searchSuggestions = useMemo(() => {
     const terms = parseTerms(searchQuery);
@@ -385,6 +446,25 @@ export default function Navbar({ navbarData: customNavbarData }) {
   const handleSearchKeyDown = (e) => {
     if (e.key === "Escape") {
       finishSearchInteraction();
+      return;
+    }
+    if (!searchQuery.trim()) return;
+    if (e.key === "ArrowDown") {
+      if (!searchSuggestions.length) return;
+      e.preventDefault();
+      setActiveSuggestionIndex((current) => (current + 1) % searchSuggestions.length);
+    } else if (e.key === "ArrowUp") {
+      if (!searchSuggestions.length) return;
+      e.preventDefault();
+      setActiveSuggestionIndex((current) =>
+        current <= 0 ? searchSuggestions.length - 1 : current - 1
+      );
+    } else if (e.key === "Enter" && activeSuggestionIndex >= 0) {
+      const selected = searchSuggestions[activeSuggestionIndex];
+      if (selected) {
+        e.preventDefault();
+        navigateToSearchTarget(selected);
+      }
     }
   };
 
@@ -431,6 +511,7 @@ export default function Navbar({ navbarData: customNavbarData }) {
               <li key={item.href}>
                 <Link
                   href={item.href}
+                  aria-current={isNavActive(item.href) ? 'page' : undefined}
                   className="block px-4 py-3 text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors"
                   onClick={() => {
                     setIsOpen(false);
@@ -449,6 +530,7 @@ export default function Navbar({ navbarData: customNavbarData }) {
 
   return (
     <nav
+      ref={navRef}
       className="sticky top-0 z-40 bg-white/95 dark:bg-gray-950/95 backdrop-blur-sm text-gray-900 dark:text-gray-100 border-b border-gray-200 dark:border-gray-800"
       role="navigation"
       aria-label="Main navigation"
@@ -478,6 +560,7 @@ export default function Navbar({ navbarData: customNavbarData }) {
         </div>
 
         <button
+          ref={menuToggleRef}
           type="button"
           className="md:hidden p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
           onClick={() => setIsOpen(!isOpen)}
@@ -500,12 +583,17 @@ export default function Navbar({ navbarData: customNavbarData }) {
                   setOpen={dd.setOpen}
                   items={dd.items}
                   alignRight={link.href === '/about'}
+                  active={isNavActive(link.href)}
                 />
               );
             }
             return (
               <li key={link.href}>
-                <Link href={link.href} className="px-3 py-2 rounded-lg text-sm font-medium hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors">
+                <Link
+                  href={link.href}
+                  aria-current={isNavActive(link.href) ? 'page' : undefined}
+                  className="px-3 py-2 rounded-lg text-sm font-medium hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
+                >
                   {link.label}
                 </Link>
               </li>
@@ -521,10 +609,19 @@ export default function Navbar({ navbarData: customNavbarData }) {
                     <input
                       ref={searchInputRef}
                       type="text"
+                      role="combobox"
+                      aria-label="Search pages"
+                      aria-autocomplete="list"
+                      aria-expanded={Boolean(searchQuery.trim())}
+                      aria-controls={desktopSuggestionsId}
+                      aria-activedescendant={
+                        activeSuggestionIndex >= 0
+                          ? `${desktopSuggestionsId}-option-${activeSuggestionIndex}`
+                          : undefined
+                      }
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
                       onKeyDown={handleSearchKeyDown}
-                      aria-label="Search pages"
                       placeholder={nav.searchPlaceholder || 'Type to search pages…'}
                       className="w-full pl-3 pr-8 py-1.5 text-sm border border-gray-300 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                     />
@@ -538,7 +635,10 @@ export default function Navbar({ navbarData: customNavbarData }) {
                     </button>
                     {searchQuery.trim() ? (
                       <SearchSuggestions
+                        id={desktopSuggestionsId}
                         suggestions={searchSuggestions}
+                        activeIndex={activeSuggestionIndex}
+                        onActiveIndexChange={setActiveSuggestionIndex}
                         onSelect={navigateToSearchTarget}
                       />
                     ) : null}
@@ -578,7 +678,11 @@ export default function Navbar({ navbarData: customNavbarData }) {
       </div>
 
       {isOpen && (
-        <ul id="mobile-navigation-menu" className="md:hidden flex flex-col border-t border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-950 py-2">
+        <ul
+          id="mobile-navigation-menu"
+          ref={mobileMenuRef}
+          className="md:hidden flex max-h-[calc(100vh-4rem)] flex-col overflow-y-auto border-t border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-950 py-2"
+        >
           {/* Mobile search bar */}
           <li className="px-4 py-2 mb-2" ref={mobileSearchRef}>
             <form role="search" aria-label="Site search" onSubmit={handleSearchSubmit} className="flex items-center gap-2">
@@ -586,15 +690,28 @@ export default function Navbar({ navbarData: customNavbarData }) {
                 <FaSearch className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" aria-hidden="true" />
                 <input
                   type="text"
+                  role="combobox"
+                  aria-label="Search pages"
+                  aria-autocomplete="list"
+                  aria-expanded={Boolean(searchQuery.trim())}
+                  aria-controls={mobileSuggestionsId}
+                  aria-activedescendant={
+                    activeSuggestionIndex >= 0
+                      ? `${mobileSuggestionsId}-option-${activeSuggestionIndex}`
+                      : undefined
+                  }
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  aria-label="Search pages"
+                  onKeyDown={handleSearchKeyDown}
                   placeholder={nav.searchMobilePlaceholder || 'Search…'}
                   className="w-full pl-10 pr-4 py-2.5 text-sm border border-gray-300 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                 />
                 {searchQuery.trim() ? (
                   <SearchSuggestions
+                    id={mobileSuggestionsId}
                     suggestions={searchSuggestions}
+                    activeIndex={activeSuggestionIndex}
+                    onActiveIndexChange={setActiveSuggestionIndex}
                     onSelect={navigateToSearchTarget}
                   />
                 ) : null}
@@ -641,6 +758,7 @@ export default function Navbar({ navbarData: customNavbarData }) {
           <li className="px-4 py-1">
             <Link
               href="/engagement"
+              aria-current={isNavActive('/engagement') ? 'page' : undefined}
               className="block w-full rounded-lg border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-900 px-4 py-3 text-sm font-medium transition-colors hover:bg-gray-100 dark:hover:bg-gray-800"
               onClick={() => setIsOpen(false)}
             >
@@ -650,6 +768,7 @@ export default function Navbar({ navbarData: customNavbarData }) {
           <li className="px-4 py-1">
             <Link
               href="/people"
+              aria-current={isNavActive('/people') ? 'page' : undefined}
               className="block w-full rounded-lg border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-900 px-4 py-3 text-sm font-medium transition-colors hover:bg-gray-100 dark:hover:bg-gray-800"
               onClick={() => setIsOpen(false)}
             >

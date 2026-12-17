@@ -104,10 +104,11 @@ export default function Client({ aboutData }) {
       <motion.div
         className="container max-w-6xl mx-auto bg-white dark:bg-gray-950 rounded-2xl shadow-xl p-6 md:p-8"
         variants={container}
-        initial="hidden"
+        initial={false}
         animate="visible"
       >
         <motion.h1
+          id="sitemap-title"
           className="text-2xl md:text-3xl font-extrabold mb-4 text-blue-600 dark:text-yellow-400 tracking-tight text-center"
           variants={item}
         >

@@ -27,7 +27,7 @@ export default function PartnersClient({ partners, CollaboratorsClient }) {
         key="partners-container"
         className="container max-w-6xl mx-auto bg-white dark:bg-gray-950 rounded-2xl shadow-xl p-6 md:p-8"
         variants={containerVariants}
-        initial="hidden"
+        initial={false}
         animate="visible"
       >
         <motion.h1

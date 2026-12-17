@@ -1,3 +1,5 @@
+import { SITE_ORIGIN } from "@/lib/site";
+
 /**
  * @see https://nextjs.org/docs/app/api-reference/file-conventions/metadata/robots
  */
@@ -10,6 +12,6 @@ export default function robots() {
         disallow: ["/api/", "/search/"],
       },
     ],
-    sitemap: "https://airi.utcluj.ro/sitemap.xml",
+    sitemap: `${SITE_ORIGIN}/sitemap.xml`,
   };
 }

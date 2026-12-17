@@ -1,4 +1,5 @@
 import { getNewsArticles, transformNewsData } from '@/lib/strapi';
+import { SITE_ORIGIN } from '@/lib/site';
 
 export const dynamic = 'force-dynamic';
 
@@ -15,7 +16,7 @@ const escapeXml = (value) =>
  * Generates a valid RSS 2.0 XML document containing the latest published news articles.
  */
 export async function GET() {
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://airi.utcluj.ro';
+  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || SITE_ORIGIN;
   let articles = [];
 
   try {

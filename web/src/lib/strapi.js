@@ -1,6 +1,6 @@
 import { unstable_cache } from 'next/cache';
 import { getEnv, normalizeBaseUrl, requireEnv } from './env';
-import { buildSrcSetFromFormats } from './media';
+import { buildSrcSetFromFormats, resolveMediaUrlWithBase } from './media';
 import { AIRI_AFFILIATION, mergePublicationAuthors, normalizePublicationSourceKind, publicationExternalUrl } from './publication';
 import {
   PUBLICATION_PAGE_SIZE,
@@ -67,48 +67,8 @@ const normalizeExternalUrl = (value) => {
   return '';
 };
 
-const resolveMediaUrl = (media) => {
-  if (!media) return '';
+const resolveMediaUrl = (media) => resolveMediaUrlWithBase(media, getStrapiPublicUrl());
 
-  if (typeof media === 'string') {
-    const rawUrl = media.trim();
-    if (!rawUrl) return '';
-    if (/^https?:\/\//i.test(rawUrl)) return rawUrl;
-    const baseUrl = getStrapiPublicUrl();
-    return `${baseUrl}${rawUrl.startsWith('/') ? rawUrl : `/${rawUrl}`}`;
-  }
-
-  const data = Array.isArray(media?.data) ? media.data[0] : media?.data ?? media;
-  if (!data) return '';
-
-  const url = data?.attributes?.url || data?.url;
-  if (!url || typeof url !== 'string') return '';
-
-  if (/^https?:\/\//i.test(url)) return url;
-  const baseUrl = getStrapiPublicUrl();
-  return `${baseUrl}${url.startsWith('/') ? url : `/${url}`}`;
-};
-
-/**
- * Resolve the relative URLs Strapi returns inside `formats` to absolute ones,
- * so they can be used verbatim in a `srcset`.
- */
-const resolveMediaFormats = (formats) => {
-  if (!formats || typeof formats !== 'object') return null;
-
-  const resolved = {};
-  for (const [key, format] of Object.entries(formats)) {
-    if (!format?.url) continue;
-    resolved[key] = { ...format, url: resolveMediaUrl(format.url) };
-  }
-
-  return Object.keys(resolved).length ? resolved : null;
-};
-
-/**
- * Normalize a Strapi media value into the frontend media shape.
- * Keep URL-only fields compatible while preserving metadata where available.
- */
 export const resolveMediaData = (media) => {
   if (!media) return null;
 

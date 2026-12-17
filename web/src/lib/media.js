@@ -110,3 +110,70 @@ export function gridSizes({ columns = 3, containerWidth = 1280 } = {}) {
 export function heroSizes(containerWidth = 1200) {
   return `(max-width: ${containerWidth}px) 100vw, ${containerWidth}px`;
 }
+
+/**
+ * Resolve a Strapi media object (or a plain URL) to an absolute browser URL.
+ *
+ * Accepts Strapi v4/v5 response shapes: a URL string, `{ url }`,
+ * `{ attributes: { url } }`, `{ data: { attributes: { url } } }`, or an array
+ * of those (first item wins). Relative URLs are prefixed with the public
+ * Strapi base URL so client components match the URLs returned by strapi.js.
+ */
+export function resolveMediaUrlWithBase(media, baseUrl = "") {
+  if (!media) return "";
+  if (Array.isArray(media)) return resolveMediaUrlWithBase(media[0], baseUrl);
+
+  let url = "";
+  if (typeof media === "string") {
+    url = media;
+  } else {
+    const data = Array.isArray(media.data) ? media.data[0] : media.data ?? media;
+    const attrs = data?.attributes ?? data;
+    url = attrs?.url || data?.url || media?.url || media?.src || "";
+  }
+
+  const trimmed = String(url || "").trim();
+  if (!trimmed) return "";
+  if (/^https?:\/\//i.test(trimmed) || trimmed.startsWith("data:") || trimmed.startsWith("blob:")) {
+    return trimmed;
+  }
+
+  const normalizedBase = String(baseUrl || "").trim().replace(/\/+$/, "");
+  return `${normalizedBase}${trimmed.startsWith("/") ? trimmed : `/${trimmed}`}`;
+}
+
+export function resolveMediaUrl(media) {
+  const baseUrl = process.env.NEXT_PUBLIC_STRAPI_URL || process.env.PUBLIC_STRAPI_URL || "";
+  return resolveMediaUrlWithBase(media, baseUrl);
+}
+
+/** Get the raw attributes object for a Strapi media entry. */
+export function getMediaAttributes(media) {
+  if (!media || typeof media !== "object") return {};
+  const data = Array.isArray(media.data) ? media.data[0] : media.data ?? media;
+  return data?.attributes ?? data ?? {};
+}
+
+/** Resolve a normalized media object ready for SmartMediaImage / <img>. */
+export function resolveMediaData(media) {
+  if (!media) return null;
+  const attrs = getMediaAttributes(media);
+  const url = resolveMediaUrl(media);
+  if (!url) return null;
+
+  const resolveUrl = (value) => resolveMediaUrl(value) || "";
+  return {
+    ...attrs,
+    url,
+    srcSet: buildSrcSetFromFormats({
+      url,
+      formats: attrs.formats,
+      width: attrs.width,
+      resolveUrl,
+    }),
+    width: attrs.width ?? null,
+    height: attrs.height ?? null,
+    alt: attrs.alternativeText || attrs.alt || "",
+    caption: attrs.caption || "",
+  };
+}

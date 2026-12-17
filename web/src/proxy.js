@@ -51,7 +51,6 @@ export function proxy(request, event) {
     pathname: request.nextUrl.pathname,
     search: request.nextUrl.search,
     headers: request.headers,
-    cookies: request.cookies,
   });
 
   if (DEBUG) {

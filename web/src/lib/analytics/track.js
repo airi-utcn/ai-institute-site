@@ -14,12 +14,6 @@ function headerValue(headers, name) {
   return key ? String(headers[key] ?? '') : '';
 }
 
-function cookieValue(cookies, name) {
-  if (!cookies) return '';
-  if (typeof cookies.get === 'function') return cookies.get(name)?.value || '';
-  return cookies[name] ? String(cookies[name]) : '';
-}
-
 function hasCookie(cookies, name) {
   if (!cookies) return false;
   if (typeof cookies.has === 'function') return cookies.has(name);
@@ -59,9 +53,10 @@ export function shouldTrack({
   if (headerValue(headers, 'dnt') === '1') return false;
   if (headerValue(headers, 'sec-gpc') === '1') return false;
 
-  // Do not mix editors, logged-in users, or preview sessions into public
-  // traffic. The preview cookie is HttpOnly, so only the server can see it.
-  if (hasCookie(cookies, 'airi_session')) return false;
+  // Skip preview sessions: they render draft/unpublished content and should
+  // not be mixed into public traffic. Signed-in visitors (airi_session) are
+  // still readers of the public site, so they are counted normally. The
+  // preview cookie is HttpOnly, so only the server can see it.
   if (hasCookie(cookies, 'airi_preview')) return false;
 
   return true;
@@ -91,7 +86,7 @@ function randomId() {
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
 }
 
-export function buildEvent({ pathname = '/', search = '', headers, cookies, now = new Date() } = {}) {
+export function buildEvent({ pathname = '/', search = '', headers, now = new Date() } = {}) {
   const accept = headerValue(headers, 'accept');
   const destination = headerValue(headers, 'sec-fetch-dest');
 
@@ -106,7 +101,6 @@ export function buildEvent({ pathname = '/', search = '', headers, cookies, now 
     language: headerValue(headers, 'accept-language'),
     mobile: headerValue(headers, 'sec-ch-ua-mobile') === '?1',
     platform: headerValue(headers, 'sec-ch-ua-platform').replace(/"/g, ''),
-    locale: cookieValue(cookies, 'NEXT_LOCALE'),
     isRsc: headerValue(headers, 'rsc') === '1'
       || /text\/x-component/i.test(accept)
       || destination === 'empty',

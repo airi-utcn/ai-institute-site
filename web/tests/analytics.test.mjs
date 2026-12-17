@@ -36,7 +36,6 @@ test('shouldTrack rejects non-page and opted-out requests', () => {
   assert.equal(shouldTrack({ ...base, pathname: '/api/equipment' }), false);
   assert.equal(shouldTrack({ ...base, headers: headers({ dnt: '1' }) }), false);
   assert.equal(shouldTrack({ ...base, headers: headers({ 'sec-gpc': '1' }) }), false);
-  assert.equal(shouldTrack({ ...base, cookies: { airi_session: 'x' } }), false);
   assert.equal(shouldTrack({ ...base, cookies: { airi_preview: 'x' } }), false);
   assert.equal(shouldTrack({
     ...base,
@@ -46,6 +45,19 @@ test('shouldTrack rejects non-page and opted-out requests', () => {
     ...base,
     headers: headers({ purpose: 'prefetch' }),
   }), false);
+});
+
+test('shouldTrack counts signed-in public visitors but skips preview sessions', () => {
+  const base = {
+    method: 'GET',
+    pathname: '/research/projects',
+    headers: headers(),
+    cookies: {},
+  };
+
+  assert.equal(shouldTrack({ ...base, cookies: { airi_session: 'x' } }), true);
+  assert.equal(shouldTrack({ ...base, cookies: { airi_session: '' } }), true);
+  assert.equal(shouldTrack({ ...base, cookies: { airi_preview: 'x' } }), false);
 });
 
 test('shouldTrack respects configured path exclusions', () => {
@@ -100,7 +112,7 @@ test('buildEvent maps request headers without adding browser identifiers', () =>
       'x-forwarded-for': '203.0.113.10',
       'sec-fetch-dest': 'document',
     }),
-    cookies: { NEXT_LOCALE: 'en' },
+    cookies: { NEXT_LOCALE: 'en', airi_session: '' },
     now: new Date('2026-12-11T10:00:00.000Z'),
   });
 
@@ -113,7 +125,9 @@ test('buildEvent maps request headers without adding browser identifiers', () =>
   assert.equal(event.language, 'en-US,en;q=0.9');
   assert.equal(event.mobile, false);
   assert.equal(event.platform, 'Linux');
-  assert.equal(event.locale, 'en');
+  // Existing language preferences are not read for analytics; the Accept-Language
+  // header is enough and keeps the collector free of cookie-derived data.
+  assert.equal(Object.hasOwn(event, 'locale'), false);
   assert.equal(event.isRsc, false);
   assert.equal(Object.hasOwn(event, 'cookie'), false);
 });

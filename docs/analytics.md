@@ -139,12 +139,12 @@ Attribution: IP geolocation by [DB-IP](https://db-ip.com) (CC BY 4.0).
 ## Privacy notes
 
 - No analytics cookies and no browser storage. Analytics does not read the
-  `NEXT_LOCALE` preference cookie; language comes from `Accept-Language`.
-  Existing auth/preview cookies (`airi_session`, `airi_preview`) are only
-  checked to skip those requests.
+  `NEXT_LOCALE` preference cookie or the reservation session cookie
+  (`airi_session`); language comes from `Accept-Language`. The existing
+  preview cookie (`airi_preview`) is only checked to skip preview requests.
 - `DNT: 1` and `Sec-GPC: 1` requests are skipped.
-- Logged-in users (`airi_session`) and preview sessions (`airi_preview`) are
-  skipped.
+- Preview sessions (`airi_preview`) are skipped. Signed-in visitors are counted
+  like any other visitor to the public site.
 - IP is used only transiently for country lookup and HMAC hashing, then
   discarded.
 - Visitor hashes include the report day, so they cannot be used to follow a

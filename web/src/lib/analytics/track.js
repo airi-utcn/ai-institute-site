@@ -53,9 +53,10 @@ export function shouldTrack({
   if (headerValue(headers, 'dnt') === '1') return false;
   if (headerValue(headers, 'sec-gpc') === '1') return false;
 
-  // Do not mix editors, logged-in users, or preview sessions into public
-  // traffic. The preview cookie is HttpOnly, so only the server can see it.
-  if (hasCookie(cookies, 'airi_session')) return false;
+  // Skip preview sessions: they render draft/unpublished content and should
+  // not be mixed into public traffic. Signed-in visitors (airi_session) are
+  // still readers of the public site, so they are counted normally. The
+  // preview cookie is HttpOnly, so only the server can see it.
   if (hasCookie(cookies, 'airi_preview')) return false;
 
   return true;

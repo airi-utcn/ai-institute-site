@@ -36,7 +36,6 @@ test('shouldTrack rejects non-page and opted-out requests', () => {
   assert.equal(shouldTrack({ ...base, pathname: '/api/equipment' }), false);
   assert.equal(shouldTrack({ ...base, headers: headers({ dnt: '1' }) }), false);
   assert.equal(shouldTrack({ ...base, headers: headers({ 'sec-gpc': '1' }) }), false);
-  assert.equal(shouldTrack({ ...base, cookies: { airi_session: 'x' } }), false);
   assert.equal(shouldTrack({ ...base, cookies: { airi_preview: 'x' } }), false);
   assert.equal(shouldTrack({
     ...base,
@@ -46,6 +45,19 @@ test('shouldTrack rejects non-page and opted-out requests', () => {
     ...base,
     headers: headers({ purpose: 'prefetch' }),
   }), false);
+});
+
+test('shouldTrack counts signed-in public visitors but skips preview sessions', () => {
+  const base = {
+    method: 'GET',
+    pathname: '/research/projects',
+    headers: headers(),
+    cookies: {},
+  };
+
+  assert.equal(shouldTrack({ ...base, cookies: { airi_session: 'x' } }), true);
+  assert.equal(shouldTrack({ ...base, cookies: { airi_session: '' } }), true);
+  assert.equal(shouldTrack({ ...base, cookies: { airi_preview: 'x' } }), false);
 });
 
 test('shouldTrack respects configured path exclusions', () => {

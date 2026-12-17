@@ -1,4 +1,4 @@
-import { canonical } from "@/lib/metadata";
+import { pageMetadata } from "@/lib/metadata";
 import FallbackDisclaimer from "@/components/FallbackDisclaimer";
 import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
@@ -24,13 +24,20 @@ export async function generateMetadata({ params }) {
   try {
     const projectData = await getProjectBySlug(slug, locale);
     const project = transformProjectData([projectData])[0];
-    return {
+    return pageMetadata({
       title: project?.title || "Project Details",
       description: project?.abstract?.slice(0, 160) || "Project details",
-      alternates: canonical(`/research/projects/${encodeURIComponent(slug)}`),
-    };
+      path: `/research/projects/${encodeURIComponent(slug)}`,
+      image: project?.heroImage || project?.image,
+      imageAlt: project?.heroImageAlt || project?.title,
+      type: "article",
+      locale,
+    });
   } catch {
-    return { title: "Project Details", alternates: canonical(`/research/projects/${encodeURIComponent(slug)}`) };
+    return pageMetadata({
+      title: "Project Details",
+      path: `/research/projects/${encodeURIComponent(slug)}`,
+    });
   }
 }
 

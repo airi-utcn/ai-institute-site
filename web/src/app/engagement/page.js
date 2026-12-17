@@ -1,4 +1,4 @@
-import { canonical } from "@/lib/metadata";
+import { pageMetadata } from "@/lib/metadata";
 import FallbackDisclaimer from "@/components/FallbackDisclaimer";
 import { cookies } from "next/headers";
 import { Suspense } from "react";
@@ -60,11 +60,12 @@ export async function generateMetadata() {
     ENGAGEMENT_PAGE_POPULATE,
   );
 
-  return {
+  return pageMetadata({
     title: engagement?.heroTitle || "Engagement",
     description: engagement?.heroSubtitle || "Discover how AIRi engages with industry, academia, high-school students, and the public through partnerships and programs.",
-    alternates: canonical('/engagement'),
-  };
+    path: '/engagement',
+    locale,
+  });
 }
 
 export default async function EngagementPage() {

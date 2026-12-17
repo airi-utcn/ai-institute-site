@@ -1,8 +1,9 @@
-import { canonical } from "@/lib/metadata";
-export const metadata = {
+import { pageMetadata } from "@/lib/metadata";
+export const metadata = pageMetadata({
   title: "ICIA – Research Graph",
-  alternates: canonical('/research/paper-graph'),
-};
+  description: "Explore AIRi research publications and their thematic connections in an interactive graph.",
+  path: '/research/paper-graph',
+});
 
 import {
   getGraphMacros,

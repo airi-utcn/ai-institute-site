@@ -1,9 +1,9 @@
-import { canonical } from "@/lib/metadata";
-export const metadata = {
+import { pageMetadata } from "@/lib/metadata";
+export const metadata = pageMetadata({
   title: "Projects",
   description: "Research projects and funded initiatives at the Artificial Intelligence Research Institute.",
-  alternates: canonical('/research/projects'),
-};
+  path: '/research/projects',
+});
 
 import { cookies } from "next/headers";
 import ProjectsClient from "./projectClient";

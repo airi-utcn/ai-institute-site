@@ -1,4 +1,4 @@
-import { canonical } from "@/lib/metadata";
+import { pageMetadata } from "@/lib/metadata";
 import FallbackDisclaimer from "@/components/FallbackDisclaimer";
 /**
  * app/people/page.js
@@ -65,11 +65,12 @@ export async function generateMetadata() {
   const locale = cookieStore.get("NEXT_LOCALE")?.value || "en";
   const people = await getSingleType("people-page", locale);
 
-  return {
+  return pageMetadata({
     title: people?.title || "People",
     description: people?.subtitle || "Meet the researchers, staff, and visiting scholars of the Artificial Intelligence Research Institute at UTCN.",
-    alternates: canonical('/people'),
-  };
+    path: '/people',
+    locale,
+  });
 }
 
 export default async function PeoplePage({ searchParams }) {

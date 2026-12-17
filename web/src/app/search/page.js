@@ -1,13 +1,15 @@
-import { canonical } from "@/lib/metadata";
+import { pageMetadata } from "@/lib/metadata";
 import FallbackDisclaimer from "@/components/FallbackDisclaimer";
 import { Suspense } from "react";
 import { cookies } from "next/headers";
 import { getSingleType } from "@/lib/strapi";
 import ClassicClient from "./classic/ClassicClient";
 
-export const metadata = {
-  alternates: canonical('/search'),
-};
+export const metadata = pageMetadata({
+  title: "Search",
+  description: "Search AIRi research, people, projects, publications, events, and resources.",
+  path: '/search',
+});
 
 export default async function SearchIndex() {
   const cookieStore = await cookies();

@@ -1,16 +1,16 @@
 import { cookies } from 'next/headers';
 import ContentCard from '@/components/ContentCard';
 import PageHeader from '@/components/PageHeader';
-import { canonical } from '@/lib/metadata';
+import { pageMetadata } from '@/lib/metadata';
 import { getResultCategoryLabel } from '@/lib/result';
 import { getResults, transformResultData } from '@/lib/strapi';
 import { formatLongDate } from '@/lib/formatDate';
 
-export const metadata = {
+export const metadata = pageMetadata({
   title: 'AI Made at AIRi',
   description: 'Explore AI models, demos, datasets, code, and other results from AIRi research projects.',
-  alternates: canonical('/research/results'),
-};
+  path: '/research/results',
+});
 
 export default async function ResultsPage() {
   const cookieStore = await cookies();

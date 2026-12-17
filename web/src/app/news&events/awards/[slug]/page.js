@@ -1,4 +1,4 @@
-import { canonical } from "@/lib/metadata";
+import { pageMetadata } from "@/lib/metadata";
 import FallbackDisclaimer from "@/components/FallbackDisclaimer";
 import { cookies } from "next/headers";
 import { notFound } from 'next/navigation';
@@ -25,14 +25,22 @@ export async function generateMetadata({ params }) {
   const article = transformNewsData(articleRow ? [articleRow] : [])[0];
 
   if (!article) {
-    return { title: pageData?.awardsTitle || 'Awards Article' };
+    return pageMetadata({
+      title: pageData?.awardsTitle || 'Awards Article',
+      path: `/news&events/awards/${encodeURIComponent(slug)}`,
+      locale,
+    });
   }
 
-  return {
+  return pageMetadata({
     title: `${article.title} | Awards`,
     description: article.summary || 'Read the latest news from AIRI.',
-    alternates: canonical(`/news&events/awards/${encodeURIComponent(slug)}`),
-  };
+    path: `/news&events/awards/${encodeURIComponent(slug)}`,
+    image: article.image,
+    imageAlt: article.imageAlt || article.title,
+    type: 'article',
+    locale,
+  });
 }
 
 export default async function NewsArticlePage({ params }) {

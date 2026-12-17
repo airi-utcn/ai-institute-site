@@ -1,4 +1,4 @@
-import { canonical } from "@/lib/metadata";
+import { pageMetadata } from "@/lib/metadata";
 import FallbackDisclaimer from "@/components/FallbackDisclaimer";
 import { cookies } from "next/headers";
 import { getSingleType } from "@/lib/strapi";
@@ -12,11 +12,12 @@ export async function generateMetadata() {
   const search = await getSingleType("search-page", locale);
   const ui = getGraphUi(locale);
 
-  return {
+  return pageMetadata({
     title: search?.graphTitle || ui.title,
     description: ui.subtitle,
-    alternates: canonical("/search/knowledge-graph"),
-  };
+    path: "/search/knowledge-graph",
+    locale,
+  });
 }
 
 function toSearchParams(params = {}) {

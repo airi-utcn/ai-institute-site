@@ -1,4 +1,4 @@
-import { canonical } from "@/lib/metadata";
+import { pageMetadata } from "@/lib/metadata";
 import { cookies } from "next/headers";
 import { getLaboratories, getSingleType, transformLaboratoryData } from "@/lib/strapi";
 import LaboratoriesClient from "./LaboratoriesClient";
@@ -8,17 +8,19 @@ export async function generateMetadata() {
   const locale = cookieStore.get("NEXT_LOCALE")?.value || "en";
   try {
     const pageData = await getSingleType("laboratories-page", locale);
-    return {
+    return pageMetadata({
       title: pageData?.title || "Laboratories & Spaces",
       description: pageData?.subtitle || "State-of-the-art research laboratories and sponsored spaces at the Artificial Intelligence Research Institute.",
-      alternates: canonical('/research/laboratories'),
-    };
+      path: '/research/laboratories',
+      locale,
+    });
   } catch {
-    return {
+    return pageMetadata({
       title: "Laboratories & Spaces",
       description: "State-of-the-art research laboratories and sponsored spaces at AIRI.",
-      alternates: canonical('/research/laboratories'),
-    };
+      path: '/research/laboratories',
+      locale,
+    });
   }
 }
 

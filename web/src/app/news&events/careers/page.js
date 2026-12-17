@@ -1,4 +1,4 @@
-import { canonical } from "@/lib/metadata";
+import { pageMetadata } from "@/lib/metadata";
 import { cookies } from "next/headers";
 import CareerClient from "./careerClient";
 import { getNewsArticles, getSingleType, transformNewsData } from "@/lib/strapi";
@@ -8,11 +8,12 @@ export async function generateMetadata() {
   const locale = cookieStore.get("NEXT_LOCALE")?.value || "en";
   const careersPage = await getSingleType("careers-page", locale);
 
-  return {
+  return pageMetadata({
     title: careersPage?.careersTitle || "Careers & Job Opportunities",
     description: careersPage?.careersSubtitle || "Open positions and career opportunities at the Artificial Intelligence Research Institute.",
-    alternates: canonical('/news&events/careers'),
-  };
+    path: '/news&events/careers',
+    locale,
+  });
 }
 
 export default async function CareerPage() {

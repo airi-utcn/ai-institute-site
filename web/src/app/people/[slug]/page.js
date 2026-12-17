@@ -1,4 +1,4 @@
-import { canonical } from "@/lib/metadata";
+import { pageMetadata } from "@/lib/metadata";
 import { cookies } from "next/headers";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -67,18 +67,20 @@ export async function generateMetadata({ params }) {
       ? `${person.name} – ${person.title} at AIRi @ UTCN`
       : `${person.name} – Researcher at AIRi @ UTCN`;
 
-    return {
+    return pageMetadata({
       title: person.name,
       description,
-      openGraph: {
-        title: `${person.name} | AIRi @ UTCN`,
-        description,
-        ...(person.image ? { images: [{ url: person.image, alt: person.name }] } : {}),
-      },
-      alternates: canonical(`/people/${encodeURIComponent(slug)}`),
-    };
+      path: `/people/${encodeURIComponent(slug)}`,
+      image: person.image,
+      imageAlt: person.name,
+      type: "profile",
+      locale,
+    });
   } catch {
-    return { title: "Person", alternates: canonical(`/people/${encodeURIComponent(slug)}`) };
+    return pageMetadata({
+      title: "Person",
+      path: `/people/${encodeURIComponent(slug)}`,
+    });
   }
 }
 

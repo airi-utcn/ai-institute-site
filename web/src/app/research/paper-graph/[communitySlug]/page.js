@@ -1,4 +1,4 @@
-import { canonical } from "@/lib/metadata";
+import { pageMetadata } from "@/lib/metadata";
 import { notFound } from "next/navigation";
 import {
   getGraphMacros,
@@ -27,7 +27,11 @@ const sortMacros = (a, b) => {
 
 export async function generateMetadata({ params }) {
   const { communitySlug } = await params;
-  return { title: `ICIA – ${communitySlug}`, alternates: canonical(`/research/paper-graph/${encodeURIComponent(communitySlug)}`) };
+  return pageMetadata({
+    title: `ICIA – ${communitySlug}`,
+    description: "Explore AIRi research topics and publication connections in this research community graph.",
+    path: `/research/paper-graph/${encodeURIComponent(communitySlug)}`,
+  });
 }
 
 export default async function CommunityTopicsPage({ params }) {

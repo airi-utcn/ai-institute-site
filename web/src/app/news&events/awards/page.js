@@ -1,4 +1,4 @@
-import { canonical } from "@/lib/metadata";
+import { pageMetadata } from "@/lib/metadata";
 import { cookies } from "next/headers";
 import AwardsClient from "./awardsClient";
 import { getSingleType, getNewsArticles, transformNewsData } from "@/lib/strapi";
@@ -8,11 +8,12 @@ export async function generateMetadata() {
   const locale = cookieStore.get("NEXT_LOCALE")?.value || "en";
   const awardsPage = await getSingleType("awards-page", locale);
 
-  return {
+  return pageMetadata({
     title: awardsPage?.awardsTitle || "Awards",
     description: awardsPage?.awardsSubtitle || "Awards and recognitions received by AIRi researchers and teams at UTCN.",
-    alternates: canonical('/news&events/awards'),
-  };
+    path: '/news&events/awards',
+    locale,
+  });
 }
 
 export default async function AwardsPage() {

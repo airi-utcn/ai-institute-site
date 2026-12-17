@@ -1,9 +1,9 @@
-import { canonical } from "@/lib/metadata";
-export const metadata = {
+import { pageMetadata } from "@/lib/metadata";
+export const metadata = pageMetadata({
   title: "Research Departments",
   description: "Research departments and units within the Artificial Intelligence Research Institute at UTCN.",
-  alternates: canonical('/research/departments'),
-};
+  path: '/research/departments',
+});
 
 import { cookies } from "next/headers";
 import DepartmentsClient from "./DepartmentsClient";

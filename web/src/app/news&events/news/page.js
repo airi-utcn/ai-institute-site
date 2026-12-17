@@ -1,4 +1,4 @@
-import { canonical } from "@/lib/metadata";
+import { pageMetadata } from "@/lib/metadata";
 import { cookies } from "next/headers";
 import NewsClient from "./NewsClient";
 import { getNewsArticles, transformNewsData, getSingleType } from "@/lib/strapi";
@@ -8,11 +8,12 @@ export async function generateMetadata() {
   const locale = cookieStore.get("NEXT_LOCALE")?.value || "en";
   const newsPage = await getSingleType("news-page", locale);
 
-  return {
+  return pageMetadata({
     title: newsPage?.title || "News",
     description: newsPage?.subtitle || "Latest news and announcements from AIRi at the Technical University of Cluj-Napoca.",
-    alternates: canonical('/news&events/news'),
-  };
+    path: '/news&events/news',
+    locale,
+  });
 }
 
 export default async function NewsPage() {

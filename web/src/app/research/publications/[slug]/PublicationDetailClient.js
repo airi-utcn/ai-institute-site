@@ -77,7 +77,7 @@ export default function PublicationDetailClient({ publication }) {
 
         <div className="rounded-3xl border border-gray-200 dark:border-gray-800 bg-white/90 dark:bg-gray-950/80 shadow-xl p-8 md:p-10">
           <div className="flex flex-wrap items-center gap-3 text-xs uppercase tracking-wide font-semibold text-gray-500 dark:text-gray-400">
-            {year ? <span className="px-2 py-1 rounded-full bg-gray-100 dark:bg-gray-800">{year}</span> : null}
+            {year ? <span className="px-2 py-1 rounded-full bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-200">{year}</span> : null}
             {kind ? <span className="px-2 py-1 rounded-full bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300">{kind}</span> : null}
             {domain ? <span className="px-2 py-1 rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300">{domain}</span> : null}
             {slug ? <span className="px-2 py-1 rounded-full bg-purple-100 text-purple-700 dark:bg-purple-900/40 dark:text-purple-300">/{slug}</span> : null}

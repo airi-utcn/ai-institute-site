@@ -29,18 +29,18 @@ export default function PersonDetailPanel({
             <h2 className="text-lg font-semibold leading-tight">{node.name}</h2>
           </div>
           {node.title && (
-            <p className="mt-1 text-sm text-white/60">{node.title}</p>
+            <p className="mt-1 text-sm text-white/75">{node.title}</p>
           )}
           {subtypeLabel && (
-            <p className="mt-0.5 text-xs text-white/50">{subtypeLabel}</p>
+            <p className="mt-0.5 text-xs text-white/70">{subtypeLabel}</p>
           )}
           {node.departmentName && (
-            <p className="mt-0.5 text-xs text-white/40">{node.departmentName}</p>
+            <p className="mt-0.5 text-xs text-white/65">{node.departmentName}</p>
           )}
         </div>
         <button
           onClick={onClose}
-          className="rounded px-2 py-1 text-white/50 hover:bg-white/10 hover:text-white"
+          className="rounded px-2 py-1 text-white/70 hover:bg-white/10 hover:text-white"
           aria-label={ui?.close || "Close"}
         >
           ✕
@@ -121,7 +121,7 @@ function Stat({ label, value }) {
   return (
     <div className="rounded-md bg-white/5 py-2">
       <div className="text-xl font-semibold">{value}</div>
-      <div className="text-[10px] uppercase tracking-wide text-white/40">{label}</div>
+      <div className="text-[11px] uppercase tracking-wide text-white/65">{label}</div>
     </div>
   );
 }
@@ -129,7 +129,7 @@ function Stat({ label, value }) {
 function Section({ title, children }) {
   return (
     <div className="border-t border-white/10 p-5">
-      <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-white/40">
+      <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-white/65">
         {title}
       </h3>
       {children}

@@ -162,7 +162,7 @@ function ExecutiveMemberCard({ member, highlight = false }) {
       )}
 
       {person.email && (
-        <p className="text-[11px] text-gray-400 dark:text-gray-500 mt-auto pt-2 truncate w-full">
+        <p className="text-xs text-gray-500 dark:text-gray-400 mt-auto pt-2 truncate w-full">
           {person.email}
         </p>
       )}
@@ -405,7 +405,7 @@ export default function Client({ aboutData, teams = [] }) {
             <div className="text-center py-16 text-gray-500 dark:text-gray-400">
               <FaUsers className="w-12 h-12 mx-auto mb-3 opacity-30 text-primary-500" />
               <p className="text-base font-medium">Leadership information coming soon.</p>
-              <p className="text-xs text-gray-400 dark:text-gray-500 mt-1">
+              <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
                 Teams marked with category &quot;leadership&quot; in the administration panel will appear here.
               </p>
             </div>

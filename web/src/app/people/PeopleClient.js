@@ -738,7 +738,7 @@ export default function PeopleClient({
                 <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${
                   section === "people"
                     ? "bg-primary-50 dark:bg-primary-900/30 text-primary-700 dark:text-primary-300"
-                    : "bg-gray-200/70 dark:bg-gray-800 text-gray-500 dark:text-gray-400"
+                    : "bg-gray-200/70 dark:bg-gray-800 text-gray-700 dark:text-gray-300"
                 }`}>
                   {allPeopleFlat.length}
                 </span>
@@ -757,7 +757,7 @@ export default function PeopleClient({
                 <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${
                   section === "teams"
                     ? "bg-primary-50 dark:bg-primary-900/30 text-primary-700 dark:text-primary-300"
-                    : "bg-gray-200/70 dark:bg-gray-800 text-gray-500 dark:text-gray-400"
+                    : "bg-gray-200/70 dark:bg-gray-800 text-gray-700 dark:text-gray-300"
                 }`}>
                   {teams.length}
                 </span>
@@ -848,7 +848,7 @@ export default function PeopleClient({
                       className={`rounded-full px-1.5 py-0.5 text-xs font-semibold ${
                         isActive
                           ? "bg-primary-50 text-primary-700 dark:bg-primary-900/30 dark:text-primary-300"
-                          : "bg-gray-200/70 text-gray-500 dark:bg-gray-800 dark:text-gray-400"
+                          : "bg-gray-200/70 text-gray-700 dark:bg-gray-800 dark:text-gray-300"
                       }`}
                     >
                       {badgeCount}

@@ -384,7 +384,7 @@ export default function MediaClient({ mediaData }) {
                         <span>Open album</span>
                         <FaExternalLinkAlt className="w-3 h-3" />
                       </span>
-                      <span className="text-gray-400 dark:text-gray-500 font-normal">Flickr</span>
+                      <span className="text-gray-500 dark:text-gray-400 font-normal">Flickr</span>
                     </div>
                   </div>
                 </motion.article>
@@ -425,7 +425,7 @@ export default function MediaClient({ mediaData }) {
                       <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300">
                         {article.outlet}
                       </span>
-                      <span className="text-xs text-gray-400 dark:text-gray-500">{article.date}</span>
+                      <span className="text-xs text-gray-500 dark:text-gray-400">{article.date}</span>
                     </div>
 
                     <h3 className="font-bold text-base text-gray-900 dark:text-white leading-snug">

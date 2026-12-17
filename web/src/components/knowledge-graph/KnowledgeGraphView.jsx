@@ -694,7 +694,7 @@ export default function KnowledgeGraphView({
               <FaFilter />
               {ui.filters}
               {activeFilterCount > 0 && (
-                <span className="rounded-full bg-blue-600 px-1.5 text-[10px] font-bold text-white dark:bg-yellow-500 dark:text-slate-950">
+                <span className="rounded-full bg-blue-600 px-1.5 text-[11px] font-bold text-white dark:bg-yellow-500 dark:text-slate-950">
                   {activeFilterCount}
                 </span>
               )}
@@ -713,7 +713,7 @@ export default function KnowledgeGraphView({
                   aria-label={ui.clearScope}
                   title={ui.clearScope}
                 >
-                  <FaTimes className="text-[10px]" />
+                  <FaTimes className="text-[11px]" />
                 </button>
               )}
             </span>
@@ -926,7 +926,7 @@ export default function KnowledgeGraphView({
             {data?.truncated && (
               <span
                 title={ui.viewLimitedTitle}
-                className="text-[10px] font-medium text-amber-600 dark:text-amber-400"
+                className="text-[11px] font-medium text-amber-600 dark:text-amber-400"
               >
                 {ui.viewLimited}
               </span>
@@ -981,8 +981,8 @@ export default function KnowledgeGraphView({
               )}
 
               {(!data || nodes.length === 0) && (
-                <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 p-8 text-center text-sm text-white/50">
-                  <FaInfoCircle className="text-2xl text-white/30" />
+                <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 p-8 text-center text-sm text-white/70">
+                  <FaInfoCircle className="text-2xl text-white/70" />
                   {loading ? (
                     <p>{ui.loadingGraph}</p>
                   ) : (
@@ -1003,7 +1003,7 @@ export default function KnowledgeGraphView({
 
             <div className="pointer-events-none absolute left-4 top-3 z-10 hidden max-w-sm text-white/80 sm:block">
               <div className="text-sm font-semibold">{scopeLabel}</div>
-              <div className="text-[11px] text-white/45">
+              <div className="text-[11px] text-white/70">
                 {ui.dragHint}
               </div>
             </div>
@@ -1042,7 +1042,7 @@ export default function KnowledgeGraphView({
               </button>
               {showLegend && (
                 <div className="mt-2 w-56 rounded-md border border-white/10 bg-[#0b1220]/95 p-3 text-[11px] text-white/70 backdrop-blur">
-                  <div className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-white/35">
+                  <div className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-white/70">
                     {ui.legendNodes}
                   </div>
                   <ul className="space-y-1">
@@ -1062,7 +1062,7 @@ export default function KnowledgeGraphView({
                       </li>
                     ))}
                   </ul>
-                  <div className="mb-1 mt-3 text-[10px] font-semibold uppercase tracking-wide text-white/35">
+                  <div className="mb-1 mt-3 text-[11px] font-semibold uppercase tracking-wide text-white/70">
                     {ui.legendLinks}
                   </div>
                   <ul className="space-y-1">
@@ -1179,7 +1179,7 @@ function ResultList({ data, nodeById, onSelect, selectedId, ui }) {
                   <span className="line-clamp-2 min-w-0 text-sm font-medium text-gray-900 dark:text-gray-100">
                     {node.label}
                   </span>
-                  <span className="shrink-0 rounded bg-gray-100 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-gray-500 dark:bg-slate-800 dark:text-gray-400">
+                  <span className="shrink-0 rounded bg-gray-100 px-1.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-gray-500 dark:bg-slate-800 dark:text-gray-400">
                     {ui.types[node.type]?.singular ?? node.type}
                   </span>
                 </span>
@@ -1187,13 +1187,13 @@ function ResultList({ data, nodeById, onSelect, selectedId, ui }) {
                   {localizeNodeSubtitle(node, ui)}
                 </span>
                 {match.reason && (
-                  <span className="mt-0.5 block text-[10px] text-gray-400 dark:text-gray-500">
+                  <span className="mt-0.5 block text-[11px] text-gray-500 dark:text-gray-400">
                     {localizeMatchReason(match.reason, ui)}
                   </span>
                 )}
               </span>
               {node.flags && (
-                <span className="mt-1 flex shrink-0 flex-col items-end gap-1 text-[9px] font-semibold uppercase tracking-wide">
+                <span className="mt-1 flex shrink-0 flex-col items-end gap-1 text-[11px] font-semibold uppercase tracking-wide">
                   {node.flags.explicit && (
                     <span className="rounded bg-amber-100 px-1 py-0.5 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300">
                       {ui.flagLab}
@@ -1230,7 +1230,7 @@ function NodePanel({
     <aside className="absolute bottom-0 right-0 top-0 z-20 flex w-full max-w-sm flex-col overflow-y-auto border-l border-white/10 bg-[#0b1220]/95 text-white shadow-2xl backdrop-blur-sm">
       <div className="flex items-start justify-between gap-2 border-b border-white/10 p-4">
         <div className="min-w-0">
-          <div className="flex items-center gap-2 text-[10px] font-semibold uppercase tracking-wide text-white/40">
+          <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wide text-white/65">
             <MetaIcon aria-hidden="true" style={{ color: meta.color }} />
             {ui.types[node.type]?.singular ?? node.type}
           </div>
@@ -1238,10 +1238,10 @@ function NodePanel({
             {node.label}
           </h2>
           {node.subtitle && (
-            <p className="mt-1 text-xs text-white/55">{localizeNodeSubtitle(node, ui)}</p>
+            <p className="mt-1 text-xs text-white/75">{localizeNodeSubtitle(node, ui)}</p>
           )}
           {node.flags && (
-            <div className="mt-2 flex flex-wrap gap-1 text-[9px] font-semibold uppercase tracking-wide">
+            <div className="mt-2 flex flex-wrap gap-1 text-[11px] font-semibold uppercase tracking-wide">
               {node.flags.explicit && (
                 <span className="rounded bg-amber-500/15 px-1.5 py-0.5 text-amber-300">
                   {ui.panelExplicit}
@@ -1258,7 +1258,7 @@ function NodePanel({
         <button
           type="button"
           onClick={onClose}
-          className="rounded p-1.5 text-white/50 hover:bg-white/10 hover:text-white"
+          className="rounded p-1.5 text-white/70 hover:bg-white/10 hover:text-white"
           aria-label={ui.closeDetails}
         >
           <FaTimes />
@@ -1286,7 +1286,7 @@ function NodePanel({
       </div>
 
       {node.metrics?.degree > neighbors.length && (
-        <p className="border-b border-white/10 px-4 py-2 text-[11px] text-white/40">
+        <p className="border-b border-white/10 px-4 py-2 text-[11px] text-white/65">
           {formatGraphText(ui.connectionsFull, {
             degree: node.metrics.degree,
             shown: neighbors.length,
@@ -1340,7 +1340,7 @@ function NodePanel({
                       style={{ backgroundColor: neighborMeta.color }}
                     />
                     <span className="truncate">{neighbor.label}</span>
-                    <span className="ml-auto shrink-0 text-[10px] uppercase tracking-wide text-white/35">
+                    <span className="ml-auto shrink-0 text-[11px] uppercase tracking-wide text-white/70">
                       {ui.types[neighbor.type]?.singular ?? neighbor.type}
                     </span>
                   </button>
@@ -1357,7 +1357,7 @@ function NodePanel({
 function Section({ title, children }) {
   return (
     <section className="border-b border-white/10 p-4">
-      <h3 className="mb-2 text-[10px] font-semibold uppercase tracking-wide text-white/40">
+      <h3 className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-white/65">
         {title}
       </h3>
       {children}
@@ -1369,7 +1369,7 @@ function Stat({ label, value }) {
   return (
     <div>
       <div className="text-lg font-semibold text-white">{value}</div>
-      <div className="text-[10px] uppercase tracking-wide text-white/40">{label}</div>
+      <div className="text-[11px] uppercase tracking-wide text-white/65">{label}</div>
     </div>
   );
 }

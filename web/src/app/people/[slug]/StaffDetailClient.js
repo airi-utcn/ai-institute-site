@@ -22,7 +22,6 @@ import {
 } from '@/lib/publication';
 import { containerVariants, itemVariants } from '@/lib/animations';
 import RichMarkdown from '@/components/shared/RichMarkdown';
-import ExpandableMarkdown from '@/components/shared/ExpandableMarkdown';
 import TeamCard from '@/components/TeamCard';
 import ContentCard from '@/components/ContentCard';
 import PublicationCard from '@/components/publication/PublicationCard';

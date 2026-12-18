@@ -7,7 +7,7 @@ import {
   PUBLICATION_SORT_OPTIONS,
 } from './publicationQuery';
 import { getPreviewSession } from './preview-session';
-import { isProjectArchived } from './projectPhase';
+import { getProjectPhase, isProjectArchived } from './projectPhase';
 import { toPublicationSlug } from './slug';
 
 const isServer = typeof window === 'undefined';
@@ -3887,6 +3887,7 @@ export function transformTeamData(strapiTeams) {
 
     const projects = toArray(attributes.projects?.data ?? attributes.projects).map((proj) => {
       const pAttr = proj?.attributes ?? proj ?? {};
+      const phase = getProjectPhase(pAttr.startDate, pAttr.endDate).status;
       return {
         id: proj?.id ?? null,
         slug: pAttr.slug || '',
@@ -3894,6 +3895,7 @@ export function transformTeamData(strapiTeams) {
         abstract: pAttr.abstract || '',
         startDate: pAttr.startDate || null,
         endDate: pAttr.endDate || null,
+        phase: phase === 'unknown' ? '' : phase,
         isArchived: isProjectArchived(proj),
       };
     }).filter((p) => p.slug || p.title);
@@ -3908,7 +3910,6 @@ export function transformTeamData(strapiTeams) {
       subtitle: attributes.subtitle || '',
       category: attributes.category || 'research',
       displayOrder: attributes.displayOrder ?? 0,
-      type: attributes.type || '',
       department,
       laboratory,
       members,

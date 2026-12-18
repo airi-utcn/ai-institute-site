@@ -31,8 +31,8 @@ export default function PeopleTeamsSection({
       {hasTeams && (
         <div>
           <div className="flex items-center gap-2.5 mb-4">
-            <div className="p-2 rounded-lg bg-blue-50 dark:bg-blue-900/20 text-blue-600 dark:text-blue-400">
-              <FaUsers className="w-4 h-4" />
+            <div className="p-2 rounded-lg bg-primary-50 dark:bg-primary-900/20 text-primary-600 dark:text-primary-400">
+              <FaUsers className="w-4 h-4" aria-hidden="true" />
             </div>
             <h2 className="text-lg font-bold text-gray-900 dark:text-white">
               {teamsLabel}
@@ -59,7 +59,7 @@ export default function PeopleTeamsSection({
         <div>
           <div className="flex items-center gap-2.5 mb-4">
             <div className="p-2 rounded-lg bg-emerald-50 dark:bg-emerald-900/20 text-emerald-600 dark:text-emerald-400">
-              <FaUserTie className="w-4 h-4" />
+              <FaUserTie className="w-4 h-4" aria-hidden="true" />
             </div>
             <h2 className="text-lg font-bold text-gray-900 dark:text-white">
               {peopleLabel}
@@ -73,7 +73,7 @@ export default function PeopleTeamsSection({
             {independentPeople.map((person, index) => (
               <div
                 key={person.slug || index}
-                className="card p-2 rounded-xl hover:bg-gray-50 dark:hover:bg-gray-800/50 transition-colors"
+                className="card p-2 rounded-xl"
               >
                 <PersonChip
                   person={person}

@@ -193,6 +193,56 @@ test("marks citations unavailable for a server error when the cache is empty", a
   assert.ok(status.retryAt > Date.now());
 });
 
+test("marks citations unavailable when Scholar returns a blocked 200 page", async (t) => {
+  let cache = JSON.stringify({ updatedAt: 0, data: {} });
+  t.mock.method(fs, "existsSync", () => true);
+  t.mock.method(fs, "readFileSync", () => cache);
+  t.mock.method(fs, "writeFileSync", (_path, data) => {
+    cache = data;
+  });
+  t.mock.method(globalThis, "fetch", async () =>
+    new Response("<html>captcha</html>", {
+      status: 200,
+      headers: { "content-type": "text/html" },
+    })
+  );
+
+  const [person] = await attachScholarCitationCounts([
+    { slug: "researcher", scholarId: "Abc_123-X" },
+  ]);
+
+  assert.equal(person.scholarCitationCount, 0);
+  const parsed = JSON.parse(cache);
+  assert.equal(parsed.lastErrorStatus, 200);
+  assert.equal(Object.keys(parsed.data).length, 0);
+  const status = getScholarCitationStatus();
+  assert.equal(status.unavailable, true);
+  assert.equal(status.lastErrorStatus, 200);
+  assert.ok(status.retryAt > Date.now());
+});
+
+test("marks citations unavailable when the network fails with an empty cache", async (t) => {
+  let cache = JSON.stringify({ updatedAt: 0, data: {} });
+  t.mock.method(fs, "existsSync", () => true);
+  t.mock.method(fs, "readFileSync", () => cache);
+  t.mock.method(fs, "writeFileSync", (_path, data) => {
+    cache = data;
+  });
+  t.mock.method(globalThis, "fetch", async () => {
+    throw new Error("network unavailable");
+  });
+
+  const [person] = await attachScholarCitationCounts([
+    { slug: "researcher", scholarId: "Abc_123-X" },
+  ]);
+
+  assert.equal(person.scholarCitationCount, 0);
+  const status = getScholarCitationStatus();
+  assert.equal(status.unavailable, true);
+  assert.equal(status.lastErrorStatus, 0);
+  assert.ok(status.retryAt > Date.now());
+});
+
 test("shares one refresh between concurrent requests", async (t) => {
   let cache = JSON.stringify({ updatedAt: 0, data: {} });
   t.mock.method(fs, "existsSync", () => true);

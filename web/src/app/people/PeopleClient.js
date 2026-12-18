@@ -44,6 +44,7 @@ import {
   getMatchesByTab,
   getSortValues,
   getSubtypeOptionsForTab,
+  isCitationSort,
   isSortAvailable,
   resolveSort,
   sortPeople,
@@ -500,6 +501,7 @@ export default function PeopleClient({
     subtypeOptions.find((option) => option.value === subtype)?.label || "";
 
   const sortValues = getSortValues(tab);
+  const tabSupportsCitationSort = sortValues.some((value) => isCitationSort(value));
   const citationsAvailable = !scholarCitationStatus?.unavailable;
   const effectiveSort = resolveSort(tab, sort, { citationsAvailable });
   const sortLabels = {
@@ -840,7 +842,9 @@ export default function PeopleClient({
             />
             <p>
               {ui.citationsUnavailable}
-              {view === "cards" ? ` ${ui.citationsSortFallback}` : ""}
+              {view === "cards" && tabSupportsCitationSort
+                ? ` ${ui.citationsSortFallback}`
+                : ""}
             </p>
           </div>
         )}

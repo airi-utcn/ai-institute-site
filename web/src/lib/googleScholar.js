@@ -327,9 +327,10 @@ async function refreshScholarCounts(toFetch, cache) {
       if (result.count === null) {
         failures += 1;
 
-        if (result.status !== 200) {
-          lastErrorStatus = result.status;
-        }
+        // Keep the HTTP status of the failed attempt, including 200 for
+        // blocked/captcha pages with unparseable markup and 0 for network
+        // errors, so the UI can warn when no citation data is available.
+        lastErrorStatus = result.status;
 
         if (result.status === 429) {
           rateLimited = true;
@@ -435,10 +436,11 @@ async function ensureCitationCache(uniqueUrls) {
 
 /**
  * Reports whether citation data is unavailable to the UI: the cache must have
- * no previous results and the last Scholar attempt must have received a
- * non-200 response (or network failure) that is still in its retry window.
- * Reads the same file cache used by attachScholarCitationCounts so no extra
- * Scholar request is made.
+ * no previous results and the last Scholar attempt must have failed (HTTP
+ * error, blocked/captcha page, or network failure) and still be in its retry
+ * window. Reads the same file cache used by attachScholarCitationCounts so no
+ * extra Scholar request is made. `lastErrorStatus` is the HTTP status of the
+ * failure (0 for a network error, 200 for an unparseable/captcha page).
  *
  * @returns {{ unavailable: boolean, lastErrorStatus: number | null, retryAt: number | null }}
  */

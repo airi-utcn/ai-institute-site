@@ -42,38 +42,66 @@ const MAX_RATE_LIMIT_BACKOFF_MS = 24 * 60 * 60 * 1000; // 24 hours
  * @returns {{
  *   updatedAt: number,
  *   nextAttemptAt: number,
+ *   lastErrorStatus: number | null,
  *   data: Record<string, number>
  * }}
  */
 function readCache() {
   try {
     if (!fs.existsSync(CACHE_FILE)) {
-      return { updatedAt: 0, nextAttemptAt: 0, data: {} };
+      return {
+        updatedAt: 0,
+        nextAttemptAt: 0,
+        lastErrorStatus: null,
+        data: {},
+      };
     }
     const parsed = JSON.parse(fs.readFileSync(CACHE_FILE, "utf-8"));
+    const rawErrorStatus = parsed?.lastErrorStatus;
     return {
       updatedAt: Number(parsed?.updatedAt) || 0,
       nextAttemptAt: Number(parsed?.nextAttemptAt) || 0,
+      lastErrorStatus:
+        typeof rawErrorStatus === "number" && Number.isFinite(rawErrorStatus)
+          ? rawErrorStatus
+          : null,
       data:
         parsed?.data && typeof parsed.data === "object" && !Array.isArray(parsed.data)
           ? parsed.data
           : {},
     };
   } catch {
-    return { updatedAt: 0, nextAttemptAt: 0, data: {} };
+    return {
+      updatedAt: 0,
+      nextAttemptAt: 0,
+      lastErrorStatus: null,
+      data: {},
+    };
   }
 }
 
-/** @param {{ updatedAt?: number, nextAttemptAt?: number, data: Record<string, number> }} cache */
-function writeCache({ updatedAt = Date.now(), nextAttemptAt = 0, data = {} } = {}) {
+/** @param {{ updatedAt?: number, nextAttemptAt?: number, lastErrorStatus?: number | null, data: Record<string, number> }} cache */
+function writeCache({
+  updatedAt = Date.now(),
+  nextAttemptAt = 0,
+  lastErrorStatus = null,
+  data = {},
+} = {}) {
   try {
     if (!fs.existsSync(CACHE_DIR)) fs.mkdirSync(CACHE_DIR, { recursive: true });
+    const normalizedErrorStatus =
+      lastErrorStatus === null || lastErrorStatus === undefined
+        ? null
+        : Number(lastErrorStatus);
     fs.writeFileSync(
       CACHE_FILE,
       JSON.stringify(
         {
           updatedAt: Number.isFinite(Number(updatedAt)) ? Number(updatedAt) : Date.now(),
           nextAttemptAt: Number(nextAttemptAt) || 0,
+          lastErrorStatus: Number.isFinite(normalizedErrorStatus)
+            ? normalizedErrorStatus
+            : null,
           data,
         },
         null,
@@ -272,7 +300,7 @@ let refreshInFlight = null;
  * cache. Returns nothing; `ensureCitationCache` re-reads the cache afterwards.
  *
  * @param {string[]} toFetch
- * @param {{ updatedAt: number, nextAttemptAt: number, data: Record<string, number> }} cache
+ * @param {{ updatedAt: number, nextAttemptAt: number, lastErrorStatus: number | null, data: Record<string, number> }} cache
  */
 async function refreshScholarCounts(toFetch, cache) {
   const freshData = { ...cache.data };
@@ -282,6 +310,7 @@ async function refreshScholarCounts(toFetch, cache) {
   let attempted = 0;
   let stoppedEarly = false;
   let nextAttemptAt = 0;
+  let lastErrorStatus = null;
   let rateLimited = false;
   const startedAt = Date.now();
 
@@ -297,6 +326,11 @@ async function refreshScholarCounts(toFetch, cache) {
     for (const { url, result } of results) {
       if (result.count === null) {
         failures += 1;
+
+        // Keep the HTTP status of the failed attempt, including 200 for
+        // blocked/captcha pages with unparseable markup and 0 for network
+        // errors, so the UI can warn when no citation data is available.
+        lastErrorStatus = result.status;
 
         if (result.status === 429) {
           rateLimited = true;
@@ -338,6 +372,7 @@ async function refreshScholarCounts(toFetch, cache) {
     // becomes eligible again after `nextAttemptAt`.
     updatedAt: successes > 0 ? Date.now() : cache.updatedAt,
     nextAttemptAt,
+    lastErrorStatus,
     data: freshData,
   });
 
@@ -397,6 +432,31 @@ async function ensureCitationCache(uniqueUrls) {
   }
 
   return readCache();
+}
+
+/**
+ * Reports whether citation data is unavailable to the UI: the cache must have
+ * no previous results and the last Scholar attempt must have failed (HTTP
+ * error, blocked/captcha page, or network failure) and still be in its retry
+ * window. Reads the same file cache used by attachScholarCitationCounts so no
+ * extra Scholar request is made. `lastErrorStatus` is the HTTP status of the
+ * failure (0 for a network error, 200 for an unparseable/captcha page).
+ *
+ * @returns {{ unavailable: boolean, lastErrorStatus: number | null, retryAt: number | null }}
+ */
+export function getScholarCitationStatus() {
+  const cache = readCache();
+  const now = Date.now();
+  const cacheIsEmpty = Object.keys(cache.data).length === 0;
+  const hasErrorStatus = cache.lastErrorStatus !== null;
+  const retryActive = cache.nextAttemptAt > now;
+  const unavailable = cacheIsEmpty && hasErrorStatus && retryActive;
+
+  return {
+    unavailable,
+    lastErrorStatus: cache.lastErrorStatus,
+    retryAt: unavailable ? cache.nextAttemptAt : null,
+  };
 }
 
 /**

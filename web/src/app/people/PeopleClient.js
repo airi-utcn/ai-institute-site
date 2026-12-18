@@ -11,6 +11,7 @@ import {
 import { motion } from "framer-motion";
 import {
   FaBuilding,
+  FaExclamationTriangle,
   FaSearch,
   FaTimes,
   FaSortAmountDown,
@@ -43,7 +44,9 @@ import {
   getMatchesByTab,
   getSortValues,
   getSubtypeOptionsForTab,
-  isSortValid,
+  isCitationSort,
+  isSortAvailable,
+  resolveSort,
   sortPeople,
 } from "./peopleFilters";
 import {
@@ -229,6 +232,7 @@ export default function PeopleClient({
   pageData,
   graphNodes = [],
   graphLinks = [],
+  scholarCitationStatus = { unavailable: false, lastErrorStatus: null, retryAt: null },
   initialFilters = {},
 }) {
   const locale = useLocale();
@@ -497,12 +501,18 @@ export default function PeopleClient({
     subtypeOptions.find((option) => option.value === subtype)?.label || "";
 
   const sortValues = getSortValues(tab);
-  const effectiveSort = isSortValid(tab, sort) ? sort : getDefaultSort(tab);
+  const tabSupportsCitationSort = sortValues.some((value) => isCitationSort(value));
+  const citationsAvailable = !scholarCitationStatus?.unavailable;
+  const effectiveSort = resolveSort(tab, sort, { citationsAvailable });
   const sortLabels = {
     "name-asc": ui.nameAsc,
     "name-desc": ui.nameDesc,
-    "most-citations": ui.citationsDesc,
-    "least-citations": ui.citationsAsc,
+    "most-citations": isSortAvailable("most-citations", citationsAvailable)
+      ? ui.citationsDesc
+      : ui.citationsDescUnavailable,
+    "least-citations": isSortAvailable("least-citations", citationsAvailable)
+      ? ui.citationsAsc
+      : ui.citationsAscUnavailable,
   };
 
   const displayedPeople = useMemo(
@@ -821,6 +831,24 @@ export default function PeopleClient({
           </div>
         </motion.header>
 
+        {section === "people" && !citationsAvailable && (
+          <div
+            role="status"
+            className="mb-5 flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-800/70 dark:bg-amber-950/30 dark:text-amber-200"
+          >
+            <FaExclamationTriangle
+              className="mt-0.5 h-4 w-4 shrink-0"
+              aria-hidden="true"
+            />
+            <p>
+              {ui.citationsUnavailable}
+              {view === "cards" && tabSupportsCitationSort
+                ? ` ${ui.citationsSortFallback}`
+                : ""}
+            </p>
+          </div>
+        )}
+
         {/* Sticky workspace toolbar: primary filters stay reachable on long lists. */}
         {!isGraphMode && (
           <div className="sticky top-16 z-30 -mx-6 mb-5 border-b border-gray-100 bg-white/95 px-6 py-3 backdrop-blur-sm dark:border-gray-800 dark:bg-gray-900/95 sm:-mx-8 sm:px-8 lg:-mx-10 lg:px-10">
@@ -959,7 +987,11 @@ export default function PeopleClient({
                       className="input w-full cursor-pointer bg-white py-2.5 pl-9 pr-8 text-sm dark:bg-gray-800 sm:w-auto"
                     >
                       {sortValues.map((value) => (
-                        <option key={value} value={value}>
+                        <option
+                          key={value}
+                          value={value}
+                          disabled={!isSortAvailable(value, citationsAvailable)}
+                        >
                           {sortLabels[value]}
                         </option>
                       ))}

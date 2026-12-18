@@ -75,6 +75,11 @@ const UI = {
     nameDesc: "Name: Z to A",
     citationsDesc: "Citations: High to Low",
     citationsAsc: "Citations: Low to High",
+    citationsDescUnavailable: "Citations: High to Low (unavailable)",
+    citationsAscUnavailable: "Citations: Low to High (unavailable)",
+    citationsUnavailable:
+      "Google Scholar is temporarily unavailable or rate-limiting citation requests. Citation data is unavailable right now; please try again later.",
+    citationsSortFallback: "Citation sorting is disabled and people are sorted A–Z.",
     formerResearcher: "Former Researcher",
     visitPeriod: "Visit period",
     graphShowing: "Showing {count} of {total} people",
@@ -190,6 +195,12 @@ const UI = {
     nameDesc: "Nume: Z–A",
     citationsDesc: "Citări: descrescător",
     citationsAsc: "Citări: crescător",
+    citationsDescUnavailable: "Citări: descrescător (indisponibil)",
+    citationsAscUnavailable: "Citări: crescător (indisponibil)",
+    citationsUnavailable:
+      "Google Scholar este temporar indisponibil sau limitează cererile de citări. Datele despre citări sunt indisponibile acum; vă rugăm să încercați mai târziu.",
+    citationsSortFallback:
+      "Sortarea după citări este dezactivată, iar persoanele sunt sortate A–Z.",
     formerResearcher: "Cercetător fost",
     visitPeriod: "Perioada vizitei",
     graphShowing: "Se afișează {count} din {total} persoane",

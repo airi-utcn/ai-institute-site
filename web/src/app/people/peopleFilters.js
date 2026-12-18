@@ -44,6 +44,7 @@ export const DEFAULT_SORT_BY_TAB = {
 };
 
 const citationSortTabs = new Set(["all", "researcher", "former"]);
+const citationSortIds = new Set(["most-citations", "least-citations"]);
 
 import { normalizeSearchText, parseSearchTerms } from "../../lib/searchText.js";
 
@@ -300,8 +301,25 @@ export function getDefaultSort(tab) {
   return DEFAULT_SORT_BY_TAB[tab] || "name-asc";
 }
 
+export function isCitationSort(sort) {
+  return citationSortIds.has(sort);
+}
+
+export function isSortAvailable(sort, citationsAvailable = true) {
+  return citationsAvailable !== false || !isCitationSort(sort);
+}
+
 export function isSortValid(tab, sort) {
   return getSortValues(tab).includes(sort);
+}
+
+export function resolveSort(tab, sort, { citationsAvailable = true } = {}) {
+  if (isSortValid(tab, sort) && isSortAvailable(sort, citationsAvailable)) {
+    return sort;
+  }
+
+  const fallback = getDefaultSort(tab);
+  return isSortAvailable(fallback, citationsAvailable) ? fallback : "name-asc";
 }
 
 export { getCitationCount };

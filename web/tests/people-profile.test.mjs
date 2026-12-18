@@ -15,6 +15,7 @@ import {
   normalizeProfileUrl,
 } from "../src/lib/profileLinks.js";
 import { getStaffProfileUi } from "../src/lib/staffProfileUi.js";
+import { getPeopleUi } from "../src/lib/peopleUi.js";
 import { getTeamUi, normalizeTeamMarkdown } from "../src/lib/teamUi.js";
 import { getPublicationSourceLabel } from "../src/lib/publication.js";
 
@@ -91,6 +92,25 @@ test("profile publication source labels are friendly and localized", () => {
   assert.equal(getPublicationSourceLabel("openAlexAutomated", "W123", "en"), "Auto-imported");
   assert.equal(getPublicationSourceLabel("manual", null, "ro"), "Selectate de AIRi");
   assert.equal(getPublicationSourceLabel("openAlexAutomated", "W123", "ro"), "Importate automat");
+});
+
+test("people UI shows the Scholar rate-limit warning and disabled citation labels", () => {
+  const en = getPeopleUi("en");
+  const ro = getPeopleUi("ro");
+
+  assert.equal(en.citationsDescUnavailable, "Citations: High to Low (unavailable)");
+  assert.equal(en.citationsAscUnavailable, "Citations: Low to High (unavailable)");
+  assert.match(en.citationsUnavailable, /Google Scholar/);
+  assert.match(en.citationsUnavailable, /temporarily unavailable/);
+  assert.equal(en.citationsSortFallback, "Citation sorting is disabled and people are sorted A–Z.");
+  assert.equal(ro.citationsDescUnavailable, "Citări: descrescător (indisponibil)");
+  assert.equal(ro.citationsAscUnavailable, "Citări: crescător (indisponibil)");
+  assert.match(ro.citationsUnavailable, /Google Scholar/);
+  assert.match(ro.citationsUnavailable, /temporar indisponibil/);
+  assert.equal(
+    ro.citationsSortFallback,
+    "Sortarea după citări este dezactivată, iar persoanele sunt sortate A–Z."
+  );
 });
 
 test("team card labels fall back to localized strings", () => {

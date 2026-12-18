@@ -231,7 +231,7 @@ export default function PeopleClient({
   pageData,
   graphNodes = [],
   graphLinks = [],
-  scholarCitationStatus = { rateLimited: false, retryAt: null },
+  scholarCitationStatus = { unavailable: false, lastErrorStatus: null, retryAt: null },
   initialFilters = {},
 }) {
   const locale = useLocale();
@@ -500,7 +500,7 @@ export default function PeopleClient({
     subtypeOptions.find((option) => option.value === subtype)?.label || "";
 
   const sortValues = getSortValues(tab);
-  const citationsAvailable = !scholarCitationStatus?.rateLimited;
+  const citationsAvailable = !scholarCitationStatus?.unavailable;
   const effectiveSort = resolveSort(tab, sort, { citationsAvailable });
   const sortLabels = {
     "name-asc": ui.nameAsc,
@@ -839,7 +839,7 @@ export default function PeopleClient({
               aria-hidden="true"
             />
             <p>
-              {ui.citationsRateLimited}
+              {ui.citationsUnavailable}
               {view === "cards" ? ` ${ui.citationsSortFallback}` : ""}
             </p>
           </div>

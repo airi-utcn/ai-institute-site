@@ -100,13 +100,13 @@ test("people UI shows the Scholar rate-limit warning and disabled citation label
 
   assert.equal(en.citationsDescUnavailable, "Citations: High to Low (unavailable)");
   assert.equal(en.citationsAscUnavailable, "Citations: Low to High (unavailable)");
-  assert.match(en.citationsRateLimited, /Google Scholar/);
-  assert.match(en.citationsRateLimited, /rate-limiting/);
+  assert.match(en.citationsUnavailable, /Google Scholar/);
+  assert.match(en.citationsUnavailable, /temporarily unavailable/);
   assert.equal(en.citationsSortFallback, "Citation sorting is disabled and people are sorted A–Z.");
   assert.equal(ro.citationsDescUnavailable, "Citări: descrescător (indisponibil)");
   assert.equal(ro.citationsAscUnavailable, "Citări: crescător (indisponibil)");
-  assert.match(ro.citationsRateLimited, /Google Scholar/);
-  assert.match(ro.citationsRateLimited, /limitează temporar/);
+  assert.match(ro.citationsUnavailable, /Google Scholar/);
+  assert.match(ro.citationsUnavailable, /temporar indisponibil/);
   assert.equal(
     ro.citationsSortFallback,
     "Sortarea după citări este dezactivată, iar persoanele sunt sortate A–Z."

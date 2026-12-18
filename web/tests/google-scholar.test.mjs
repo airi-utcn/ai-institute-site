@@ -64,7 +64,8 @@ test("fetches the corrected profile despite a cached zero for the old lookup", a
   assert.equal(fetchProfile.mock.callCount(), 1);
   assert.equal(fetchProfile.mock.calls[0].arguments[0], profileUrl);
   assert.deepEqual(getScholarCitationStatus(), {
-    rateLimited: false,
+    unavailable: false,
+    lastErrorStatus: null,
     retryAt: null,
   });
 });
@@ -130,10 +131,11 @@ test("pauses refreshes after a 429 and keeps the previous count", async (t) => {
   const parsed = JSON.parse(cache);
   assert.equal(parsed.data[profileUrl], 42);
   assert.ok(parsed.nextAttemptAt > Date.now() + 60 * 60 * 1000);
-  assert.ok(parsed.rateLimitedUntil > Date.now() + 60 * 60 * 1000);
+  assert.equal(parsed.lastErrorStatus, 429);
   const status = getScholarCitationStatus();
-  assert.equal(status.rateLimited, true);
-  assert.equal(status.retryAt, parsed.rateLimitedUntil);
+  assert.equal(status.unavailable, false);
+  assert.equal(status.lastErrorStatus, 429);
+  assert.equal(status.retryAt, null);
   const callsAfter429 = fetchProfile.mock.callCount();
 
   const [second] = await attachScholarCitationCounts([
@@ -142,6 +144,53 @@ test("pauses refreshes after a 429 and keeps the previous count", async (t) => {
 
   assert.equal(second.scholarCitationCount, 0);
   assert.equal(fetchProfile.mock.callCount(), callsAfter429);
+});
+
+test("marks citations unavailable when the cache is empty and Scholar returns a non-200 status", async (t) => {
+  let cache = JSON.stringify({ updatedAt: 0, data: {} });
+  t.mock.method(fs, "existsSync", () => true);
+  t.mock.method(fs, "readFileSync", () => cache);
+  t.mock.method(fs, "writeFileSync", (_path, data) => {
+    cache = data;
+  });
+  t.mock.method(globalThis, "fetch", async () =>
+    new Response("", { status: 429, headers: { "retry-after": "7200" } })
+  );
+
+  const [person] = await attachScholarCitationCounts([
+    { slug: "researcher", scholarId: "Abc_123-X" },
+  ]);
+
+  assert.equal(person.scholarCitationCount, 0);
+  const parsed = JSON.parse(cache);
+  assert.equal(parsed.lastErrorStatus, 429);
+  assert.equal(Object.keys(parsed.data).length, 0);
+  const status = getScholarCitationStatus();
+  assert.equal(status.unavailable, true);
+  assert.equal(status.lastErrorStatus, 429);
+  assert.ok(status.retryAt > Date.now() + 60 * 60 * 1000);
+});
+
+test("marks citations unavailable for a server error when the cache is empty", async (t) => {
+  let cache = JSON.stringify({ updatedAt: 0, data: {} });
+  t.mock.method(fs, "existsSync", () => true);
+  t.mock.method(fs, "readFileSync", () => cache);
+  t.mock.method(fs, "writeFileSync", (_path, data) => {
+    cache = data;
+  });
+  t.mock.method(globalThis, "fetch", async () =>
+    new Response("server error", { status: 503 })
+  );
+
+  const [person] = await attachScholarCitationCounts([
+    { slug: "researcher", scholarId: "Abc_123-X" },
+  ]);
+
+  assert.equal(person.scholarCitationCount, 0);
+  const status = getScholarCitationStatus();
+  assert.equal(status.unavailable, true);
+  assert.equal(status.lastErrorStatus, 503);
+  assert.ok(status.retryAt > Date.now());
 });
 
 test("shares one refresh between concurrent requests", async (t) => {

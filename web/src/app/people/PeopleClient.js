@@ -8,22 +8,17 @@ import {
   useMemo,
   useRef,
 } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion } from "framer-motion";
 import {
+  FaBuilding,
   FaSearch,
   FaTimes,
   FaSortAmountDown,
-  FaFlask,
   FaUserTie,
-  FaGraduationCap,
-  FaGlobe,
-  FaHandshake,
-  FaTrophy,
   FaUsers,
-  FaUserClock,
   FaProjectDiagram,
 } from "react-icons/fa";
-import TeamCard from "@/components/TeamCard";
+import TeamDirectory from "@/components/TeamDirectory";
 import { EmptyState } from "@/components/shared/States";
 import Pagination from "@/components/shared/Pagination";
 import { StretchedLink } from "@/components/shared/StretchedLink";
@@ -49,9 +44,14 @@ import {
   getSortValues,
   getSubtypeOptionsForTab,
   isSortValid,
-  normalizeSearchText,
   sortPeople,
 } from "./peopleFilters";
+import {
+  DEFAULT_TEAM_SORT,
+  filterTeams,
+  getTeamDepartmentFacets,
+  getTeamKey,
+} from "./teamFilters";
 import { usePeopleUrlState } from "./usePeopleUrlState";
 
 const PEOPLE_PAGE_SIZE = 24;
@@ -235,7 +235,8 @@ export default function PeopleClient({
   const ui = useMemo(() => getPeopleUi(locale), [locale]);
   // Persisted per history entry so browser Back/Forward restores the view.
   const [filters, setFilters] = usePeopleUrlState(initialFilters);
-  const { section, tab, subtype, query, view, sort } = filters;
+  const { section, tab, subtype, query, view, sort, team, teamDept, teamSort } =
+    filters;
   const deferredQuery = useDeferredValue(query);
 
   // The raw scroll offset is unreliable when the list, filters, or images
@@ -555,22 +556,19 @@ export default function PeopleClient({
 
   const displayedTeams = useMemo(() => {
     if (section !== "teams") return [];
-    const terms = deferredQuery
-      .toLowerCase()
-      .normalize("NFD")
-      .replace(/[\u0300-\u036f]/g, "")
-      .split(/\s+/)
-      .filter(Boolean);
-    if (!terms.length) return teams;
-
-    return teams.filter((t) => {
-      const memberNames = (t.members || []).map((m) => m.person?.name || m.name || "").join(" ");
-      const projectTitles = (t.projects || []).map((p) => p.title || "").join(" ");
-      const deptName = t.department?.name || "";
-      const haystack = normalizeSearchText([t.name, t.description, deptName, memberNames, projectTitles].join(" "));
-      return terms.every((term) => haystack.includes(term));
+    return filterTeams(teams, {
+      query: deferredQuery,
+      department: teamDept,
+      sort: teamSort,
+      locale,
     });
-  }, [teams, section, deferredQuery]);
+  }, [teams, section, deferredQuery, teamDept, teamSort, locale]);
+
+  const teamDepartments = useMemo(
+    () => getTeamDepartmentFacets(teams, locale),
+    [teams, locale]
+  );
+  const effectiveTeamSort = teamSort || DEFAULT_TEAM_SORT;
 
   const isSearching = deferredQuery.trim().length > 0;
   const visibleTabOptions = tabOptions.filter((option) => {
@@ -612,6 +610,8 @@ export default function PeopleClient({
 
   const hasPeopleFilters =
     tab !== "all" || Boolean(subtype) || query.trim().length > 0;
+  const hasTeamFilters =
+    query.trim().length > 0 || Boolean(teamDept) || Boolean(teamSort);
 
   const searchPlaceholder =
     section === "teams"
@@ -665,7 +665,29 @@ export default function PeopleClient({
     setFilters({ sort: event.target.value }, { push: false });
   };
 
+  const handleTeamDepartmentChange = (event) => {
+    setFilters({ teamDept: event.target.value, team: "" }, { push: true });
+  };
+
+  const handleTeamSortChange = (event) => {
+    setFilters({ teamSort: event.target.value }, { push: false });
+  };
+
+  const handleToggleTeam = (teamKey) => {
+    setFilters({ team: team === teamKey ? "" : teamKey }, { push: false });
+  };
+
+  useEffect(() => {
+    if (section !== "teams" || !team) return;
+    if (displayedTeams.some((item) => getTeamKey(item) === team)) return;
+    setFilters({ team: "" }, { push: false });
+  }, [section, team, displayedTeams, setFilters]);
+
   const clearFilters = () => {
+    if (section === "teams") {
+      setFilters({ query: "", teamDept: "", teamSort: "" }, { push: true });
+      return;
+    }
     setFilters(
       { tab: "all", subtype: "", query: "", sort: getDefaultSort("all") },
       { push: true }
@@ -845,12 +867,65 @@ export default function PeopleClient({
               )}
             </div>
 
-            {section === "people" && view === "cards" && sortValues.length > 1 && (
-              <div className="flex shrink-0 items-center gap-2 self-end sm:self-auto">
-                <label htmlFor="people-sort" className="sr-only">
-                  {ui.sortBy}
-                </label>
-                <div className="relative">
+            <div className="flex w-full items-center gap-2 sm:w-auto sm:shrink-0">
+              {section === "teams" && (
+                <>
+                  <div className="relative min-w-0 flex-1 sm:w-52 sm:flex-none">
+                    <label htmlFor="team-department" className="sr-only">
+                      {ui.departmentFilter}
+                    </label>
+                    <FaBuilding
+                      className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-primary-600 dark:text-accent-400"
+                      aria-hidden="true"
+                    />
+                    <select
+                      id="team-department"
+                      value={teamDept}
+                      onChange={handleTeamDepartmentChange}
+                      className="input w-full cursor-pointer bg-white py-2.5 pl-9 pr-3 text-sm dark:bg-gray-800 sm:w-52"
+                    >
+                      <option value="">
+                        {ui.allDepartments} ({teams.length})
+                      </option>
+                      {teamDepartments.map((department) => (
+                        <option key={department.value} value={department.value}>
+                          {department.label} ({department.count})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="relative min-w-0 flex-1 sm:w-52 sm:flex-none">
+                    <label htmlFor="team-sort" className="sr-only">
+                      {ui.sortBy}
+                    </label>
+                    <FaSortAmountDown
+                      className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-primary-600 dark:text-accent-400"
+                      aria-hidden="true"
+                    />
+                    <select
+                      id="team-sort"
+                      value={effectiveTeamSort}
+                      onChange={handleTeamSortChange}
+                      className="input w-full cursor-pointer bg-white py-2.5 pl-9 pr-3 text-sm dark:bg-gray-800 sm:w-52"
+                    >
+                      <option value="name-asc">{ui.nameAsc}</option>
+                      <option value="name-desc">{ui.nameDesc}</option>
+                      <option value="members-desc">
+                        {ui.teamSortMembersDesc}
+                      </option>
+                      <option value="projects-desc">
+                        {ui.teamSortProjectsDesc}
+                      </option>
+                    </select>
+                  </div>
+                </>
+              )}
+
+              {section === "people" && view === "cards" && sortValues.length > 1 && (
+                <div className="relative flex-1 sm:flex-none">
+                  <label htmlFor="people-sort" className="sr-only">
+                    {ui.sortBy}
+                  </label>
                   <FaSortAmountDown
                     className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-primary-600 dark:text-accent-400"
                     aria-hidden="true"
@@ -859,7 +934,7 @@ export default function PeopleClient({
                     id="people-sort"
                     value={effectiveSort}
                     onChange={handleSortChange}
-                    className="input w-auto cursor-pointer bg-white py-2.5 pl-9 pr-8 text-sm dark:bg-gray-800"
+                    className="input w-full cursor-pointer bg-white py-2.5 pl-9 pr-8 text-sm dark:bg-gray-800 sm:w-auto"
                   >
                     {sortValues.map((value) => (
                       <option key={value} value={value}>
@@ -868,8 +943,8 @@ export default function PeopleClient({
                     ))}
                   </select>
                 </div>
-              </div>
-            )}
+              )}
+            </div>
           </div>
         </div>
 
@@ -881,60 +956,60 @@ export default function PeopleClient({
         {/* ─── TEAMS SECTION ─── */}
         {section === "teams" && (
           <>
-            {deferredQuery && (
-              <motion.p className="text-center text-muted text-sm mb-6" initial={false} animate={{ opacity: 1 }}>
-                {formatUi(
-                  displayedTeams.length === 1 ? ui.teamFoundOne : ui.teamsFound,
-                  { count: displayedTeams.length, query: deferredQuery }
-                )}
-              </motion.p>
-            )}
-
-            <AnimatePresence mode="wait">
-              {displayedTeams.length === 0 ? (
-                <motion.div
-                  key="empty-teams"
-                  initial={false}
-                  animate={{ opacity: 1 }}
-                  exit={{ opacity: 0 }}
+            <motion.div
+              ref={resultsRef}
+              className="mb-4 flex scroll-mt-44 flex-wrap items-center justify-between gap-2"
+              initial={false}
+              animate={{ opacity: 1 }}
+              transition={{ delay: 0.2 }}
+            >
+              <p className="text-sm text-muted" aria-live="polite">
+                {displayedTeams.length === teams.length
+                  ? formatUi(ui.teamsSummaryAll, { count: teams.length })
+                  : formatUi(ui.teamsSummary, {
+                      shown: displayedTeams.length,
+                      total: teams.length,
+                    })}
+              </p>
+              {hasTeamFilters && (
+                <button
+                  type="button"
+                  onClick={clearFilters}
+                  className="text-xs font-medium text-primary-600 underline hover:text-primary-700 dark:text-primary-400 dark:hover:text-primary-300"
                 >
-                  <EmptyState className="py-16">
-                    <p className="text-gray-600 dark:text-gray-400 mb-4">
-                      {deferredQuery
-                        ? formatUi(ui.noTeamsMatch, { query: deferredQuery })
-                        : ui.noTeamsAvailable}
-                    </p>
-                    {deferredQuery && (
-                      <button
-                        onClick={() => setFilters({ query: "" }, { push: false })}
-                        className="text-sm font-medium text-primary-600 hover:text-primary-700 dark:text-primary-400 underline"
-                      >
-                        {ui.clearSearch}
-                      </button>
-                    )}
-                  </EmptyState>
-                </motion.div>
-              ) : (
-                <motion.div
-                  key="teams"
-                  className="grid grid-cols-1 gap-6 lg:grid-cols-2"
-                  variants={containerVariants}
-                  custom={displayedTeams.length}
-                  initial={false}
-                  animate="show"
-                  exit={{ opacity: 0 }}
-                >
-                  {displayedTeams.map((team, idx) => (
-                    <TeamCard
-                      key={team.slug || team.id || idx}
-                      team={team}
-                      scrollKey={team.slug || team.id}
-                      staffLookup={staffLookup}
-                    />
-                  ))}
-                </motion.div>
+                  {ui.clearAllFilters}
+                </button>
               )}
-            </AnimatePresence>
+            </motion.div>
+
+            {displayedTeams.length === 0 ? (
+              <EmptyState className="py-16">
+                <p className="mb-4 text-gray-600 dark:text-gray-400">
+                  {deferredQuery
+                    ? formatUi(ui.noTeamsMatch, { query: deferredQuery })
+                    : hasTeamFilters
+                      ? ui.noTeamsMatchFilters
+                      : ui.noTeamsAvailable}
+                </p>
+                {hasTeamFilters && (
+                  <button
+                    type="button"
+                    onClick={clearFilters}
+                    className="text-sm font-medium text-primary-600 underline hover:text-primary-700 dark:text-primary-400"
+                  >
+                    {ui.clearAllFilters}
+                  </button>
+                )}
+              </EmptyState>
+            ) : (
+              <TeamDirectory
+                teams={displayedTeams}
+                expandedTeamKey={team}
+                onToggleTeam={handleToggleTeam}
+                staffLookup={staffLookup}
+                ui={ui}
+              />
+            )}
           </>
         )}
 

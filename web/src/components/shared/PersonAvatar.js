@@ -1,3 +1,7 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+
 /**
  * Person avatar with initials fallback.
  *
@@ -49,6 +53,19 @@ export default function PersonAvatar({
     person?.portrait?.srcSet ||
     undefined;
   const initials = getPersonInitials(displayName) || "?";
+  const imageKey = `${imageSrc}|${imageSrcSet || ""}`;
+  const [failedImageKey, setFailedImageKey] = useState(null);
+  const imgRef = useRef(null);
+  const showImage = Boolean(imageSrc) && failedImageKey !== imageKey;
+
+  // If an image already failed before hydration attached onError, catch it on
+  // mount so the initials fallback still appears.
+  useEffect(() => {
+    const img = imgRef.current;
+    if (img && img.complete && img.naturalWidth === 0) {
+      setFailedImageKey(imageKey);
+    }
+  }, [imageKey]);
 
   const style = size ? { width: size, height: size } : undefined;
 
@@ -58,8 +75,9 @@ export default function PersonAvatar({
       style={style}
       aria-hidden={alt ? undefined : true}
     >
-      {imageSrc ? (
+      {showImage ? (
         <img
+          ref={imgRef}
           src={imageSrc}
           srcSet={imageSrcSet}
           sizes={sizes || (size ? `${size}px` : undefined)}
@@ -69,6 +87,7 @@ export default function PersonAvatar({
           loading={priority ? "eager" : loading}
           fetchPriority={priority ? "high" : undefined}
           decoding={decoding}
+          onError={() => setFailedImageKey(imageKey)}
           className={`h-full w-full object-cover ${imgClassName}`.trim()}
           {...props}
         />

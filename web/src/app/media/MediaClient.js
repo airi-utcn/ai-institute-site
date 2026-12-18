@@ -340,12 +340,9 @@ export default function MediaClient({ mediaData, locale = "en" }) {
                       )}
                     </div>
 
-                    <div className="pt-3 border-t border-gray-100 dark:border-gray-800 flex items-center justify-between text-xs font-semibold text-blue-600 dark:text-blue-400">
-                      <span className="inline-flex items-center gap-1 group-hover:underline">
-                        <span>Open album</span>
-                        <FaExternalLinkAlt className="w-3 h-3" />
-                      </span>
-                      <span className="text-gray-500 dark:text-gray-400 font-normal">Flickr</span>
+                    <div className="pt-3 border-t border-gray-100 dark:border-gray-800 flex items-center justify-between text-xs">
+                      <span className="text-gray-500 dark:text-gray-400">Flickr</span>
+                      <FaExternalLinkAlt className="w-3 h-3 text-blue-600 dark:text-blue-400" aria-hidden="true" />
                     </div>
                   </div>
                 </motion.article>
@@ -407,20 +404,13 @@ export default function MediaClient({ mediaData, locale = "en" }) {
                     )}
                   </div>
 
-                  <div className="mt-4 pt-3 border-t border-gray-100 dark:border-gray-800 flex items-center justify-between text-xs">
-                    {article.tag && (
+                  {article.tag && (
+                    <div className="mt-4 pt-3 border-t border-gray-100 dark:border-gray-800 text-xs">
                       <span className="text-gray-500 dark:text-gray-400 text-[11px]">
                         #{article.tag}
                       </span>
-                    )}
-                    <span
-                      aria-hidden="true"
-                      className="text-blue-600 dark:text-blue-400 font-semibold inline-flex items-center gap-1"
-                    >
-                      <span>Read article</span>
-                      <FaExternalLinkAlt className="w-3 h-3" />
-                    </span>
-                  </div>
+                    </div>
+                  )}
                 </motion.article>
               ))}
             </div>
@@ -452,7 +442,6 @@ export default function MediaClient({ mediaData, locale = "en" }) {
                   variants={itemVariants}
                   role="button"
                   tabIndex={0}
-                  aria-label={`Open ${item.title}`}
                   onClick={() => setSelectedMedia(item)}
                   onKeyDown={(event) => {
                     if (event.key === "Enter" || event.key === " ") {
@@ -500,9 +489,8 @@ export default function MediaClient({ mediaData, locale = "en" }) {
                       )}
                     </div>
 
-                    <div className="pt-3 border-t border-gray-100 dark:border-gray-800 flex items-center justify-between text-xs font-semibold text-blue-600 dark:text-blue-400">
-                      <span>{item.type === "pdf" ? "Open brochure" : "View photo"}</span>
-                      <span>→</span>
+                    <div className="pt-3 border-t border-gray-100 dark:border-gray-800 flex items-center justify-end text-xs">
+                      <span aria-hidden="true" className="font-semibold text-blue-600 dark:text-blue-400">→</span>
                     </div>
                   </div>
                 </motion.div>

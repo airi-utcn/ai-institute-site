@@ -106,7 +106,8 @@ export default function PersonDetailPanel({
       {node.slug && (
         <div className="p-5">
           <Link
-            href={`/people/${node.slug}`}
+            href={`/people/${encodeURIComponent(node.slug)}`}
+            aria-label={`${ui?.viewFullProfile || "View full profile"}: ${node.name}`}
             className="inline-block rounded-md bg-white/10 px-4 py-2 text-sm font-medium hover:bg-white/20"
           >
             {ui?.viewFullProfile || "View full profile →"}

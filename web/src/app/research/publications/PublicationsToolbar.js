@@ -9,6 +9,7 @@ import {
   buildPublicationHref,
   countPublicationFilters,
   formatPublicationTemplate,
+  resolvePublicationSourceLabel,
 } from "@/lib/publicationQuery";
 
 const EMPTY_FILTERS = {
@@ -171,7 +172,7 @@ export default function PublicationsToolbar({ filters, facets, pageData }) {
     chips.push({
       key: "source",
       label: `${text("publicationsSource", "Source")}: ${
-        source ? text(source.labelKey, source.fallback) : filters.source
+        source ? resolvePublicationSourceLabel(source, pageData) : filters.source
       }`,
     });
   }
@@ -430,7 +431,7 @@ export default function PublicationsToolbar({ filters, facets, pageData }) {
             </option>
             {Object.entries(PUBLICATION_SOURCE_LABELS).map(([value, source]) => (
               <option key={value} value={value}>
-                {text(source.labelKey, source.fallback)}
+                {resolvePublicationSourceLabel(source, pageData)}
               </option>
             ))}
           </select>

@@ -34,7 +34,7 @@ import PartnerRoleBadge, { getPartnerRoleConfig } from '@/components/PartnerRole
 import SmartMediaImage from '@/components/shared/SmartMediaImage';
 import BackLink from '@/components/BackLink';
 import { gridSizes } from '@/lib/media';
-import { CardOverlayLink, StretchedLink } from '@/components/shared/StretchedLink';
+import { StretchedLink } from '@/components/shared/StretchedLink';
 import { hasNewsLink } from '@/lib/articles';
 import { getResourceCategoryStyle } from '@/lib/badgeStyles';
 import { EmptyState } from '@/components/shared/States';
@@ -203,7 +203,7 @@ function PartnerCard({ partner }) {
   return (
     <motion.div variants={itemVariants} className="h-full">
       <div
-        className={`group relative flex flex-col justify-between h-full bg-gray-50 dark:bg-gray-900 border-2 rounded-2xl p-5 transition-all duration-300 ${roleConfig.cardBorder} ${partnerProfileHref ? 'hover:-translate-y-1 hover:shadow-xl' : ''}`}
+        className={`group relative flex flex-col justify-between h-full bg-gray-50 dark:bg-gray-900 border-2 rounded-2xl p-5 transition-all duration-300 focus-within:ring-2 focus-within:ring-primary-500 focus-within:ring-offset-2 dark:focus-within:ring-offset-gray-950 ${roleConfig.cardBorder} ${partnerProfileHref ? 'hover:-translate-y-1 hover:shadow-xl' : ''}`}
       >
         <div className="flex items-center justify-end mb-3 relative z-20">
           <PartnerRoleBadge role={partner?.role} size="xs" />
@@ -214,49 +214,51 @@ function PartnerCard({ partner }) {
             <>
               <img
                 src={logoUrl}
-                alt={partner.name}
+                alt=""
                 loading="lazy"
                 decoding="async"
                 className={`object-contain max-h-16 max-w-[140px] mix-blend-multiply dark:mix-blend-normal transition-transform duration-300 ${partnerProfileHref ? 'group-hover:scale-105' : ''}`}
               />
-              <span className="mt-3 text-gray-900 dark:text-white font-semibold text-sm text-center leading-tight">
-                {partner.name}
-              </span>
+              {partnerProfileHref ? (
+                <StretchedLink
+                  href={partnerProfileHref}
+                  className="mt-3 rounded-sm text-center text-sm font-semibold leading-tight text-gray-900 transition-colors group-hover:text-blue-600 dark:text-white dark:group-hover:text-blue-400"
+                >
+                  {partner.name}
+                </StretchedLink>
+              ) : (
+                <span className="mt-3 text-center text-sm font-semibold leading-tight text-gray-900 dark:text-white">
+                  {partner.name}
+                </span>
+              )}
             </>
+          ) : partnerProfileHref ? (
+            <StretchedLink
+              href={partnerProfileHref}
+              className="rounded-sm text-center text-lg font-bold leading-tight text-gray-900 transition-colors group-hover:text-blue-600 dark:text-white dark:group-hover:text-blue-400"
+            >
+              {partner.name}
+            </StretchedLink>
           ) : (
-            <span className="text-gray-900 dark:text-white font-bold text-lg text-center leading-tight">
+            <span className="text-center text-lg font-bold leading-tight text-gray-900 dark:text-white">
               {partner.name}
             </span>
           )}
         </div>
 
-        <div className="flex flex-wrap items-center justify-center gap-4 pt-4 border-t border-gray-100 dark:border-gray-800/60 mt-auto relative z-20">
-          {partnerProfileHref ? (
-            <>
-              {/* Invisible overlay linking the whole card to the profile */}
-              <CardOverlayLink href={partnerProfileHref} ariaLabel={`View ${partner.name} profile`} />
-              <span 
-                className="text-xs font-bold text-black dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors inline-flex items-center gap-1.5"
-                aria-hidden="true"
-              >
-                Profile
-                <svg className="w-3 h-3 group-hover:translate-x-0.5 transition-transform" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-                </svg>
-              </span>
-            </>
-          ) : null}
-          {websiteHref ? (
-            <a 
-              href={websiteHref} 
-              target="_blank" 
-              rel="noopener noreferrer" 
-              className="relative z-30 text-xs font-semibold text-gray-500 dark:text-gray-400 hover:text-black dark:hover:text-white transition-colors"
+        {websiteHref ? (
+          <div className="mt-auto flex items-center justify-end border-t border-gray-100 pt-4 dark:border-gray-800/60">
+            <a
+              href={websiteHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label={`${partner.name} website`}
+              className="relative z-20 text-xs font-semibold text-gray-500 transition-colors hover:text-black dark:text-gray-400 dark:hover:text-white"
             >
               Website
             </a>
-          ) : null}
-        </div>
+          </div>
+        ) : null}
       </div>
     </motion.div>
   );
@@ -323,17 +325,14 @@ function ResourceCard({ resource, t }) {
     : resource.category || 'Other';
 
   return (
-    <motion.a
-      href={resource.url}
-      target="_blank"
-      rel="noopener noreferrer"
+    <motion.article
       variants={itemVariants}
-      className="group relative flex flex-col h-full rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-950 p-6 shadow-sm hover:shadow-lg hover:border-blue-300 dark:hover:border-blue-700 transition-all duration-300"
+      className="group relative flex flex-col h-full rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-950 p-6 shadow-sm hover:shadow-lg hover:border-blue-300 dark:hover:border-blue-700 transition-all duration-300 focus-within:ring-2 focus-within:ring-primary-500 focus-within:ring-offset-2 dark:focus-within:ring-offset-gray-950"
     >
       {/* Header with icon and category */}
       <div className="flex items-start justify-between mb-4">
         <div className="flex items-center justify-center w-12 h-12 rounded-lg bg-blue-100 dark:bg-blue-900/40 text-blue-600 dark:text-blue-400 group-hover:scale-110 transition-transform shadow-sm">
-          <IconComponent className="w-6 h-6" />
+          <IconComponent className="w-6 h-6" aria-hidden="true" />
         </div>
         <span className={`px-2.5 py-1 rounded-full text-xs font-semibold uppercase tracking-wide ${categoryColor}`}>
           {categoryLabel}
@@ -342,7 +341,13 @@ function ResourceCard({ resource, t }) {
 
       {/* Title */}
       <h2 className="text-lg font-bold text-gray-900 dark:text-white mb-3 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">
-        {resource.title}
+        {resource.url ? (
+          <StretchedLink href={resource.url} className="rounded-sm">
+            {resource.title}
+          </StretchedLink>
+        ) : (
+          resource.title
+        )}
       </h2>
 
       {/* Description */}
@@ -352,20 +357,21 @@ function ResourceCard({ resource, t }) {
         </div>
       )}
 
-      {/* Footer with link indicator */}
       <div className="flex items-center justify-end pt-3 border-t border-gray-100 dark:border-gray-800 mt-auto">
-        <span className="flex items-center gap-1.5 text-sm text-blue-600 dark:text-blue-400 font-semibold group-hover:translate-x-1 transition-transform">
-          {t("visitResource")} <FaExternalLinkAlt className="w-3 h-3" />
-        </span>
+        <FaExternalLinkAlt className="w-3 h-3 text-blue-600 dark:text-blue-400" aria-hidden="true" />
       </div>
-    </motion.a>
+    </motion.article>
   );
 }
 
 function NewsCard({ item, t }) {
   const categoryLabel = getNewsCategoryLabel(item.category, t);
   const articleSlug = item?.slug ? encodeURIComponent(item.slug) : '';
-  const viewArticleLabel = t.has('viewArticle') ? t('viewArticle') : t('viewDetails');
+  const articleHref = articleSlug
+    ? `/news&events/news/${articleSlug}`
+    : hasNewsLink(item.linkUrl)
+      ? item.linkUrl
+      : '';
 
   return (
     <motion.article
@@ -397,8 +403,14 @@ function NewsCard({ item, t }) {
       </div>
 
       <div className="p-5 flex-1 flex flex-col gap-3">
-        <h2 className="text-lg font-semibold text-gray-900 dark:text-white leading-snug line-clamp-2">
-          {item.title || t('tabs.news')}
+        <h2 className="text-lg font-semibold text-gray-900 dark:text-white leading-snug line-clamp-2 transition-colors group-hover:text-primary-600 dark:group-hover:text-accent-400">
+          {articleHref ? (
+            <StretchedLink href={articleHref} className="rounded-sm">
+              {item.title || t('tabs.news')}
+            </StretchedLink>
+          ) : (
+            item.title || t('tabs.news')
+          )}
         </h2>
         {item.summary && (
           <p className="text-sm text-gray-600 dark:text-gray-300 leading-relaxed line-clamp-3 flex-1">
@@ -419,29 +431,6 @@ function NewsCard({ item, t }) {
         )}
       </div>
 
-      <div className="px-5 pb-5 pt-1 mt-auto flex flex-wrap items-center gap-4">
-        {articleSlug && (
-          <StretchedLink
-            href={`/news&events/news/${articleSlug}`}
-            ariaLabel={`${viewArticleLabel}: ${item.title}`}
-            className="inline-flex items-center gap-2 text-sm font-semibold text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 transition-colors"
-          >
-            {viewArticleLabel}
-            <FaExternalLinkAlt className="w-3 h-3" aria-hidden="true" />
-          </StretchedLink>
-        )}
-        {hasNewsLink(item.linkUrl) && (
-          <a
-            href={item.linkUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="relative z-20 inline-flex items-center gap-2 text-sm font-semibold text-gray-600 dark:text-gray-400 hover:text-blue-700 dark:hover:text-blue-300 transition-colors"
-          >
-            {t('openArticle')}
-            <FaExternalLinkAlt className="w-3 h-3" />
-          </a>
-        )}
-      </div>
     </motion.article>
   );
 }
@@ -452,7 +441,6 @@ function EventCard({ item, t }) {
   const startFormatted = formatProjectDate(item.startDate, locale);
   const endFormatted = item.endDate && item.endDate !== item.startDate ? formatProjectDate(item.endDate, locale) : null;
   const dateLabel = endFormatted ? `${startFormatted} – ${endFormatted}` : startFormatted;
-  const viewDetailsLabel = t.has('viewDetails') ? t('viewDetails') : 'View Details';
 
   const getFormatIcon = (format) => {
     switch (format) {
@@ -526,27 +514,13 @@ function EventCard({ item, t }) {
           </p>
         )}
 
-        <div className="mt-auto pt-4 border-t border-gray-100 dark:border-gray-800 flex items-center justify-between gap-3 text-xs">
-          {item.location ? (
-            <span className="text-gray-500 dark:text-gray-400 truncate max-w-[60%]">
+        {item.location ? (
+          <div className="mt-auto pt-4 border-t border-gray-100 dark:border-gray-800 text-xs">
+            <span className="text-gray-500 dark:text-gray-400 truncate max-w-full">
               {item.location}
             </span>
-          ) : (
-            <span />
-          )}
-
-          {item.slug ? (
-            <span
-              aria-hidden="true"
-              className="inline-flex items-center gap-1.5 font-semibold text-blue-600 dark:text-blue-400 group-hover:text-blue-700 dark:group-hover:text-blue-300 ml-auto"
-            >
-              <span>{viewDetailsLabel}</span>
-              <FaExternalLinkAlt className="w-3 h-3" />
-            </span>
-          ) : (
-            <span />
-          )}
-        </div>
+          </div>
+        ) : null}
       </div>
     </motion.article>
   );

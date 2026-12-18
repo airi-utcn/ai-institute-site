@@ -21,6 +21,7 @@ import RichMarkdown from "@/components/shared/RichMarkdown";
 import { usePageState } from "@/lib/usePageState";
 import { normalizeSearchText, parseSearchTerms } from "@/lib/searchText";
 import { getResourceCategoryStyle } from "@/lib/badgeStyles";
+import { StretchedLink } from "@/components/shared/StretchedLink";
 
 /* Icon map based on schema enums */
 const iconMap = {
@@ -54,18 +55,15 @@ const itemVariants = {
 };
 
 
-function ResourceCard({ resource, visitResourceText }) {
+function ResourceCard({ resource }) {
   const IconComponent = iconMap[resource.icon] || FaLink;
   const categoryColor = getResourceCategoryStyle(resource.category);
   const categoryLabel = resource.category ? resource.category.charAt(0).toUpperCase() + resource.category.slice(1) : "Other";
 
   return (
-    <motion.a
-      href={resource.url}
-      target="_blank"
-      rel="noopener noreferrer"
+    <motion.article
       variants={itemVariants}
-      className="group relative flex flex-col h-full min-h-[320px] rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-950 p-7 shadow-sm hover:shadow-lg hover:border-blue-300 dark:hover:border-blue-700 transition-all duration-300"
+      className="group relative flex flex-col h-full min-h-[320px] rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-950 p-7 shadow-sm hover:shadow-lg hover:border-blue-300 dark:hover:border-blue-700 transition-all duration-300 focus-within:ring-2 focus-within:ring-primary-500 focus-within:ring-offset-2 dark:focus-within:ring-offset-gray-950"
     >
       {/* Featured badge */}
       {resource.featured && (
@@ -86,14 +84,20 @@ function ResourceCard({ resource, visitResourceText }) {
 
       {/* Title */}
       <h2 className="text-xl font-bold text-gray-900 dark:text-white mb-3 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">
-        {resource.title}
+        {resource.url ? (
+          <StretchedLink href={resource.url} className="rounded-sm">
+            {resource.title}
+          </StretchedLink>
+        ) : (
+          resource.title
+        )}
       </h2>
 
       {/* Description */}
       <RichMarkdown
         content={resource.description || ""}
         className="mb-5 flex-grow text-gray-600 dark:text-gray-400 text-sm leading-relaxed prose dark:prose-invert prose-sm max-w-none prose-p:my-1 prose-headings:my-2 prose-ul:my-1"
-        linkClassName="text-blue-600 dark:text-blue-400 font-medium underline underline-offset-2 break-words"
+        linkClassName="relative z-20 text-blue-600 dark:text-blue-400 font-medium underline underline-offset-2 break-words"
         imageClassName="rounded-lg shadow-sm my-3"
       />
 
@@ -116,20 +120,18 @@ function ResourceCard({ resource, visitResourceText }) {
         </div>
       )}
 
-      {/* Footer with department and link indicator */}
+      {/* Footer with department and external-link indicator */}
       <div className="flex items-center justify-between pt-5 border-t border-gray-100 dark:border-gray-800 mt-auto">
         {resource.department ? (
-          <span className="text-xs font-medium text-gray-500 dark:text-gray-400 truncate max-w-[65%]">
+          <span className="text-xs font-medium text-gray-500 dark:text-gray-400 truncate max-w-[85%]">
             {resource.department.name}
           </span>
         ) : (
           <span />
         )}
-        <span className="flex items-center gap-1.5 text-sm text-blue-600 dark:text-blue-400 font-semibold group-hover:translate-x-1 transition-transform">
-          {visitResourceText} <FaExternalLinkAlt className="w-3 h-3" />
-        </span>
+        <FaExternalLinkAlt className="w-3 h-3 shrink-0 text-blue-600 dark:text-blue-400" aria-hidden="true" />
       </div>
-    </motion.a>
+    </motion.article>
   );
 }
 
@@ -148,7 +150,6 @@ export default function ResourcesClient({ resources = [], pageData }) {
   const noResourcesFoundText = pageData?.noResourcesFound || "No resources found";
   const noResourcesFilterMatchText = pageData?.noResourcesFilterMatch || "No resources match your search criteria.";
   const noResourcesYetText = pageData?.noResourcesYet || "Resources will appear here once published.";
-  const visitResourceText = pageData?.visitResource || "Visit Resource";
 
   /* Derive filter options from data */
   const filterOptions = useMemo(() => {
@@ -296,7 +297,7 @@ export default function ResourcesClient({ resources = [], pageData }) {
             </h2>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
               {featuredResources.map((resource) => (
-                <ResourceCard key={resource.id || resource.slug} resource={resource} visitResourceText={visitResourceText} />
+                <ResourceCard key={resource.id || resource.slug} resource={resource} />
               ))}
             </div>
           </motion.section>
@@ -316,7 +317,7 @@ export default function ResourcesClient({ resources = [], pageData }) {
             )}
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
               {regularResources.map((resource) => (
-                <ResourceCard key={resource.id || resource.slug} resource={resource} visitResourceText={visitResourceText} />
+                <ResourceCard key={resource.id || resource.slug} resource={resource} />
               ))}
             </div>
           </motion.section>

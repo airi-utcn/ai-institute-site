@@ -8,6 +8,7 @@ import SmartMediaImage from "@/components/shared/SmartMediaImage";
 import QuickLinkCard from "@/components/home/QuickLinkCard";
 import { StretchedLink } from "@/components/shared/StretchedLink";
 import { gridSizes } from "@/lib/media";
+import { hasNewsLink } from "@/lib/articles";
 import { formatMonthDayYear } from "@/lib/formatDate";
 import { getNewsArticles, transformNewsData, getSingleType, getGlobal } from "@/lib/strapi";
 import { getLocale } from "@/lib/locale";
@@ -91,8 +92,6 @@ export default async function Home() {
     : "Collaboration, partnerships, or questions — get in touch.");
   const latestNewsTitle = home?.latestNewsTitle || "Latest News";
   const latestNewsViewAll = home?.latestNewsViewAll || "View All News →";
-  const latestNewsViewArticle = home?.latestNewsViewArticle || "View article";
-  const latestNewsReadMore = home?.latestNewsReadMore || "Read more";
   const latestNewsEmptyState = home?.latestNewsEmptyState || "News articles will appear here once published.";
   const latestNewsVisitNews = home?.latestNewsVisitNews || "Visit News & Events →";
 
@@ -223,10 +222,16 @@ export default async function Home() {
 
         {latestNews.length > 0 ? (
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            {latestNews.map((article) => (
+            {latestNews.map((article) => {
+              const articleHref = article.slug
+                ? `/news&events/news/${encodeURIComponent(article.slug)}`
+                : hasNewsLink(article.linkUrl)
+                  ? article.linkUrl
+                  : "";
+              return (
               <article
                 key={article.id || article.slug}
-                className="card card-hover overflow-hidden group flex flex-col relative"
+                className="card card-hover overflow-hidden group flex flex-col relative focus-within:ring-2 focus-within:ring-primary-500 focus-within:ring-offset-2 dark:focus-within:ring-offset-gray-950"
               >
                 {article.image && (
                   <SmartMediaImage
@@ -246,45 +251,24 @@ export default async function Home() {
                   <time className="text-xs text-gray-500 dark:text-gray-400 mb-2 block">
                     {formatMonthDayYear(article.date, { locale })}
                   </time>
-                  <h3 className="font-semibold text-gray-900 dark:text-white line-clamp-2 mb-2">
-                    {article.title}
+                  <h3 className="font-semibold text-gray-900 dark:text-white line-clamp-2 mb-2 transition-colors group-hover:text-primary-600 dark:group-hover:text-accent-400">
+                    {articleHref ? (
+                      <StretchedLink href={articleHref} className="rounded-sm">
+                        {article.title}
+                      </StretchedLink>
+                    ) : (
+                      article.title
+                    )}
                   </h3>
                   {article.summary && (
                     <p className="text-sm text-gray-600 dark:text-gray-400 line-clamp-2 mb-4">
                       {article.summary}
                     </p>
                   )}
-                  <div className="mt-auto pt-4 flex flex-wrap gap-3">
-                    {article.slug && (
-                      <StretchedLink
-                        href={`/news&events/news/${encodeURIComponent(article.slug)}`}
-                        className="inline-flex items-center gap-1 text-sm font-medium text-primary-600 dark:text-primary-400 hover:underline"
-                      >
-                        {latestNewsViewArticle}
-                        <svg className="w-4 h-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                          <path d="M12 4l-1.41 1.41L16.17 11H4v2h12.17l-5.58 5.59L12 20l8-8z" />
-                        </svg>
-                      </StretchedLink>
-                    )}
-                    {article.linkUrl && (
-                      <a
-                        href={article.linkUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className={`inline-flex items-center gap-1 text-sm font-medium text-gray-600 dark:text-gray-400 hover:text-primary-600 dark:hover:text-primary-400 transition-colors ${
-                          article.slug ? 'relative z-20' : ''
-                        }`}
-                      >
-                        {latestNewsReadMore}
-                        <svg className="w-4 h-4" viewBox="0 0 24 24" fill="currentColor">
-                          <path d="M13 5a1 1 0 1 0 0 2h3.586l-7.293 7.293a1 1 0 0 0 1.414 1.414L18 8.414V12a1 1 0 1 0 2 0V5h-7Z" />
-                        </svg>
-                      </a>
-                    )}
-                  </div>
                 </div>
               </article>
-            ))}
+              );
+            })}
           </div>
         ) : (
           <div className="card p-8 text-center">

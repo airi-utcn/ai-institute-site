@@ -18,6 +18,7 @@ import {
   FaArrowRight,
 } from 'react-icons/fa';
 import RichMarkdown from '@/components/shared/RichMarkdown';
+import { StretchedLink } from '@/components/shared/StretchedLink';
 import BodyContentImage from '@/components/shared/BodyContentImage';
 import MediaPlayer from '@/components/shared/MediaPlayer';
 import GallerySlideshow from '@/components/shared/GallerySlideshow';
@@ -177,80 +178,62 @@ function DynamicCard({ card, className = '', tone = 'blue' }) {
   const imageUrl = resolveMediaUrl(card.image);
   const href = card.linkUrl;
   const isExternal = href && (/^https?:\/\//i.test(href) || href.startsWith('//'));
-  const isAnchor = typeof href === 'string' && href.startsWith('#');
   const accent = getCardTone(tone);
 
-  const cardContent = (
+  return (
     <div
-      className={`h-full rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-6 shadow-sm transition-all duration-300 flex flex-col justify-between ${
-        href ? `hover:shadow-lg ${accent.hoverBorder} cursor-pointer group` : ''
+      className={`relative flex h-full flex-col rounded-2xl border border-gray-200 bg-white p-6 shadow-sm transition-all duration-300 dark:border-gray-800 dark:bg-gray-900 ${
+        href
+          ? `group cursor-pointer hover:shadow-lg focus-within:ring-2 focus-within:ring-primary-500 focus-within:ring-offset-2 dark:focus-within:ring-offset-gray-950 ${accent.hoverBorder}`
+          : ''
       } ${className}`}
     >
       <div>
-        <div className="flex items-start justify-between gap-3 mb-4">
+        <div className="mb-4 flex items-start justify-between gap-3">
           {imageUrl ? (
-            <div className="relative w-12 h-12 rounded-xl overflow-hidden bg-gray-100 dark:bg-gray-800 flex-shrink-0 border border-gray-100 dark:border-gray-800">
-              <img src={imageUrl} alt={card.title || 'Card image'} loading="lazy" decoding="async" className="w-full h-full object-cover" />
+            <div className="relative h-12 w-12 flex-shrink-0 overflow-hidden rounded-xl border border-gray-100 bg-gray-100 dark:border-gray-800 dark:bg-gray-800">
+              <img src={imageUrl} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />
             </div>
           ) : Icon ? (
-            <div className={`p-3 ${accent.icon} rounded-xl flex-shrink-0 group-hover:scale-105 transition-transform`}>
-              <Icon className="w-5 h-5" />
+            <div className={`p-3 ${accent.icon} flex-shrink-0 rounded-xl transition-transform group-hover:scale-105`}>
+              <Icon className="h-5 w-5" aria-hidden="true" />
             </div>
           ) : null}
 
           {card.badge && (
-            <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold ${accent.badge}`}>
+            <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ${accent.badge}`}>
               {card.badge}
             </span>
           )}
         </div>
 
-        <h3 className={`text-lg font-bold text-gray-900 dark:text-white leading-snug ${href ? accent.titleHover : ''} transition-colors`}>
-          {card.title}
+        <h3 className={`text-lg font-bold leading-snug text-gray-900 dark:text-white ${href ? accent.titleHover : ''} transition-colors`}>
+          {href ? (
+            <StretchedLink href={href} className="rounded-sm">
+              {card.title}
+            </StretchedLink>
+          ) : (
+            card.title
+          )}
         </h3>
 
         {card.description && (
-          <p className="mt-2 text-sm text-gray-600 dark:text-gray-300 leading-relaxed">
+          <p className="mt-2 text-sm leading-relaxed text-gray-600 dark:text-gray-300">
             {card.description}
           </p>
         )}
       </div>
 
       {href && (
-        <div className={`mt-4 pt-3 border-t border-gray-100 dark:border-gray-800/80 flex items-center justify-between text-sm font-medium ${accent.link} group-hover:underline`}>
-          <span>{card.linkText || (isExternal ? 'Learn more' : 'Read details')}</span>
+        <div className="mt-4 flex items-center justify-end border-t border-gray-100 pt-3 text-sm dark:border-gray-800/80">
           {isExternal ? (
-            <FaExternalLinkAlt className="w-3.5 h-3.5" />
+            <FaExternalLinkAlt className={`h-3.5 w-3.5 ${accent.link}`} aria-hidden="true" />
           ) : (
-            <FaArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
+            <FaArrowRight className={`h-3.5 w-3.5 transition-transform group-hover:translate-x-1 ${accent.link}`} aria-hidden="true" />
           )}
         </div>
       )}
     </div>
-  );
-
-  if (!href) return cardContent;
-
-  if (isExternal) {
-    return (
-      <a href={href} target="_blank" rel="noopener noreferrer" className="block h-full">
-        {cardContent}
-      </a>
-    );
-  }
-
-  if (isAnchor) {
-    return (
-      <a href={href} className="block h-full">
-        {cardContent}
-      </a>
-    );
-  }
-
-  return (
-    <Link href={href} className="block h-full">
-      {cardContent}
-    </Link>
   );
 }
 

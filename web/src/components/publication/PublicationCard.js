@@ -52,6 +52,7 @@ export default function PublicationCard({
   showExternalLink = true,
   className = "",
   headingClassName = "",
+  locale = "en",
 }) {
   if (!publication) return null;
 
@@ -62,7 +63,7 @@ export default function PublicationCard({
   const kind = publication.kind || publication.type || "";
   const sourceLabel =
     showSource && publication.sourceKind
-      ? getPublicationSourceLabel(publication.sourceKind, publication.openAlexId)
+      ? getPublicationSourceLabel(publication.sourceKind, publication.openAlexId, locale)
       : "";
   const pdfUrl = publication.pdfFile?.url || "";
   const doiHref = publication.doi
@@ -73,7 +74,6 @@ export default function PublicationCard({
       ? publicationExternalUrl(publication.url)
       : "";
 
-  const viewDetailsLabel = resolveText(t, labels, "viewDetails", "View details");
   const pdfLabel = resolveText(t, labels, "pdf", "PDF");
   const authorsLabel = resolveText(t, labels, "authors", "Authors:");
 
@@ -176,22 +176,14 @@ export default function PublicationCard({
             </p>
           )}
 
-          {!isCompact && showActions && (href || pdfUrl || doiHref || externalUrl) && (
-            <div className="relative z-20 mt-3 flex flex-wrap items-center gap-2">
-              {href && (
-                <span
-                  aria-hidden="true"
-                  className="inline-flex items-center gap-1.5 text-sm font-medium text-primary-600 transition-colors dark:text-accent-400"
-                >
-                  {viewDetailsLabel}
-                  <FaExternalLinkAlt className="h-3 w-3" aria-hidden="true" />
-                </span>
-              )}
+          {!isCompact && showActions && (pdfUrl || doiHref || externalUrl) && (
+            <div className="relative z-20 mt-3 flex flex-wrap items-center gap-3">
               {pdfUrl && (
                 <a
                   href={pdfUrl}
                   target="_blank"
                   rel="noopener noreferrer"
+                  aria-label={`${pdfLabel}: ${publication.title}`}
                   className="inline-flex items-center gap-1.5 text-sm font-medium text-red-600 transition-colors hover:text-red-700 dark:text-red-400 dark:hover:text-red-300"
                 >
                   <FaFilePdf className="h-3.5 w-3.5" aria-hidden="true" />
@@ -203,6 +195,7 @@ export default function PublicationCard({
                   href={doiHref}
                   target="_blank"
                   rel="noopener noreferrer"
+                  aria-label={`DOI: ${publication.title}`}
                   className="inline-flex items-center gap-1.5 text-sm font-medium text-gray-600 transition-colors hover:text-gray-900 dark:text-gray-300 dark:hover:text-white"
                 >
                   DOI
@@ -214,6 +207,7 @@ export default function PublicationCard({
                   href={externalUrl}
                   target="_blank"
                   rel="noopener noreferrer"
+                  aria-label={`Link: ${publication.title}`}
                   className="inline-flex items-center gap-1.5 text-sm font-medium text-gray-600 transition-colors hover:text-gray-900 dark:text-gray-300 dark:hover:text-white"
                 >
                   Link
@@ -229,6 +223,7 @@ export default function PublicationCard({
                 href={pdfUrl}
                 target="_blank"
                 rel="noopener noreferrer"
+                aria-label={`${pdfLabel}: ${publication.title}`}
                 className="inline-flex items-center gap-1 text-xs font-semibold text-red-600 hover:underline dark:text-red-400"
               >
                 <FaFilePdf className="h-3 w-3" aria-hidden="true" />

@@ -422,7 +422,7 @@
     },
     "publicationsSourceManual": {
       "type": "string",
-      "default": "Manual",
+      "default": "Curated by AIRi",
       "pluginOptions": {
         "i18n": {
           "localized": true
@@ -431,7 +431,7 @@
     },
     "publicationsSourceOpenAlex": {
       "type": "string",
-      "default": "OpenAlex automated",
+      "default": "Auto-imported",
       "pluginOptions": {
         "i18n": {
           "localized": true

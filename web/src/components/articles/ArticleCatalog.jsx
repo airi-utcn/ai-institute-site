@@ -39,7 +39,7 @@ const ACCENTS = {
     headerGradient:
       "from-blue-50/50 via-white to-white dark:from-gray-900/40 dark:via-[#0a0a0a] dark:to-[#0a0a0a]",
     inputFocus: "focus:ring-blue-500",
-    heroFocus: "focus-visible:ring-blue-500",
+    heroFocus: "focus-within:ring-blue-500",
     cardHover:
       "hover:border-blue-500/50 dark:hover:border-blue-400/50",
     cardLink: "link-accent",
@@ -56,7 +56,7 @@ const ACCENTS = {
     headerGradient:
       "from-amber-50/60 via-white to-white dark:from-gray-900/40 dark:via-[#0a0a0a] dark:to-[#0a0a0a]",
     inputFocus: "focus:ring-amber-500",
-    heroFocus: "focus-visible:ring-amber-400",
+    heroFocus: "focus-within:ring-amber-400",
     cardHover:
       "hover:border-amber-500/50 dark:hover:border-amber-400/50",
     cardLink: "link-accent !text-amber-600 dark:!text-amber-500",
@@ -122,6 +122,13 @@ export default function ArticleCatalog({
 
   const formatDate = (value) => formatShortDate(value, { locale });
   const articleHref = (slug) => `${config.basePath || "/news&events/news"}/${encodeURIComponent(slug)}`;
+  const getArticleLink = (item) => {
+    if (!item) return "";
+    if (item.slug) return articleHref(item.slug);
+    if (hasNewsLink(item.linkUrl)) return item.linkUrl;
+    return "";
+  };
+  const heroHref = getArticleLink(hero);
 
   return (
     <div className="min-h-screen bg-white text-gray-900 dark:bg-[#0a0a0a] dark:text-gray-100">
@@ -212,7 +219,7 @@ export default function ArticleCatalog({
             initial={false}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.45 }}
-            className="group relative overflow-hidden rounded-2xl border border-gray-100 bg-gray-50 shadow-sm transition-shadow duration-300 hover:shadow-xl dark:border-gray-800 dark:bg-gray-900"
+            className={`group relative overflow-hidden rounded-2xl border border-gray-100 bg-gray-50 shadow-sm transition-shadow duration-300 hover:shadow-xl focus-within:ring-2 focus-within:ring-offset-2 dark:border-gray-800 dark:bg-gray-900 dark:focus-within:ring-offset-[#0a0a0a] ${accent.heroFocus}`}
           >
             <SmartMediaImage
               src={hero.image}
@@ -232,12 +239,8 @@ export default function ArticleCatalog({
               priority
             />
             <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/75 via-black/30 to-transparent" />
-            {hero.slug && (
-              <CardOverlayLink
-                href={articleHref(hero.slug)}
-                ariaLabel={`${label("viewArticle", "Read full article")}: ${hero.title}`}
-                className={accent.heroFocus}
-              />
+            {heroHref && (
+              <CardOverlayLink href={heroHref} ariaLabel={hero.title} />
             )}
             <div className="pointer-events-none absolute bottom-0 left-0 right-0 z-20 space-y-2 p-6 text-white">
               {(config.heroShowCategory || hero.date) && (
@@ -283,24 +286,6 @@ export default function ArticleCatalog({
                   ))}
                 </div>
               )}
-              {hasNewsLink(hero.linkUrl) && (
-                <div className="pointer-events-auto relative z-20 pt-1">
-                  <a
-                    href={hero.linkUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-2 text-sm font-semibold text-white/80 transition-colors hover:text-white"
-                  >
-                    {label("readStory", "Read full story")}
-                    <svg viewBox="0 0 24 24" className="h-4 w-4" aria-hidden="true">
-                      <path
-                        fill="currentColor"
-                        d="M13 5a1 1 0 1 0 0 2h3.586l-7.293 7.293a1 1 0 0 0 1.414 1.414L18 8.414V12a1 1 0 1 0 2 0V5h-7Z"
-                      />
-                    </svg>
-                  </a>
-                </div>
-              )}
             </div>
           </motion.div>
         ) : (
@@ -319,11 +304,13 @@ export default function ArticleCatalog({
             animate="visible"
             className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3"
           >
-            {gridItems.map((item) => (
+            {gridItems.map((item) => {
+              const itemHref = getArticleLink(item);
+              return (
               <motion.article
                 key={articleKey(item)}
                 variants={itemVariants}
-                className={`group relative flex flex-col overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-xl dark:border-gray-800 dark:bg-gray-900 ${accent.cardHover}`}
+                className={`group relative flex flex-col overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-xl focus-within:ring-2 focus-within:ring-offset-2 dark:border-gray-800 dark:bg-gray-900 dark:focus-within:ring-offset-[#0a0a0a] ${accent.heroFocus} ${accent.cardHover}`}
               >
                 <SmartMediaImage
                   src={item.image}
@@ -371,7 +358,13 @@ export default function ArticleCatalog({
                   <h3
                     className={`line-clamp-2 text-lg font-semibold leading-snug text-gray-900 transition-colors dark:text-white ${accent.cardTitleHover}`}
                   >
-                    <HighlightText text={item.title} highlight={query} />
+                    {itemHref ? (
+                      <StretchedLink href={itemHref} className="rounded-sm">
+                        <HighlightText text={item.title} highlight={query} />
+                      </StretchedLink>
+                    ) : (
+                      <HighlightText text={item.title} highlight={query} />
+                    )}
                   </h3>
                   {item.summary && (
                     <p className="line-clamp-3 text-sm leading-relaxed text-gray-600 dark:text-gray-300">
@@ -389,41 +382,9 @@ export default function ArticleCatalog({
                   )}
                 </div>
 
-                <div className="flex flex-wrap items-center gap-4 border-t border-gray-100 px-5 pb-5 pt-2 dark:border-gray-800">
-                  {item.slug && (
-                    <StretchedLink
-                      href={articleHref(item.slug)}
-                      ariaLabel={`${label("viewArticle", "Read full article")}: ${item.title}`}
-                      className={`inline-flex items-center gap-1.5 text-sm font-semibold ${accent.cardLink}`}
-                    >
-                      {label("viewArticle", "Read full article")}
-                      <svg viewBox="0 0 24 24" className="h-4 w-4" aria-hidden="true">
-                        <path
-                          fill="currentColor"
-                          d="M12 4l-1.41 1.41L16.17 11H4v2h12.17l-5.58 5.59L12 20l8-8z"
-                        />
-                      </svg>
-                    </StretchedLink>
-                  )}
-                  {hasNewsLink(item.linkUrl) && (
-                    <a
-                      href={item.linkUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="link relative z-20 inline-flex items-center gap-1.5 text-sm font-semibold"
-                    >
-                      {label("readStory", "Read full story")}
-                      <svg viewBox="0 0 24 24" className="h-4 w-4" aria-hidden="true">
-                        <path
-                          fill="currentColor"
-                          d="M13 5a1 1 0 1 0 0 2h3.586l-7.293 7.293a1 1 0 0 0 1.414 1.414L18 8.414V12a1 1 0 1 0 2 0V5h-7Z"
-                        />
-                      </svg>
-                    </a>
-                  )}
-                </div>
               </motion.article>
-            ))}
+              );
+            })}
           </motion.div>
         )}
 

@@ -8,7 +8,6 @@ import {
   useMemo,
   useRef,
 } from "react";
-import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   FaSearch,
@@ -25,6 +24,8 @@ import {
 } from "react-icons/fa";
 import TeamCard from "@/components/TeamCard";
 import { EmptyState } from "@/components/shared/States";
+import Pagination from "@/components/shared/Pagination";
+import { StretchedLink } from "@/components/shared/StretchedLink";
 import VisitPeriod from "@/components/shared/VisitPeriod";
 import PersonAvatar from "@/components/shared/PersonAvatar";
 import PersonRoleBadge from "@/components/PersonRoleBadge";
@@ -35,6 +36,7 @@ import { getPersonSubtypeLabel } from "@/lib/people";
 import { getPeopleUi, formatUi } from "@/lib/peopleUi";
 import PeopleGraphClient from "./PeopleGraphClient";
 import { usePageState } from "@/lib/usePageState";
+import { paginateItems } from "@/lib/pagination";
 import {
   UNSET_SUBTYPE,
   countBySubtype,
@@ -50,6 +52,8 @@ import {
   sortPeople,
 } from "./peopleFilters";
 import { usePeopleUrlState } from "./usePeopleUrlState";
+
+const PEOPLE_PAGE_SIZE = 24;
 
 // This page can render 180+ cards. A fixed 0.04s stagger would take over 7
 // seconds to finish, so cap the whole cascade at roughly a quarter second.
@@ -134,72 +138,81 @@ function PersonCard({ person, basePath = "/people", showRoleBadge = true, locale
       roleConfig.label;
 
   const citationCount = getCitationCount(person);
-  const showCitationBadge = person.type === "researcher";
+  const showCitationBadge = person.type === "researcher" && citationCount > 0;
   const departmentName =
     person.departmentInfo?.name ||
     (typeof person.department === "string" ? person.department : person.department?.name);
+  const citationLabel = formatUi(
+    citationCount === 1 ? ui.citationOne : ui.citationMany,
+    { count: citationCount.toLocaleString(locale === "ro" ? "ro-RO" : "en-US") }
+  );
 
   return (
-    <motion.div
+    <motion.article
       variants={itemVariants}
-      className="card card-hover flex flex-col items-center text-center p-4 relative group"
+      className="card card-hover group relative flex h-full flex-col items-center rounded-2xl p-5 text-center focus-within:ring-2 focus-within:ring-primary-500 focus-within:ring-offset-2 dark:focus-within:ring-offset-gray-950 sm:p-6"
       data-scroll-anchor={scrollKey}
     >
+      <PersonAvatar
+        person={person}
+        size={96}
+        sizes="96px"
+        className="mx-auto mb-4 rounded-full shadow-md ring-2 ring-white transition-transform duration-200 group-hover:scale-105 dark:ring-gray-800"
+        initialsClassName="text-2xl"
+      />
+
+      <h2 className="w-full text-base font-semibold leading-snug text-gray-900 transition-colors group-hover:text-primary-600 dark:text-white dark:group-hover:text-accent-400 sm:text-lg">
+        <StretchedLink
+          href={`${basePath}/${encodeURIComponent(person.slug)}`}
+          className="line-clamp-2 rounded-sm"
+        >
+          {person.name}
+        </StretchedLink>
+      </h2>
+
+      {person.title && (
+        <p className="mt-1 line-clamp-2 text-sm leading-snug text-gray-600 dark:text-gray-300">
+          {person.title}
+        </p>
+      )}
+
+      {departmentName && (
+        <p className="mt-1 line-clamp-2 text-xs text-gray-500 dark:text-gray-400">
+          {departmentName}
+        </p>
+      )}
+
       {(showRoleBadge || showCitationBadge) && (
-        <div className="mb-2 flex w-full flex-wrap items-start gap-1">
+        <div className="mt-auto flex w-full flex-wrap items-center justify-center gap-x-3 gap-y-2 pt-4">
           {showRoleBadge && (
             <PersonRoleBadge
               type={person.isFormerResearcher ? "former" : person.type}
               label={displayRole}
               showIcon={false}
               size="sm"
-              className="max-w-full justify-start px-2 py-0.5 text-[10px] font-semibold"
+              className="max-w-full justify-center px-2.5 py-0.5"
             />
           )}
           {showCitationBadge && (
             <span
-              className="ml-auto shrink-0 rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-700 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-300"
-              title={`${citationCount} Google Scholar citation${citationCount !== 1 ? "s" : ""}`}
+              className="inline-flex shrink-0 items-center rounded-full border border-amber-200/80 bg-amber-50 px-2.5 py-0.5 text-xs font-medium text-amber-800 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200"
+              title={citationLabel}
+              aria-label={citationLabel}
             >
-              {citationCount.toLocaleString()} {citationCount === 1 ? "cit." : "cits."}
+              {citationLabel}
             </span>
           )}
         </div>
       )}
 
-      <Link href={`${basePath}/${encodeURIComponent(person.slug)}`} className="block text-center">
-        <PersonAvatar
-          person={person}
-          size={80}
-          sizes="80px"
-          className="mx-auto mb-3 rounded-full shadow-md transition-transform group-hover:scale-105"
-          initialsClassName="text-xl"
-        />
-
-        <h2 className="heading-3 text-sm font-semibold text-gray-900 dark:text-white line-clamp-1 group-hover:text-primary-600 dark:group-hover:text-accent-400 transition-colors">
-          {person.name}
-        </h2>
-
-        {person.title && (
-          <p className="text-xs text-muted line-clamp-1 mt-0.5">
-            {person.title}
-          </p>
-        )}
-
-        {departmentName && (
-          <p className="text-[11px] text-gray-500 dark:text-gray-400 line-clamp-1 mt-0.5">
-            {departmentName}
-          </p>
-        )}
-      </Link>
       <VisitPeriod
         startDate={person.visitStartDate}
         endDate={person.visitEndDate}
         locale={locale}
         label={ui.visitPeriod}
-        className="mt-2 text-xs text-muted"
+        className="mt-2 text-xs text-gray-500 dark:text-gray-400"
       />
-    </motion.div>
+    </motion.article>
   );
 }
 
@@ -228,9 +241,11 @@ export default function PeopleClient({
   // change size. Remember the card that was at the top of the viewport instead
   // and put that card back at the same spot when this history entry returns.
   const [scrollAnchor, , writeScrollAnchor] = usePageState("scrollAnchor", null);
+  const [page, setPage] = usePageState("peoplePage", 1);
   const initialScrollAnchor = useRef(scrollAnchor);
   const visibleAnchorRef = useRef(null);
   const activeTabRef = useRef(null);
+  const resultsRef = useRef(null);
 
   const captureVisibleAnchor = useCallback(() => {
     const anchor = getVisibleScrollAnchor();
@@ -483,6 +498,26 @@ export default function PeopleClient({
     [allPeopleFlat, tab, subtype, deferredQuery, effectiveSort]
   );
 
+  const filterKey = `${section}|${tab}|${subtype}|${deferredQuery}|${effectiveSort}`;
+  const lastFilterKeyRef = useRef(filterKey);
+  useEffect(() => {
+    if (lastFilterKeyRef.current === filterKey) return;
+    lastFilterKeyRef.current = filterKey;
+    setPage(1);
+  }, [filterKey, setPage]);
+
+  const peoplePage = useMemo(
+    () => paginateItems(displayedPeople, page, PEOPLE_PAGE_SIZE),
+    [displayedPeople, page]
+  );
+  const pagedPeople = peoplePage.items;
+
+  useEffect(() => {
+    if (Number(page) !== peoplePage.page) {
+      setPage(peoplePage.page);
+    }
+  }, [page, peoplePage.page, setPage]);
+
   const matchesByTab = useMemo(
     () => getMatchesByTab(allPeopleFlat, deferredQuery),
     [allPeopleFlat, deferredQuery]
@@ -528,13 +563,17 @@ export default function PeopleClient({
         tab: activeTabLabel,
       })
     : subtype
-      ? formatUi(ui.showingCategory, {
-          count: displayedPeople.length,
+      ? formatUi(ui.showingCategoryRange, {
+          start: peoplePage.start,
+          end: peoplePage.end,
+          total: displayedPeople.length,
           category: selectedSubtypeLabel,
           label: activeTabPlural,
         })
-      : formatUi(ui.showing, {
-          count: displayedPeople.length,
+      : formatUi(ui.showingRange, {
+          start: peoplePage.start,
+          end: peoplePage.end,
+          total: displayedPeople.length,
           label: activeTabPlural,
         });
 
@@ -600,6 +639,21 @@ export default function PeopleClient({
       { tab: "all", subtype: "", query: "", sort: getDefaultSort("all") },
       { push: true }
     );
+  };
+
+  const handlePageChange = (nextPage) => {
+    setPage(nextPage);
+    requestAnimationFrame(() => {
+      const target = resultsRef.current;
+      if (!target) return;
+      const reduceMotion =
+        typeof window !== "undefined" &&
+        window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+      target.scrollIntoView({
+        behavior: reduceMotion ? "auto" : "smooth",
+        block: "start",
+      });
+    });
   };
 
   return (
@@ -704,7 +758,7 @@ export default function PeopleClient({
           >
             <TabList
               label={ui.peopleTabs}
-              className="flex w-full items-center gap-1 overflow-x-auto rounded-xl border border-gray-200 bg-gray-100/80 p-1 shadow-inner dark:border-gray-800 dark:bg-gray-900/60"
+              className="flex w-full flex-wrap items-center justify-center gap-1 rounded-xl border border-gray-200 bg-gray-100/80 p-1 shadow-inner dark:border-gray-800 dark:bg-gray-900/60"
             >
               {tabOptions.map((option) => {
                 const isActive = tab === option.id;
@@ -841,7 +895,7 @@ export default function PeopleClient({
           <>
             {showSubtypeRow && (
               <motion.div
-                className="mb-6 flex flex-nowrap items-center gap-2 overflow-x-auto pb-1 sm:flex-wrap sm:justify-center"
+                className="mb-6 flex flex-wrap items-center justify-center gap-2 pb-1"
                 role="group"
                 aria-label={ui.category}
                 initial={false}
@@ -881,7 +935,8 @@ export default function PeopleClient({
 
             {view === "cards" && displayedPeople.length > 0 && (
               <motion.div
-                className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
+                ref={resultsRef}
+                className="mb-6 flex scroll-mt-24 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
                 initial={false}
                 animate={{ opacity: 1 }}
                 transition={{ delay: 0.3 }}
@@ -928,64 +983,52 @@ export default function PeopleClient({
             )}
 
             {view === "cards" && (
-              <AnimatePresence mode="wait">
-                {displayedPeople.length === 0 ? (
-                  <motion.div
-                    key="empty"
-                    initial={false}
-                    animate={{ opacity: 1 }}
-                    exit={{ opacity: 0 }}
-                  >
-                    <EmptyState className="py-16" role="status">
-                      <p
-                        className="text-gray-600 dark:text-gray-400 mb-4"
-                        aria-live="polite"
-                      >
-                        {emptyPeopleMessage}
-                      </p>
+              displayedPeople.length === 0 ? (
+                <EmptyState className="py-16" role="status">
+                  <p className="mb-4 text-gray-600 dark:text-gray-400" aria-live="polite">
+                    {emptyPeopleMessage}
+                  </p>
 
-                      {isSearching && otherTabMatches.length > 0 && (
-                        <div className="mb-4">
-                          <p className="mb-2 text-sm text-muted">{ui.matchesInOtherTabs}</p>
-                          <div className="flex flex-wrap justify-center gap-2">
-                            {otherTabMatches.map((option) => (
-                              <button
-                                key={option.id}
-                                type="button"
-                                onClick={() => handleTabChange(option.id)}
-                                className="rounded-full border border-gray-200 bg-white px-3 py-1.5 text-sm font-medium text-primary-700 hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-primary-300 dark:hover:bg-gray-700"
-                              >
-                                {formatUi(ui.matchesIn, {
-                                  count: matchesByTab[option.id],
-                                  tab: option.label,
-                                })}
-                              </button>
-                            ))}
-                          </div>
-                        </div>
-                      )}
+                  {isSearching && otherTabMatches.length > 0 && (
+                    <div className="mb-4">
+                      <p className="mb-2 text-sm text-muted">{ui.matchesInOtherTabs}</p>
+                      <div className="flex flex-wrap justify-center gap-2">
+                        {otherTabMatches.map((option) => (
+                          <button
+                            key={option.id}
+                            type="button"
+                            onClick={() => handleTabChange(option.id)}
+                            className="rounded-full border border-gray-200 bg-white px-3 py-1.5 text-sm font-medium text-primary-700 hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-primary-300 dark:hover:bg-gray-700"
+                          >
+                            {formatUi(ui.matchesIn, {
+                              count: matchesByTab[option.id],
+                              tab: option.label,
+                            })}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
 
-                      {hasPeopleFilters && (
-                        <button
-                          onClick={clearFilters}
-                          className="text-sm font-medium text-primary-600 hover:text-primary-700 dark:text-primary-400 underline"
-                        >
-                          {ui.clearAllFilters}
-                        </button>
-                      )}
-                    </EmptyState>
-                  </motion.div>
-                ) : (
+                  {hasPeopleFilters && (
+                    <button
+                      onClick={clearFilters}
+                      className="text-sm font-medium text-primary-600 underline hover:text-primary-700 dark:text-primary-400"
+                    >
+                      {ui.clearAllFilters}
+                    </button>
+                  )}
+                </EmptyState>
+              ) : (
+                <>
                   <motion.div
-                    key={`${tab}-${subtype}-${effectiveSort}`}
-                    className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4"
+                    className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
                     variants={containerVariants}
-                    custom={displayedPeople.length}
+                    custom={pagedPeople.length}
                     initial={false}
                     animate="show"
-                    exit={{ opacity: 0 }}
                   >
-                    {displayedPeople.map((person) => (
+                    {pagedPeople.map((person) => (
                       <PersonCard
                         key={getPersonKey(person)}
                         person={person}
@@ -996,8 +1039,22 @@ export default function PeopleClient({
                       />
                     ))}
                   </motion.div>
-                )}
-              </AnimatePresence>
+
+                  <Pagination
+                    page={peoplePage.page}
+                    totalPages={peoplePage.totalPages}
+                    onChange={handlePageChange}
+                    labels={{
+                      navigation: ui.pagination,
+                      previous: ui.previous,
+                      next: ui.next,
+                      page: ui.page,
+                      currentPage: ui.currentPage,
+                    }}
+                    className="mt-10"
+                  />
+                </>
+              )
             )}
           </>
         )}

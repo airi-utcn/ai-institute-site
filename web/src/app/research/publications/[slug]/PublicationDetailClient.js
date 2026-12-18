@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 import { usePageState } from "@/lib/usePageState";
-import { handleTabListKeyDown } from "@/lib/tabKeyboard";
-import BackLink from "@/components/BackLink";
+import { TabButton, TabList } from "@/components/shared/Tabs";
+import PersonAvatar from "@/components/shared/PersonAvatar";import BackLink from "@/components/BackLink";
 import PublicationCitation from "@/components/publication/PublicationCitation";
 import VideoShowcase from "@/components/laboratory/VideoShowcase";
 import { FaCode } from "react-icons/fa";
@@ -110,52 +110,35 @@ export default function PublicationDetailClient({ publication }) {
           {(pdfFile?.url || bibFile?.url || bibtex) ? (
             <div className="mt-5">
               <div className="flex flex-wrap items-center gap-3">
-                <div
+                <TabList
+                  label="Publication files"
                   className="inline-flex rounded-full border border-gray-200 dark:border-gray-800 p-1 bg-gray-50 dark:bg-gray-900"
-                  role="tablist"
-                  aria-label="Publication files"
                 >
                   {pdfFile?.url ? (
-                    <button
-                      type="button"
-                      role="tab"
-                      id="publication-file-tab-pdf"
-                      data-tab-id="pdf"
-                      aria-selected={activeTab === "pdf"}
-                      aria-controls="publication-file-panel"
-                      tabIndex={activeTab === "pdf" ? 0 : -1}
-                      onKeyDown={(event) => handleTabListKeyDown(event, setActiveTab)}
-                      onClick={() => setActiveTab("pdf")}
-                      className={`px-4 py-1.5 text-xs font-semibold rounded-full transition ${
-                        activeTab === "pdf"
-                          ? "bg-blue-600 text-white"
-                          : "text-gray-600 dark:text-gray-300 hover:text-blue-600"
-                      }`}
-                    >
-                      PDF
-                    </button>
+                    <TabButton
+                      variant="outline"
+                      active={activeTab === "pdf"}
+                      onSelect={setActiveTab}
+                      value="pdf"
+                      idPrefix="publication-file"
+                      panelId="publication-file-panel"
+                      label="PDF"
+                    />
                   ) : null}
                   {(bibFile?.url || bibtex) ? (
-                    <button
-                      type="button"
-                      role="tab"
-                      id="publication-file-tab-bib"
-                      data-tab-id="bib"
-                      aria-selected={activeTab === "bib"}
-                      aria-controls="publication-file-panel"
-                      tabIndex={activeTab === "bib" ? 0 : -1}
-                      onKeyDown={(event) => handleTabListKeyDown(event, setActiveTab)}
-                      onClick={() => setActiveTab("bib")}
-                      className={`px-4 py-1.5 text-xs font-semibold rounded-full transition ${
-                        activeTab === "bib"
-                          ? "bg-purple-600 text-white"
-                          : "text-gray-600 dark:text-gray-300 hover:text-purple-600"
-                      }`}
-                    >
-                      BibTeX
-                    </button>
+                    <TabButton
+                      variant="outline"
+                      active={activeTab === "bib"}
+                      onSelect={setActiveTab}
+                      value="bib"
+                      idPrefix="publication-file"
+                      panelId="publication-file-panel"
+                      label="BibTeX"
+                      activeClassName="bg-purple-600 text-white"
+                      inactiveClassName="text-gray-600 dark:text-gray-300 hover:text-purple-600"
+                    />
                   ) : null}
-                </div>
+                </TabList>
                 {codeUrl && (
                   <a href={codeUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 rounded-full border border-gray-200 dark:border-gray-800 px-3 py-2 text-xs font-semibold text-gray-600 dark:text-gray-300 hover:text-blue-600 dark:hover:text-blue-400">
                     <FaCode aria-hidden="true" /> Source code
@@ -204,7 +187,13 @@ export default function PublicationDetailClient({ publication }) {
                     const content = (
                       <>
                         {!author.isExternal && author.image && (
-                          <img src={author.image} srcSet={author.imageSrcSet || undefined} sizes="36px" alt="" width={36} height={36} loading="lazy" decoding="async" className="h-9 w-9 shrink-0 rounded-full object-cover" />
+                          <PersonAvatar
+                            person={author}
+                            name={label}
+                            size={36}
+                            sizes="36px"
+                            className="h-9 w-9 shrink-0 rounded-full"
+                          />
                         )}
                         <span className="min-w-0">
                           <span className="block font-medium">{label}</span>

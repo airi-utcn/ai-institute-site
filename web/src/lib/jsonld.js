@@ -4,7 +4,9 @@
  * @see https://developers.google.com/search/docs/appearance/structured-data
  */
 
-const SITE_URL = "https://airi.utcluj.ro";
+import { SITE_ORIGIN } from "@/lib/site";
+
+const SITE_URL = SITE_ORIGIN;
 const ORG_NAME = "AIRi – Artificial Intelligence Research Institute";
 const PARENT_ORG = "Technical University of Cluj-Napoca";
 

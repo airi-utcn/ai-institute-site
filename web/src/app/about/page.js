@@ -1,14 +1,13 @@
 import { pageMetadata } from "@/lib/metadata";
 import FallbackDisclaimer from "@/components/FallbackDisclaimer";
-import { cookies } from "next/headers";
 import { getSingleType } from "@/lib/strapi";
 import { FaRegCalendarAlt } from "react-icons/fa";
 import HistorySection from "./HistorySection";
 import MissionClient from "./MissionClient";
+import { getLocale } from "@/lib/locale";
 
 export async function generateMetadata() {
-  const cookieStore = await cookies();
-  const locale = cookieStore.get("NEXT_LOCALE")?.value || "en";
+  const locale = await getLocale();
   const about = await getSingleType("about-page", locale);
 
   return pageMetadata({
@@ -20,8 +19,7 @@ export async function generateMetadata() {
 }
 
 export default async function AboutPage() {
-  const cookieStore = await cookies();
-  const locale = cookieStore.get("NEXT_LOCALE")?.value || "en";
+  const locale = await getLocale();
   const about = await getSingleType("about-page", locale);
   // Fetch timeline separately now that they are decoupled
   const timeline = await getSingleType("timeline-page", locale, "events");

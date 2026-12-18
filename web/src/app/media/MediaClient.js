@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import Image from "next/image";
 import {
@@ -30,6 +30,11 @@ import {
   institutionalMedia,
 } from "@/app/data/mediaGalleryData";
 import { usePageState } from "@/lib/usePageState";
+import { useFocusTrap } from "@/lib/useFocusTrap";
+import { EmptyState } from "@/components/shared/States";
+import { localized } from "@/lib/i18n";
+import { TabButton, TabList } from "@/components/shared/Tabs";
+import { StretchedLink } from "@/components/shared/StretchedLink";
 
 // animation transitions for page elements
 const containerVariants = {
@@ -55,7 +60,7 @@ const itemVariants = {
   },
 };
 
-export default function MediaClient({ mediaData }) {
+export default function MediaClient({ mediaData, locale = "en" }) {
   // active tab state: 'all', 'albums', 'press', 'docs'
   const [activeTab, setActiveTab] = usePageState("tab", "all");
   const [searchQuery, setSearchQuery] = usePageState("query", "");
@@ -63,49 +68,13 @@ export default function MediaClient({ mediaData }) {
   const [selectedMedia, setSelectedMedia] = useState(null);
   const modalRef = useRef(null);
   const modalCloseRef = useRef(null);
-  const previouslyFocusedRef = useRef(null);
+  useFocusTrap({
+    active: Boolean(selectedMedia),
+    containerRef: modalRef,
+    initialFocusRef: modalCloseRef,
+    onEscape: () => setSelectedMedia(null),
+  });
 
-  useEffect(() => {
-    if (!selectedMedia) return undefined;
-
-    previouslyFocusedRef.current = document.activeElement;
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    modalCloseRef.current?.focus();
-
-    const handleKeyDown = (event) => {
-      if (event.key === "Escape") {
-        event.preventDefault();
-        setSelectedMedia(null);
-        return;
-      }
-      if (event.key !== "Tab") return;
-
-      const focusable = modalRef.current?.querySelectorAll(
-        'button:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])'
-      );
-      if (!focusable?.length) return;
-
-      const first = focusable[0];
-      const last = focusable[focusable.length - 1];
-      if (event.shiftKey && document.activeElement === first) {
-        event.preventDefault();
-        last.focus();
-      } else if (!event.shiftKey && document.activeElement === last) {
-        event.preventDefault();
-        first.focus();
-      }
-    };
-
-    document.addEventListener("keydown", handleKeyDown);
-    return () => {
-      document.removeEventListener("keydown", handleKeyDown);
-      document.body.style.overflow = previousOverflow;
-      if (previouslyFocusedRef.current instanceof HTMLElement) {
-        previouslyFocusedRef.current.focus();
-      }
-    };
-  }, [selectedMedia]);
 
   const headerTitle = mediaData?.headerTitle || "Media Gallery";
 
@@ -226,39 +195,29 @@ export default function MediaClient({ mediaData }) {
         {/* navigation tabs and search filter */}
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4 pt-2 border-b border-gray-200 dark:border-gray-800 pb-4">
           {/* tabs */}
-          <div className="flex flex-wrap gap-2" role="group" aria-label="Filter media by category">
+          <TabList
+            label="Filter media by category"
+            className="flex flex-wrap gap-2"
+          >
             {tabs.map((tab) => {
               const Icon = tab.icon;
               const isActive = activeTab === tab.id;
               return (
-                <button
+                <TabButton
                   key={tab.id}
-                  type="button"
-                  onClick={() => setActiveTab(tab.id)}
-                  aria-pressed={isActive}
-                  className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-medium transition-all ${
-                    isActive
-                      ? "bg-blue-600 text-white shadow-sm"
-                      : "bg-white dark:bg-gray-900 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 border border-gray-200 dark:border-gray-800"
-                  }`}
-                >
-                  <Icon className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>{tab.label}</span>
-                  {tab.count !== undefined && (
-                    <span
-                      className={`text-xs px-2 py-0.5 rounded-full ${
-                        isActive
-                          ? "bg-blue-700 text-blue-100"
-                          : "bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400"
-                      }`}
-                    >
-                      {tab.count}
-                    </span>
-                  )}
-                </button>
+                  active={isActive}
+                  onSelect={setActiveTab}
+                  value={tab.id}
+                  idPrefix="media"
+                  panelId="media-tabpanel"
+                  icon={Icon}
+                  label={tab.label}
+                  count={tab.count}
+                  showCountWhenZero={true}
+                />
               );
             })}
-          </div>
+          </TabList>
 
           {/* search box */}
           <div className="relative min-w-[220px]">
@@ -284,21 +243,28 @@ export default function MediaClient({ mediaData }) {
           </div>
         </div>
 
+        <div id="media-tabpanel" role="tabpanel" aria-labelledby={`media-tab-${activeTab}`}>
         {/* empty search state */}
         {totalResults === 0 && (
-          <div className="text-center py-16 bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-800">
-            <FaSearch className="w-8 h-8 mx-auto text-gray-400 mb-3" aria-hidden="true" />
-            <p className="text-gray-600 dark:text-gray-400 font-medium">
-              No media matches found for &ldquo;{searchQuery}&rdquo;.
+          <EmptyState
+            icon={FaSearch}
+            className="border-solid bg-white py-16 dark:bg-gray-900"
+            role="status"
+          >
+            <p className="font-medium text-gray-600 dark:text-gray-400">
+              {localized(locale, {
+                en: `No media matches found for “${searchQuery}”.`,
+                ro: `Nu am găsit conținut media pentru „${searchQuery}”.`,
+              })}
             </p>
             <button
               type="button"
               onClick={() => setSearchQuery("")}
-              className="mt-3 text-sm text-blue-600 dark:text-blue-400 hover:underline font-medium"
+              className="mt-3 text-sm font-medium text-blue-600 hover:underline dark:text-blue-400"
             >
-              Clear search filter
+              {localized(locale, { en: "Clear search filter", ro: "Șterge filtrul de căutare" })}
             </button>
-          </div>
+          </EmptyState>
         )}
 
         {/* section 1: flickr photo albums */}
@@ -359,15 +325,13 @@ export default function MediaClient({ mediaData }) {
                         <span>{album.date}</span>
                       </div>
                       <h3 className="font-bold text-base text-gray-900 dark:text-white line-clamp-2 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">
-                        <a
+                        <StretchedLink
                           href={album.albumUrl}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="focus-visible:outline-none"
                         >
-                          <span className="absolute inset-0 z-10" aria-hidden="true" />
                           {album.title}
-                        </a>
+                        </StretchedLink>
                       </h3>
                       {album.description && (
                         <p className="text-xs text-gray-600 dark:text-gray-300 line-clamp-2 leading-relaxed">
@@ -426,15 +390,14 @@ export default function MediaClient({ mediaData }) {
                     </div>
 
                     <h3 className="font-bold text-base text-gray-900 dark:text-white leading-snug">
-                      <a
+                      <StretchedLink
                         href={article.url}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="hover:text-blue-600 dark:hover:text-blue-400 transition-colors focus-visible:outline-none"
+                        className="transition-colors hover:text-blue-600 dark:hover:text-blue-400"
                       >
-                        <span className="absolute inset-0 z-10" aria-hidden="true" />
                         {article.title}
-                      </a>
+                      </StretchedLink>
                     </h3>
 
                     {article.snippet && (
@@ -547,6 +510,7 @@ export default function MediaClient({ mediaData }) {
             </div>
           </motion.section>
         )}
+        </div>
       </div>
 
       {/* modal preview for images and documents */}

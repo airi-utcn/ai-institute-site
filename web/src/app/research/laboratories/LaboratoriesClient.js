@@ -8,6 +8,8 @@ import DynamicZone from '@/components/shared/DynamicZone';
 import { useLocale } from '@/context/LocaleContext';
 import { groupLaboratoriesByFloor } from '@/lib/laboratory-floors';
 import { usePageState } from '@/lib/usePageState';
+import { normalizeSearchText } from '@/lib/searchText';
+import { resolveMediaUrl } from '@/lib/media';
 
 const containerVariants = {
   hidden: { opacity: 0 },
@@ -34,22 +36,7 @@ const FLOOR_LABELS = {
   ro: ['Parter', 'Etajul 1', 'Etajul 2', 'Etajul 3', 'Etajul 4', 'Etajul 5'],
 };
 
-const normalizeText = (val) =>
-  (val || '')
-    .toString()
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '');
 
-const resolveImageUrl = (image) => {
-  const media = image?.data?.attributes || image?.data || image?.attributes || image;
-  const url = media?.url;
-  if (!url) return '';
-  if (/^https?:\/\//i.test(url)) return url;
-
-  const baseUrl = (process.env.NEXT_PUBLIC_STRAPI_URL || '').replace(/\/+$/, '');
-  return `${baseUrl}${url.startsWith('/') ? url : `/${url}`}`;
-};
 
 export default function LaboratoriesClient({ laboratories = [], pageData }) {
   const [query, setQuery] = usePageState('query', '');
@@ -61,21 +48,21 @@ export default function LaboratoriesClient({ laboratories = [], pageData }) {
     'State-of-the-art research environments sponsored by visionary industry leaders and dedicated to advancing AI innovation.';
   const searchPlaceholder = pageData?.searchPlaceholder || 'Search laboratories, sponsors, or rooms...';
   const emptyStateMessage = pageData?.emptyState || 'No laboratories match your search criteria.';
-  const heroImageUrl = resolveImageUrl(pageData?.heroImage);
+  const heroImageUrl = resolveMediaUrl(pageData?.heroImage);
 
   // Filter laboratories based on the search query
   const filteredLaboratories = useMemo(() => {
-    const q = normalizeText(query.trim());
+    const q = normalizeSearchText(query.trim());
     if (!q) return laboratories;
 
     return laboratories.filter((lab) => {
-      const labTitle = normalizeText(lab.title);
-      const labSummary = normalizeText(lab.summary);
-      const room = normalizeText(lab.roomNumber);
-      const coordinator = normalizeText(lab.coordinator?.name);
-      const coCoordinator = normalizeText(lab.coCoordinator?.name);
-      const partners = (lab.partners || []).map((p) => normalizeText(p.name)).join(' ');
-      const themes = (lab.researchThemes || []).map((theme) => normalizeText(theme.name)).join(' ');
+      const labTitle = normalizeSearchText(lab.title);
+      const labSummary = normalizeSearchText(lab.summary);
+      const room = normalizeSearchText(lab.roomNumber);
+      const coordinator = normalizeSearchText(lab.coordinator?.name);
+      const coCoordinator = normalizeSearchText(lab.coCoordinator?.name);
+      const partners = (lab.partners || []).map((p) => normalizeSearchText(p.name)).join(' ');
+      const themes = (lab.researchThemes || []).map((theme) => normalizeSearchText(theme.name)).join(' ');
 
       return (
         labTitle.includes(q) ||

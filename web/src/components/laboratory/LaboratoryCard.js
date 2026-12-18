@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { FaVideo, FaMapMarkerAlt, FaUsers, FaUserTie, FaUserCog, FaArrowRight } from 'react-icons/fa';
 import SmartMediaImage from '@/components/shared/SmartMediaImage';
+import { StretchedLink } from '@/components/shared/StretchedLink';
 import { gridSizes } from '@/lib/media';
 
 export default function LaboratoryCard({ lab, className = '' }) {
@@ -69,10 +70,9 @@ export default function LaboratoryCard({ lab, className = '' }) {
 
           {/* Title */}
           <h3 className="text-lg sm:text-xl font-bold text-gray-900 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors line-clamp-2 mb-2">
-            <Link href={href} className="rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2">
-              <span className="absolute inset-0 z-10" aria-hidden="true" />
+            <StretchedLink href={href} className="rounded-sm">
               {lab.title}
-            </Link>
+            </StretchedLink>
           </h3>
 
           {/* Summary */}

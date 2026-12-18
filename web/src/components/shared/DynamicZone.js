@@ -22,39 +22,11 @@ import BodyContentImage from '@/components/shared/BodyContentImage';
 import MediaPlayer from '@/components/shared/MediaPlayer';
 import GallerySlideshow from '@/components/shared/GallerySlideshow';
 import MediaAttachment from '@/components/shared/MediaAttachment';
-import { buildSrcSetFromFormats } from '@/lib/media';
-
-const resolveMediaUrl = (media) => {
-  if (!media) return null;
-  let url = '';
-  if (typeof media === 'string') {
-    url = media;
-  } else {
-    url =
-      media.url ||
-      media.src ||
-      media.attributes?.url ||
-      media.data?.attributes?.url ||
-      media.data?.url ||
-      '';
-  }
-  if (!url) return null;
-  if (/^https?:\/\//i.test(url)) return url;
-  
-  const baseUrl = (process.env.NEXT_PUBLIC_STRAPI_URL || '').replace(/\/+$/, '');
-  return `${baseUrl}${url.startsWith('/') ? url : `/${url}`}`;
-};
+import { getMediaAttributes, resolveMediaData, resolveMediaUrl } from '@/lib/media';
 
 const resolveMediaSrcSet = (media) => {
   if (!media || typeof media === 'string') return '';
-  const data = media.data ?? media;
-  const attrs = data.attributes ?? data;
-  return buildSrcSetFromFormats({
-    url: resolveMediaUrl(data) || '',
-    formats: attrs.formats,
-    width: attrs.width,
-    resolveUrl: resolveMediaUrl,
-  });
+  return resolveMediaData(media)?.srcSet || '';
 };
 
 /**
@@ -62,11 +34,6 @@ const resolveMediaSrcSet = (media) => {
  * PDF. Strapi exposes the same shape for all of them, so we need to look at
  * the mime type/extension before deciding how to render it.
  */
-const getMediaAttributes = (media) => {
-  if (!media || typeof media !== 'object') return {};
-  const data = media.data ?? media;
-  return data.attributes ?? data ?? {};
-};
 
 const IMAGE_EXTENSIONS = new Set(['jpg', 'jpeg', 'png', 'gif', 'webp', 'avif', 'svg', 'bmp', 'ico', 'tif', 'tiff']);
 const VIDEO_EXTENSIONS = new Set(['mp4', 'webm', 'ogg', 'ogv', 'mov', 'm4v', 'avi', 'mkv']);

@@ -1,15 +1,14 @@
 import { pageMetadata } from "@/lib/metadata";
-import { cookies } from "next/headers";
 import { getSingleType } from "@/lib/strapi";
 import { resolveCalendarLinks } from "@/lib/calendar";
 import OutlookCalendar from "@/components/calendar/OutlookCalendar";
+import { getLocale } from "@/lib/locale";
 
 const DEFAULT_INTRO =
   "Room availability and upcoming events at the Artificial Intelligence Research Institute.";
 
 export async function generateMetadata() {
-  const cookieStore = await cookies();
-  const locale = cookieStore.get("NEXT_LOCALE")?.value || "en";
+  const locale = await getLocale();
   const about = await getSingleType("about-page", locale);
 
   return pageMetadata({
@@ -21,8 +20,7 @@ export async function generateMetadata() {
 }
 
 export default async function Page() {
-  const cookieStore = await cookies();
-  const locale = cookieStore.get("NEXT_LOCALE")?.value || "en";
+  const locale = await getLocale();
   const about = await getSingleType("about-page", locale);
   const { icsUrl, embedUrl } = resolveCalendarLinks(about?.roomsCalendarUrl);
 

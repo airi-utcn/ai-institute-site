@@ -10,27 +10,22 @@ import {
   FaTimes,
   FaCalendarAlt,
   FaTag,
-  FaExternalLinkAlt,
-  FaFileAlt,
   FaGlobe,
   FaDatabase,
-  FaStar,
-  FaProjectDiagram,
-  FaBuilding,
-  FaUserCog,
   FaUser,
-  FaNewspaper
+  FaNewspaper,
 } from 'react-icons/fa';
-import { toPublicationSlug } from '@/lib/slug';
-import { getPublicationSourceLabel, normalizePublicationSourceKind } from '@/lib/publication';
+import { getPublicationSourceLabel } from '@/lib/publication';
 import { containerVariants, itemVariants } from '@/lib/animations';
 import RichMarkdown from '@/components/shared/RichMarkdown';
 import ExpandableMarkdown from '@/components/shared/ExpandableMarkdown';
 import TeamCard from '@/components/TeamCard';
 import ContentCard from '@/components/ContentCard';
+import PublicationCard from '@/components/publication/PublicationCard';
+import { EmptyState } from '@/components/shared/States';
+import { TabButton, TabList } from '@/components/shared/Tabs';
 import { usePageState } from '@/lib/usePageState';
 import { formatShortDate } from '@/lib/formatDate';
-import { handleTabListKeyDown } from '@/lib/tabKeyboard';
 
 const DEFAULT_TEXTS = {
   about: 'About',
@@ -51,38 +46,6 @@ const DEFAULT_TEXTS = {
   lead: 'Team Lead',
   projects: 'Projects',
 };
-
-// Tab Button Component
-function TabButton({ active, onClick, icon: Icon, label, count, value, onKeyDown }) {
-  return (
-    <button
-      type="button"
-      role="tab"
-      id={`person-tab-${value}`}
-      data-tab-id={value}
-      aria-selected={active}
-      aria-controls="person-tabpanel"
-      tabIndex={active ? 0 : -1}
-      onClick={onClick}
-      onKeyDown={onKeyDown}
-      className={`flex items-center gap-2 px-4 py-2 rounded-lg font-medium transition-all duration-200 ${
-        active
-          ? 'bg-blue-600 text-white shadow-lg'
-          : 'bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600'
-      }`}
-    >
-      <Icon className="w-4 h-4" aria-hidden="true" />
-      <span>{label}</span>
-      {count !== undefined && count > 0 && (
-        <span className={`text-xs px-2 py-0.5 rounded-full ${
-          active ? 'bg-white/20' : 'bg-gray-300 dark:bg-gray-600'
-        }`}>
-          {count}
-        </span>
-      )}
-    </button>
-  );
-}
 
 // Filter Dropdown Component
 function FilterDropdown({ value, onChange, options, placeholder, icon: Icon }) {
@@ -105,114 +68,6 @@ function FilterDropdown({ value, onChange, options, placeholder, icon: Icon }) {
         ))}
       </select>
     </div>
-  );
-}
-
-// Publication Card Component
-function PublicationCard({ publication, t }) {
-  const publicationSlug = toPublicationSlug(publication);
-  const publicationSource = getPublicationSourceLabel(publication.sourceKind, publication.openAlexId);
-  
-  return (
-    <motion.div
-      variants={itemVariants}
-      className="relative bg-white dark:bg-gray-800 rounded-xl shadow-md hover:shadow-lg transition-all duration-300 p-5 focus-within:ring-2 focus-within:ring-primary-500 focus-within:ring-offset-2 dark:focus-within:ring-offset-gray-950"
-    >
-      <div className="flex items-start justify-between gap-4">
-        <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-2 mb-2">
-            {publication.year && (
-              <span className="inline-flex items-center gap-1 text-xs px-2 py-1 bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 rounded-full">
-                <FaCalendarAlt className="w-3 h-3" />
-                {publication.year}
-              </span>
-            )}
-            {publication.kind && (
-              <span className="text-xs px-2 py-1 bg-purple-100 dark:bg-purple-900/30 text-purple-700 dark:text-purple-300 rounded-full">
-                {publication.kind}
-              </span>
-            )}
-            {publication.sourceKind && (
-              <span className="text-xs px-2 py-1 bg-indigo-100 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-300 rounded-full">
-                {publicationSource}
-              </span>
-            )}
-          </div>
-          
-          <h2 className="font-semibold text-gray-900 dark:text-white mb-2">
-            {publicationSlug ? (
-              <Link
-                href={`/research/publications/${encodeURIComponent(publicationSlug)}`}
-                className="hover:text-blue-600 dark:hover:text-blue-400 transition-colors focus-visible:outline-none"
-              >
-                <span className="absolute inset-0 z-10" aria-hidden="true" />
-                {publication.title}
-              </Link>
-            ) : (
-              publication.title
-            )}
-          </h2>
-          
-          {publication.domain && (
-            <span className="inline-flex items-center gap-1 text-xs px-2 py-1 bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-300 rounded-full">
-              <FaGlobe className="w-3 h-3" />
-              {publication.domain}
-            </span>
-          )}
-          
-          {publication.description && (
-            <p className="mt-3 text-sm text-gray-600 dark:text-gray-400 line-clamp-2">
-              {publication.description}
-            </p>
-          )}
-        </div>
-      </div>
-      
-      <div className="mt-4 flex flex-wrap gap-2">
-        {publicationSlug && (
-          <span
-            aria-hidden="true"
-            className="inline-flex items-center gap-2 px-3 py-1.5 text-sm bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-300 rounded-lg group-hover:bg-blue-100 dark:group-hover:bg-blue-900/40 transition-colors"
-          >
-            <FaFileAlt className="w-3 h-3" />
-            {t('viewDetails')}
-          </span>
-        )}
-        {publication.pdfFile?.url && (
-          <a
-            href={publication.pdfFile.url}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="relative z-20 inline-flex items-center gap-2 px-3 py-1.5 text-sm bg-red-50 dark:bg-red-900/20 text-red-700 dark:text-red-300 rounded-lg hover:bg-red-100 dark:hover:bg-red-900/40 transition-colors"
-          >
-            <FaExternalLinkAlt className="w-3 h-3" />
-            {t('pdf')}
-          </a>
-        )}
-        {publication.doi && (
-          <a
-            href={`https://doi.org/${publication.doi}`}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="relative z-20 inline-flex items-center gap-2 px-3 py-1.5 text-sm bg-gray-50 dark:bg-gray-700 text-gray-700 dark:text-gray-300 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-600 transition-colors"
-          >
-            <FaExternalLinkAlt className="w-3 h-3" />
-            DOI
-          </a>
-        )}
-        {publication.url && !publication.doi && (
-          <a
-            href={publication.url}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="relative z-20 inline-flex items-center gap-2 px-3 py-1.5 text-sm bg-gray-50 dark:bg-gray-700 text-gray-700 dark:text-gray-300 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-600 transition-colors"
-          >
-            <FaExternalLinkAlt className="w-3 h-3" />
-            Link
-          </a>
-        )}
-      </div>
-    </motion.div>
   );
 }
 
@@ -282,49 +137,53 @@ export default function StaffDetailClient({ person, publications, teams, news = 
       variants={containerVariants}
     >
       {/* Tabs */}
-      <motion.div
-        variants={itemVariants}
-        className="flex flex-wrap justify-center gap-2 mb-8"
-        role="tablist"
-        aria-label="Profile sections"
-      >
-        {person?.bioMarkdown && (
+      <motion.div variants={itemVariants}>
+        <TabList
+          label="Profile sections"
+          className="flex flex-wrap justify-center gap-2 mb-8"
+        >
+          {person?.bioMarkdown && (
+            <TabButton
+              active={activeTab === 'about'}
+              onSelect={setActiveTab}
+              value="about"
+              idPrefix="person"
+              panelId="person-tabpanel"
+              icon={FaUser}
+              label={tr('about', 'About')}
+            />
+          )}
           <TabButton
-            active={activeTab === 'about'}
-            onClick={() => setActiveTab('about')}
-            onKeyDown={(event) => handleTabListKeyDown(event, setActiveTab)}
-            value="about"
-            icon={FaUser}
-            label={tr('about', 'About')}
+            active={activeTab === 'publications'}
+            onSelect={setActiveTab}
+            value="publications"
+            idPrefix="person"
+            panelId="person-tabpanel"
+            icon={FaBook}
+            label={t('publications')}
+            count={publications.length}
           />
-        )}
-        <TabButton
-          active={activeTab === 'publications'}
-          onClick={() => setActiveTab('publications')}
-          onKeyDown={(event) => handleTabListKeyDown(event, setActiveTab)}
-          value="publications"
-          icon={FaBook}
-          label={t('publications')}
-          count={publications.length}
-        />
-        <TabButton
-          active={activeTab === 'teams'}
-          onClick={() => setActiveTab('teams')}
-          onKeyDown={(event) => handleTabListKeyDown(event, setActiveTab)}
-          value="teams"
-          icon={FaUsers}
-          label={t('teams')}
-          count={teams.length}
-        />
-        <TabButton
-          active={activeTab === 'news'}
-          onClick={() => setActiveTab('news')}
-          onKeyDown={(event) => handleTabListKeyDown(event, setActiveTab)}
-          value="news"
-          icon={FaNewspaper}
-          label={t('news')}
-          count={news.length}
-        />
+          <TabButton
+            active={activeTab === 'teams'}
+            onSelect={setActiveTab}
+            value="teams"
+            idPrefix="person"
+            panelId="person-tabpanel"
+            icon={FaUsers}
+            label={t('teams')}
+            count={teams.length}
+          />
+          <TabButton
+            active={activeTab === 'news'}
+            onSelect={setActiveTab}
+            value="news"
+            idPrefix="person"
+            panelId="person-tabpanel"
+            icon={FaNewspaper}
+            label={t('news')}
+            count={news.length}
+          />
+        </TabList>
       </motion.div>
 
       {/* Tab Content */}
@@ -429,18 +288,19 @@ export default function StaffDetailClient({ person, publications, teams, news = 
                 className="grid gap-4 md:grid-cols-2"
               >
                 {filteredPubs.map((pub, i) => (
-                  <PublicationCard key={pub.slug || i} publication={pub} t={t} />
+                  <PublicationCard
+                    key={pub.slug || i}
+                    publication={pub}
+                    t={t}
+                    headingLevel="h2"
+                    showAuthors={false}
+                  />
                 ))}
               </motion.div>
             ) : (
-              <div className="text-center py-12">
-                <FaBook className="w-16 h-16 text-gray-300 dark:text-gray-600 mx-auto mb-4" />
-                <p className="text-gray-500 dark:text-gray-400">
-                  {publications.length === 0 
-                    ? t('noPubs')
-                    : t('noPubsMatch')}
-                </p>
-              </div>
+              <EmptyState icon={FaBook}>
+                {publications.length === 0 ? t('noPubs') : t('noPubsMatch')}
+              </EmptyState>
             )}
           </div>
         ) : activeTab === 'teams' ? (
@@ -457,12 +317,7 @@ export default function StaffDetailClient({ person, publications, teams, news = 
                 ))}
               </motion.div>
             ) : (
-              <div className="text-center py-12">
-                <FaUsers className="w-16 h-16 text-gray-300 dark:text-gray-600 mx-auto mb-4" />
-                <p className="text-gray-500 dark:text-gray-400">
-                  {t('noTeams')}
-                </p>
-              </div>
+              <EmptyState icon={FaUsers}>{t('noTeams')}</EmptyState>
             )}
           </div>
         ) : (
@@ -497,12 +352,7 @@ export default function StaffDetailClient({ person, publications, teams, news = 
                 ))}
               </motion.div>
             ) : (
-              <div className="text-center py-12">
-                <FaNewspaper className="w-16 h-16 text-gray-300 dark:text-gray-600 mx-auto mb-4" />
-                <p className="text-gray-500 dark:text-gray-400">
-                  {t('noNews')}
-                </p>
-              </div>
+              <EmptyState icon={FaNewspaper}>{t('noNews')}</EmptyState>
             )}
           </div>
         )}

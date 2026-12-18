@@ -1,6 +1,6 @@
 import { unstable_cache } from "next/cache";
 import { getCollectionSlugs } from "@/lib/strapi";
-import { SITE_ORIGIN } from "@/lib/metadata";
+import { SITE_ORIGIN } from "@/lib/site";
 
 const SITE_URL = SITE_ORIGIN;
 

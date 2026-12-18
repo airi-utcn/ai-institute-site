@@ -1,6 +1,7 @@
 "use client";
 
 import CatalogNotice from "@/components/CatalogNotice";
+import { normalizeSearchText, parseSearchTerms } from "@/lib/searchText";
 import { useMemo, useEffect } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -35,17 +36,6 @@ const sortStrings = (values) =>
     .filter(Boolean)
     .sort((a, b) => a.localeCompare(b));
 
-const normalizeSearchText = (value) =>
-  (value || "")
-    .toString()
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "");
-
-const parseSearchTerms = (query) =>
-  normalizeSearchText(query)
-    .split(/\s+/)
-    .filter(Boolean);
 
 const toDomainEntries = (proj) => {
   if (Array.isArray(proj?.domains)) {

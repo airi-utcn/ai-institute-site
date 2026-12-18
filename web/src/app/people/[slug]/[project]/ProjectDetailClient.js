@@ -9,6 +9,7 @@ import RichMarkdown from "@/components/shared/RichMarkdown";
 import { getPhaseColorClasses, getProjectPhase } from "@/lib/projectPhase";
 import PartnerRoleBadge, { getPartnerRoleConfig } from "@/components/PartnerRoleBadge";
 import BackLink from "@/components/BackLink";
+import PersonAvatar from "@/components/shared/PersonAvatar";
 
 const FALLBACK_AVATAR = "/people/Basic_avatar_image.png";
 
@@ -344,14 +345,13 @@ export default function ProjectDetailClient({
                           href={`/people/${encodeURIComponent(member.slug)}`}
                           className="flex items-center gap-3 p-2 rounded-xl hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors group"
                         >
-                          <img
-                            src={member.image || FALLBACK_AVATAR}
-                            srcSet={member.imageSrcSet || undefined}
+                          <PersonAvatar
+                            person={member}
+                            name={member.name}
+                            size={40}
                             sizes="40px"
-                            alt=""
-                            loading="lazy"
-                            decoding="async"
-                            className="w-10 h-10 rounded-full object-cover border-2 border-blue-500"
+                            fallbackImage={FALLBACK_AVATAR}
+                            className="rounded-full border-2 border-blue-500"
                           />
                           <div>
                             <div className="text-sm font-semibold text-gray-900 dark:text-white group-hover:text-blue-600 transition-colors">
@@ -376,14 +376,13 @@ export default function ProjectDetailClient({
                           href={`/people/${encodeURIComponent(member.slug)}`}
                           className="flex items-center gap-2 p-1.5 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors group"
                         >
-                          <img
-                            src={member.image || FALLBACK_AVATAR}
-                            srcSet={member.imageSrcSet || undefined}
+                          <PersonAvatar
+                            person={member}
+                            name={member.name}
+                            size={28}
                             sizes="28px"
-                            alt=""
-                            loading="lazy"
-                            decoding="async"
-                            className="w-7 h-7 rounded-full object-cover"
+                            fallbackImage={FALLBACK_AVATAR}
+                            className="rounded-full"
                           />
                           <span className="text-xs font-medium text-gray-800 dark:text-gray-200 truncate group-hover:text-blue-600 transition-colors">
                             {member.name}

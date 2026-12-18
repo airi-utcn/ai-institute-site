@@ -12,45 +12,11 @@ import LanguageSwitcher from "./LanguageSwitcher";
 import { useTheme } from "@/components/ThemeProvider";
 import { useGlobalData } from "@/context/LocaleContext";
 
-const strip = (value) =>
-  (value || '')
-    .toString()
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '');
-
-const parseTerms = (query) => strip(query).split(/\s+/).filter(Boolean);
-
-const matchesAllTerms = (item, terms) => {
-  if (!terms.length) return false;
-
-  const title = strip(item?.title);
-  const snippet = strip(item?.snippet);
-  const tags = (item?.tags || []).map(strip);
-
-  return terms.every((term) => {
-    if (!term) return true;
-    if (title.includes(term)) return true;
-    if (snippet.includes(term)) return true;
-    return tags.some((tag) => tag.includes(term));
-  });
-};
-
-const scoreItem = (item, terms) => {
-  let score = 0;
-  const title = strip(item?.title);
-  const snippet = strip(item?.snippet);
-  const tags = (item?.tags || []).map(strip);
-
-  for (const term of terms) {
-    if (!term) continue;
-    if (title.includes(term)) score += 3;
-    else if (tags.some((tag) => tag.includes(term))) score += 2;
-    else if (snippet.includes(term)) score += 1;
-  }
-
-  return score;
-};
+import {
+  matchesAllTerms,
+  parseSearchTerms,
+  scoreItem,
+} from "@/lib/searchText";
 
 const getBasePath = () => {
   if (typeof window === 'undefined') return '';
@@ -409,7 +375,7 @@ export default function Navbar({ navbarData: customNavbarData }) {
   }, [searchQuery]);
 
   const searchSuggestions = useMemo(() => {
-    const terms = parseTerms(searchQuery);
+    const terms = parseSearchTerms(searchQuery);
     if (!terms.length) return [];
 
     return searchIndex

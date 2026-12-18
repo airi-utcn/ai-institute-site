@@ -161,6 +161,7 @@ export function getPhaseColorClasses(phase) {
     planned: 'bg-blue-100 text-blue-800 dark:bg-blue-500/20 dark:text-blue-100 dark:ring-1 dark:ring-blue-300/40',
     ongoing: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/25 dark:text-emerald-100 dark:ring-1 dark:ring-emerald-300/40',
     ended: 'bg-slate-200 text-slate-800 dark:bg-slate-500/25 dark:text-slate-100 dark:ring-1 dark:ring-slate-300/40',
+    archived: 'bg-orange-100 text-orange-800 dark:bg-orange-500/25 dark:text-orange-100 dark:ring-1 dark:ring-orange-300/40',
     unknown: 'bg-gray-100 text-gray-800 dark:bg-gray-500/20 dark:text-gray-100 dark:ring-1 dark:ring-gray-300/35',
   };
 

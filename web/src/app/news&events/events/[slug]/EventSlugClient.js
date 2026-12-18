@@ -5,6 +5,7 @@ import RichMarkdown from "@/components/shared/RichMarkdown";
 import DynamicZone from "@/components/shared/DynamicZone";
 import HeroHeader from "@/components/shared/HeroHeader";
 import BackLink from "@/components/BackLink";
+import PersonAvatar from "@/components/shared/PersonAvatar";
 import { useLocale } from "@/context/LocaleContext";
 import { formatEventDateTime } from "@/lib/formatDate";
 import {
@@ -136,25 +137,14 @@ export default function EventSlugClient({ event, pageData, shareUrl }) {
                         className="flex flex-col sm:flex-row gap-5 bg-gray-50 dark:bg-gray-900/60 p-6 rounded-2xl border border-gray-200/80 dark:border-gray-800 transition-colors"
                       >
                         {/* Portrait */}
-                        <div className="flex-shrink-0">
-                          {avatarImg ? (
-                            <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-full overflow-hidden border-2 border-white dark:border-gray-800 shadow-md">
-                              <img
-                                src={avatarImg}
-                                srcSet={avatarSrcSet || undefined}
-                                sizes="(max-width: 640px) 80px, 96px"
-                                alt=""
-                                loading="lazy"
-                                decoding="async"
-                                className="w-full h-full object-cover"
-                              />
-                            </div>
-                          ) : (
-                            <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-full bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center text-white text-2xl font-bold shadow-md">
-                              {displayName.charAt(0).toUpperCase()}
-                            </div>
-                          )}
-                        </div>
+                        <PersonAvatar
+                          src={avatarImg}
+                          srcSet={avatarSrcSet || undefined}
+                          name={displayName}
+                          sizes="(max-width: 640px) 80px, 96px"
+                          className="h-20 w-20 flex-shrink-0 rounded-full border-2 border-white shadow-md dark:border-gray-800 sm:h-24 sm:w-24"
+                          initialsClassName="text-2xl"
+                        />
 
                         {/* Info */}
                         <div className="flex-1 min-w-0 space-y-2">

@@ -1,9 +1,9 @@
-import { cookies } from "next/headers";
 import { cache } from "react";
 import { pageMetadata } from "@/lib/metadata";
 import { getResearchThemes, getSingleType } from "@/lib/strapi";
 import ThemesClient from "./themesClient";
 import { resolveThemesCopy } from "./themesCopy";
+import { getLocale } from "@/lib/locale";
 
 const getThemesCopy = cache(async (locale) => {
   const pageData = await getSingleType("research-page", locale);
@@ -11,7 +11,7 @@ const getThemesCopy = cache(async (locale) => {
 });
 
 export async function generateMetadata() {
-  const locale = (await cookies()).get("NEXT_LOCALE")?.value || "en";
+  const locale = await getLocale();
   const copy = await getThemesCopy(locale);
 
   return pageMetadata({
@@ -23,8 +23,7 @@ export async function generateMetadata() {
 }
 
 export default async function ThemesPage() {
-  const cookieStore = await cookies();
-  const locale = cookieStore.get("NEXT_LOCALE")?.value || "en";
+  const locale = await getLocale();
 
   const [themes, copy] = await Promise.all([
     getResearchThemes({ locale }),

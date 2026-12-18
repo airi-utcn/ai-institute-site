@@ -4,6 +4,8 @@ import { motion, AnimatePresence } from "framer-motion";
 import { FaBoxOpen, FaInfoCircle } from "react-icons/fa";
 import EquipmentCard from "@/components/equipment/EquipmentCard";
 import RichMarkdown from "@/components/shared/RichMarkdown";
+import { EmptyState, ErrorState, LoadingState } from "@/components/shared/States";
+import { localized } from "@/lib/i18n";
 
 const containerVariants = {
   hidden: { opacity: 0 },
@@ -18,12 +20,31 @@ const itemVariants = {
   show: { opacity: 1, y: 0 },
 };
 
-export default function EquipmentClient({ notice = "" }) {
+export default function EquipmentClient({ notice = "", locale = "en" }) {
   const [assets, setAssets] = useState(null);
-  const [error, setError] = useState("");
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
   const hasNotice = typeof notice === "string" && notice.trim().length > 0;
 
+  const loadingLabel = localized(locale, {
+    en: "Loading equipment…",
+    ro: "Se încarcă echipamentul…",
+  });
+  const errorMessage = localized(locale, {
+    en: "Could not load the equipment list. Please try again later.",
+    ro: "Lista echipamentelor nu a putut fi încărcată. Încearcă din nou mai târziu.",
+  });
+  const retryLabel = localized(locale, { en: "Try again", ro: "Încearcă din nou" });
+  const emptyTitle = localized(locale, {
+    en: "No equipment available yet.",
+    ro: "Nu există echipamente momentan.",
+  });
+
   useEffect(() => {
+    let cancelled = false;
+    setLoadFailed(false);
+    setAssets(null);
+
     fetch("/api/equipment")
       .then(async (res) => {
         if (!res.ok) {
@@ -31,12 +52,20 @@ export default function EquipmentClient({ notice = "" }) {
         }
         return res.json();
       })
-      .then((data) => setAssets(Array.isArray(data) ? data : []))
+      .then((data) => {
+        if (!cancelled) setAssets(Array.isArray(data) ? data : []);
+      })
       .catch(() => {
-        setError("Could not load the equipment list. Please try again later.");
-        setAssets([]);
+        if (!cancelled) {
+          setAssets(null);
+          setLoadFailed(true);
+        }
       });
-  }, []);
+
+    return () => {
+      cancelled = true;
+    };
+  }, [reloadKey]);
 
   return (
     <div className="page-container">
@@ -72,43 +101,44 @@ export default function EquipmentClient({ notice = "" }) {
           </div>
         )}
 
-        {error && (
-          <div className="notice notice-warning max-w-lg mx-auto mb-6">
-            <p className="text-sm">{error}</p>
-          </div>
+        {loadFailed && (
+          <ErrorState
+            className="mb-6"
+            title={localized(locale, {
+              en: "Unable to load equipment",
+              ro: "Nu am putut încărca echipamentele",
+            })}
+            message={errorMessage}
+            retryLabel={retryLabel}
+            onRetry={() => setReloadKey((key) => key + 1)}
+          />
         )}
 
-        {!assets && (
-          <p className="text-body text-center py-12">Loading...</p>
-        )}
+        {!assets && !loadFailed && <LoadingState message={loadingLabel} />}
 
         <AnimatePresence mode="wait">
-          {assets?.length === 0 ? (
+          {!loadFailed && assets?.length === 0 ? (
             <motion.div
               key="empty"
-              className="empty-state py-16 text-center"
               initial={false}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
             >
-              <FaBoxOpen className="w-16 h-16 mx-auto mb-4 text-gray-300 dark:text-gray-600" />
-              <p className="text-lg">No equipment available yet.</p>
+              <EmptyState icon={FaBoxOpen} title={emptyTitle} className="py-16" />
             </motion.div>
-          ) : (
-            assets && (
-              <motion.div
-                key="grid"
-                className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 items-stretch"
-                variants={containerVariants}
-                initial={false}
-                animate="show"
-              >
-                {assets.map((a) => (
-                  <EquipmentCard key={a.id} asset={a} variants={itemVariants} />
-                ))}
-              </motion.div>
-            )
-          )}
+          ) : !loadFailed && assets ? (
+            <motion.div
+              key="grid"
+              className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 items-stretch"
+              variants={containerVariants}
+              initial={false}
+              animate="show"
+            >
+              {assets.map((a) => (
+                <EquipmentCard key={a.id} asset={a} variants={itemVariants} />
+              ))}
+            </motion.div>
+          ) : null}
         </AnimatePresence>
       </div>
     </div>

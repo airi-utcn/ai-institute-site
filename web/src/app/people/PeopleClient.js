@@ -24,7 +24,12 @@ import {
   FaUserClock,
 } from "react-icons/fa";
 import TeamCard from "@/components/TeamCard";
+import { EmptyState } from "@/components/shared/States";
 import VisitPeriod from "@/components/shared/VisitPeriod";
+import PersonAvatar from "@/components/shared/PersonAvatar";
+import PersonRoleBadge from "@/components/PersonRoleBadge";
+import { getPersonRoleConfig } from "@/lib/peopleRoles";
+import { TabButton, TabList } from "@/components/shared/Tabs";
 import { useLocale } from "@/context/LocaleContext";
 import { getPersonSubtypeLabel } from "@/lib/people";
 import { getPeopleUi, formatUi } from "@/lib/peopleUi";
@@ -113,86 +118,8 @@ const getPersonKey = (person) => {
   return "";
 };
 
-const getRoleConfig = (type) => {
-  const configs = {
-    all: {
-      label: "All",
-      singularLabel: "People",
-      singularLabelRo: "Oameni",
-      icon: null,
-      color: "bg-primary-100 text-primary-800 dark:bg-primary-900/40 dark:text-primary-300 border-primary-200 dark:border-primary-800",
-      chipColor: "bg-primary-600 hover:bg-primary-700",
-    },
-    researcher: {
-      label: "Researchers",
-      singularLabel: "Researcher",
-      singularLabelRo: "Cercetător",
-      icon: FaFlask,
-      color: "bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300 border-blue-200 dark:border-blue-800",
-      chipColor: "bg-blue-600 hover:bg-blue-700",
-    },
-    staff: {
-      label: "Staff",
-      singularLabel: "Staff",
-      singularLabelRo: "Personal",
-      icon: FaUserTie,
-      color: "bg-purple-100 text-purple-800 dark:bg-purple-900/40 dark:text-purple-300 border-purple-200 dark:border-purple-800",
-      chipColor: "bg-purple-600 hover:bg-purple-700",
-    },
-    student: {
-      label: "Students",
-      singularLabel: "Student",
-      singularLabelRo: "Student",
-      icon: FaGraduationCap,
-      color: "bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300 border-amber-200 dark:border-amber-800",
-      chipColor: "bg-amber-600 hover:bg-amber-700",
-    },
-    visiting: {
-      label: "Visitors",
-      singularLabel: "Visitor",
-      singularLabelRo: "Vizitator",
-      icon: FaGlobe,
-      color: "bg-teal-100 text-teal-800 dark:bg-teal-900/40 dark:text-teal-300 border-teal-200 dark:border-teal-800",
-      chipColor: "bg-teal-600 hover:bg-teal-700",
-    },
-    external: {
-      label: "External",
-      singularLabel: "External collaborator",
-      singularLabelRo: "Colaborator extern",
-      icon: FaHandshake,
-      color: "bg-rose-100 text-rose-800 dark:bg-rose-900/40 dark:text-rose-300 border-rose-200 dark:border-rose-800",
-      chipColor: "bg-rose-600 hover:bg-rose-700",
-    },
-    alumni: {
-      label: "Alumni",
-      singularLabel: "Alumnus",
-      singularLabelRo: "Absolvent",
-      icon: FaTrophy,
-      color: "bg-indigo-100 text-indigo-800 dark:bg-indigo-900/40 dark:text-indigo-300 border-indigo-200 dark:border-indigo-800",
-      chipColor: "bg-indigo-600 hover:bg-indigo-700",
-    },
-    former: {
-      label: "Former Researchers",
-      singularLabel: "Former Researcher",
-      singularLabelRo: "Cercetător fost",
-      icon: FaUserClock,
-      color: "bg-slate-100 text-slate-700 dark:bg-slate-800/60 dark:text-slate-300 border-slate-200 dark:border-slate-700",
-      chipColor: "bg-slate-600 hover:bg-slate-700",
-    },
-    team: {
-      label: "Teams",
-      singularLabel: "Team",
-      singularLabelRo: "Echipă",
-      icon: FaUsers,
-      color: "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800",
-      chipColor: "bg-emerald-600 hover:bg-emerald-700",
-    },
-  };
-  return configs[type] || configs.staff;
-};
-
 function PersonCard({ person, basePath = "/people", showRoleBadge = true, locale, ui }) {
-  const roleConfig = getRoleConfig(person.isFormerResearcher ? "former" : person.type);
+  const roleConfig = getPersonRoleConfig(person.isFormerResearcher ? "former" : person.type);
   const scrollKey = getPersonKey(person);
 
   const roleFallback =
@@ -205,15 +132,6 @@ function PersonCard({ person, basePath = "/people", showRoleBadge = true, locale
     : getPersonSubtypeLabel(person, locale) ||
       roleFallback ||
       roleConfig.label;
-
-  const initials = (person.name || "?")
-    .split(" ")
-    .map((word) => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
-    .join(" ")
-    .split(" ")
-    .map((n) => n[0])
-    .join("")
-    .slice(0, 2);
 
   const citationCount = getCitationCount(person);
   const showCitationBadge = person.type === "researcher";
@@ -230,9 +148,13 @@ function PersonCard({ person, basePath = "/people", showRoleBadge = true, locale
       {(showRoleBadge || showCitationBadge) && (
         <div className="mb-2 flex w-full flex-wrap items-start gap-1">
           {showRoleBadge && (
-            <span className={`max-w-full truncate rounded-full border px-2 py-0.5 text-left text-[10px] font-semibold ${roleConfig.color}`} title={displayRole}>
-              {displayRole}
-            </span>
+            <PersonRoleBadge
+              type={person.isFormerResearcher ? "former" : person.type}
+              label={displayRole}
+              showIcon={false}
+              size="sm"
+              className="max-w-full justify-start px-2 py-0.5 text-[10px] font-semibold"
+            />
           )}
           {showCitationBadge && (
             <span
@@ -246,21 +168,13 @@ function PersonCard({ person, basePath = "/people", showRoleBadge = true, locale
       )}
 
       <Link href={`${basePath}/${encodeURIComponent(person.slug)}`} className="block text-center">
-        <div className="w-20 h-20 rounded-full mx-auto mb-3 bg-gradient-to-br from-primary-500 to-primary-700 dark:from-primary-600 dark:to-accent-500 flex items-center justify-center text-white text-xl font-bold shadow-md group-hover:scale-105 transition-transform">
-          {person.image ? (
-            <img
-              src={person.image}
-              srcSet={person.imageSrcSet || undefined}
-              sizes="80px"
-              alt=""
-              loading="lazy"
-              decoding="async"
-              className="w-full h-full rounded-full object-cover"
-            />
-          ) : (
-            <span>{initials}</span>
-          )}
-        </div>
+        <PersonAvatar
+          person={person}
+          size={80}
+          sizes="80px"
+          className="mx-auto mb-3 rounded-full shadow-md transition-transform group-hover:scale-105"
+          initialsClassName="text-xl"
+        />
 
         <h2 className="heading-3 text-sm font-semibold text-gray-900 dark:text-white line-clamp-1 group-hover:text-primary-600 dark:group-hover:text-accent-400 transition-colors">
           {person.name}
@@ -483,14 +397,14 @@ export default function PeopleClient({
 
   const tabOptions = useMemo(() => {
     const items = [
-      { id: "all", label: pageData?.tabAll || ui.all, config: getRoleConfig("all") },
-      { id: "researcher", label: tabResearchers, config: getRoleConfig("researcher") },
-      { id: "former", label: tabFormerResearchers, config: getRoleConfig("former") },
-      { id: "staff", label: tabStaff, config: getRoleConfig("staff") },
-      { id: "student", label: tabStudents, config: getRoleConfig("student") },
-      { id: "visiting", label: tabVisiting, config: getRoleConfig("visiting") },
-      { id: "external", label: tabExternal, config: getRoleConfig("external") },
-      { id: "alumni", label: tabAlumni, config: getRoleConfig("alumni") },
+      { id: "all", label: pageData?.tabAll || ui.all, config: getPersonRoleConfig("all") },
+      { id: "researcher", label: tabResearchers, config: getPersonRoleConfig("researcher") },
+      { id: "former", label: tabFormerResearchers, config: getPersonRoleConfig("former") },
+      { id: "staff", label: tabStaff, config: getPersonRoleConfig("staff") },
+      { id: "student", label: tabStudents, config: getPersonRoleConfig("student") },
+      { id: "visiting", label: tabVisiting, config: getPersonRoleConfig("visiting") },
+      { id: "external", label: tabExternal, config: getPersonRoleConfig("external") },
+      { id: "alumni", label: tabAlumni, config: getPersonRoleConfig("alumni") },
     ];
 
     return items
@@ -688,24 +602,6 @@ export default function PeopleClient({
     );
   };
 
-  const handleTabKeyDown = (event, index) => {
-    const keys = ["ArrowRight", "ArrowLeft", "Home", "End"];
-    if (!keys.includes(event.key)) return;
-
-    const tabs = event.currentTarget.parentElement?.querySelectorAll('[role="tab"]');
-    if (!tabs?.length) return;
-
-    let nextIndex = index;
-    if (event.key === "ArrowRight") nextIndex = (index + 1) % tabs.length;
-    if (event.key === "ArrowLeft") nextIndex = (index - 1 + tabs.length) % tabs.length;
-    if (event.key === "Home") nextIndex = 0;
-    if (event.key === "End") nextIndex = tabs.length - 1;
-
-    event.preventDefault();
-    tabs[nextIndex]?.focus();
-    tabs[nextIndex]?.click();
-  };
-
   return (
     <div className="page-container py-12">
       <div className="content-wrapper content-padding">
@@ -806,12 +702,11 @@ export default function PeopleClient({
             animate={{ opacity: 1 }}
             transition={{ delay: 0.2 }}
           >
-            <div
+            <TabList
+              label={ui.peopleTabs}
               className="flex w-full items-center gap-1 overflow-x-auto rounded-xl border border-gray-200 bg-gray-100/80 p-1 shadow-inner dark:border-gray-800 dark:bg-gray-900/60"
-              role="tablist"
-              aria-label={ui.peopleTabs}
             >
-              {tabOptions.map((option, index) => {
+              {tabOptions.map((option) => {
                 const isActive = tab === option.id;
                 const Icon = option.config.icon;
                 const badgeCount = isSearching
@@ -821,44 +716,23 @@ export default function PeopleClient({
                   : option.count;
 
                 return (
-                  <button
+                  <TabButton
                     key={option.id}
-                    type="button"
-                    role="tab"
-                    id={`people-tab-${option.id}`}
                     ref={isActive ? activeTabRef : undefined}
-                    aria-selected={isActive}
-                    aria-controls="people-tabpanel"
-                    tabIndex={isActive ? 0 : -1}
-                    onClick={() => handleTabChange(option.id)}
-                    onKeyDown={(event) => handleTabKeyDown(event, index)}
-                    className={`flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-gray-900 ${
-                      isActive
-                        ? "bg-white text-gray-900 shadow-sm dark:bg-gray-800 dark:text-white"
-                        : "text-gray-600 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white"
-                    }`}
-                  >
-                    {Icon && (
-                      <Icon
-                        className={`h-3.5 w-3.5 ${
-                          isActive ? "text-primary-600 dark:text-primary-400" : ""
-                        }`}
-                      />
-                    )}
-                    <span>{option.label}</span>
-                    <span
-                      className={`rounded-full px-1.5 py-0.5 text-xs font-semibold ${
-                        isActive
-                          ? "bg-primary-50 text-primary-700 dark:bg-primary-900/30 dark:text-primary-300"
-                          : "bg-gray-200/70 text-gray-700 dark:bg-gray-800 dark:text-gray-300"
-                      }`}
-                    >
-                      {badgeCount}
-                    </span>
-                  </button>
+                    variant="segmented"
+                    active={isActive}
+                    onSelect={handleTabChange}
+                    value={option.id}
+                    idPrefix="people"
+                    panelId="people-tabpanel"
+                    icon={Icon}
+                    label={option.label}
+                    count={badgeCount}
+                    showCountWhenZero={true}
+                  />
                 );
               })}
-            </div>
+            </TabList>
           </motion.div>
         )}
 
@@ -916,7 +790,7 @@ export default function PeopleClient({
                   animate={{ opacity: 1 }}
                   exit={{ opacity: 0 }}
                 >
-                  <div className="text-center py-16">
+                  <EmptyState className="py-16">
                     <p className="text-gray-600 dark:text-gray-400 mb-4">
                       {deferredQuery
                         ? `No teams found matching "${deferredQuery}"`
@@ -930,7 +804,7 @@ export default function PeopleClient({
                         {ui.clearSearch}
                       </button>
                     )}
-                  </div>
+                  </EmptyState>
                 </motion.div>
               ) : (
                 <motion.div
@@ -1062,10 +936,9 @@ export default function PeopleClient({
                     animate={{ opacity: 1 }}
                     exit={{ opacity: 0 }}
                   >
-                    <div className="text-center py-16">
+                    <EmptyState className="py-16" role="status">
                       <p
                         className="text-gray-600 dark:text-gray-400 mb-4"
-                        role="status"
                         aria-live="polite"
                       >
                         {emptyPeopleMessage}
@@ -1100,7 +973,7 @@ export default function PeopleClient({
                           {ui.clearAllFilters}
                         </button>
                       )}
-                    </div>
+                    </EmptyState>
                   </motion.div>
                 ) : (
                   <motion.div

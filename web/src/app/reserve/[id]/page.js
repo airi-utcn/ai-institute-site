@@ -6,10 +6,14 @@ export const metadata = {
 
 import { requireUser } from "@/lib/auth/session";
 import ReserveClient from "./ReserveClient";
+import { getLocale } from "@/lib/locale";
 
 export default async function ReservePage({ params }) {
   const { id } = await params;
-  const user = await requireUser(`/reserve/${encodeURIComponent(id)}`);
+  const [user, locale] = await Promise.all([
+    requireUser(`/reserve/${encodeURIComponent(id)}`),
+    getLocale(),
+  ]);
 
-  return <ReserveClient user={user} />;
+  return <ReserveClient user={user} locale={locale} />;
 }

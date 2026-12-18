@@ -1,6 +1,5 @@
 import { pageMetadata } from "@/lib/metadata";
 import CatalogNotice from "@/components/CatalogNotice";
-import { cookies } from "next/headers";
 import Link from "next/link";
 import { getPublicationFacets, getPublicationPage, getSingleType } from "@/lib/strapi";
 import {
@@ -11,6 +10,7 @@ import {
 import PublicationsList from "./PublicationsList";
 import PublicationsPagination from "./PublicationsPagination";
 import PublicationsToolbar from "./PublicationsToolbar";
+import { getLocale } from "@/lib/locale";
 
 const FALLBACK_SUBTITLE =
   "Explore our research publications across top venues and journals.";
@@ -18,8 +18,7 @@ const FALLBACK_SUBTITLE =
 export async function generateMetadata({ searchParams }) {
   const params = await searchParams;
   const filters = parsePublicationQuery(params);
-  const cookieStore = await cookies();
-  const locale = cookieStore.get("NEXT_LOCALE")?.value || "en";
+  const locale = await getLocale();
   const pageData = await getSingleType("research-page", locale);
 
   return pageMetadata({
@@ -37,8 +36,7 @@ export async function generateMetadata({ searchParams }) {
 export default async function PublicationPage({ searchParams }) {
   const params = await searchParams;
   const filters = parsePublicationQuery(params);
-  const cookieStore = await cookies();
-  const locale = cookieStore.get("NEXT_LOCALE")?.value || "en";
+  const locale = await getLocale();
 
   const [result, facets, pageData] = await Promise.all([
     getPublicationPage({

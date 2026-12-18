@@ -1,8 +1,8 @@
 import { pageMetadata } from "@/lib/metadata";
 import FallbackDisclaimer from "@/components/FallbackDisclaimer";
-import { cookies } from "next/headers";
 import { getSingleType } from "@/lib/strapi";
 import Client from "./Client";
+import { getLocale } from "@/lib/locale";
 
 const REGULATIONS_PAGE_POPULATE = {
   content: {
@@ -55,8 +55,7 @@ async function getPageData(locale) {
 }
 
 export async function generateMetadata() {
-  const cookieStore = await cookies();
-  const locale = cookieStore.get("NEXT_LOCALE")?.value || "en";
+  const locale = await getLocale();
   const { regulations, about } = await getPageData(locale);
 
   return pageMetadata({
@@ -73,8 +72,7 @@ export async function generateMetadata() {
 }
 
 export default async function RegulationsPage() {
-  const cookieStore = await cookies();
-  const locale = cookieStore.get("NEXT_LOCALE")?.value || "en";
+  const locale = await getLocale();
   const { regulations, about } = await getPageData(locale);
 
   return (

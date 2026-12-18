@@ -1,15 +1,15 @@
 'use client';
 
-import { useState, useCallback, useEffect, useMemo, useRef } from 'react';
+import { useState, useCallback, useMemo, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { FaChevronLeft, FaChevronRight, FaTimes, FaExpand } from 'react-icons/fa';
+import { useFocusTrap } from '@/lib/useFocusTrap';
 
 export default function GallerySlideshow({ images = [], alt = 'Gallery image' }) {
   const [currentIndex, setCurrentIndex] = useState(0);
   const [isLightboxOpen, setIsLightboxOpen] = useState(false);
   const lightboxRef = useRef(null);
   const closeButtonRef = useRef(null);
-  const previouslyFocusedRef = useRef(null);
   const navigationRef = useRef({ goNext: () => {}, goPrev: () => {} });
 
   const items = useMemo(
@@ -30,55 +30,25 @@ export default function GallerySlideshow({ images = [], alt = 'Gallery image' })
 
   navigationRef.current = { goNext, goPrev };
 
-  useEffect(() => {
-    if (!isLightboxOpen) return undefined;
-
-    previouslyFocusedRef.current = document.activeElement;
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    closeButtonRef.current?.focus();
-
-    const handleKeyDown = (event) => {
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        setIsLightboxOpen(false);
-        return;
-      }
+  useFocusTrap({
+    active: isLightboxOpen,
+    containerRef: lightboxRef,
+    initialFocusRef: closeButtonRef,
+    onEscape: () => setIsLightboxOpen(false),
+    onKeyDown: (event) => {
       if (event.key === 'ArrowLeft') {
+        event.preventDefault();
         navigationRef.current.goPrev();
-        return;
+        return true;
       }
       if (event.key === 'ArrowRight') {
+        event.preventDefault();
         navigationRef.current.goNext();
-        return;
+        return true;
       }
-      if (event.key !== 'Tab') return;
-
-      const focusable = lightboxRef.current?.querySelectorAll(
-        'button:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])'
-      );
-      if (!focusable?.length) return;
-
-      const first = focusable[0];
-      const last = focusable[focusable.length - 1];
-      if (event.shiftKey && document.activeElement === first) {
-        event.preventDefault();
-        last.focus();
-      } else if (!event.shiftKey && document.activeElement === last) {
-        event.preventDefault();
-        first.focus();
-      }
-    };
-
-    document.addEventListener('keydown', handleKeyDown);
-    return () => {
-      document.removeEventListener('keydown', handleKeyDown);
-      document.body.style.overflow = previousOverflow;
-      if (previouslyFocusedRef.current instanceof HTMLElement) {
-        previouslyFocusedRef.current.focus();
-      }
-    };
-  }, [isLightboxOpen]);
+      return false;
+    },
+  });
 
   if (items.length === 0) return null;
 

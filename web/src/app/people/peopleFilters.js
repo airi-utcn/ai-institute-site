@@ -45,17 +45,9 @@ export const DEFAULT_SORT_BY_TAB = {
 
 const citationSortTabs = new Set(["all", "researcher", "former"]);
 
-export const normalizeSearchText = (value) =>
-  (value || "")
-    .toString()
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "");
+import { normalizeSearchText, parseSearchTerms } from "../../lib/searchText.js";
 
-export const parseSearchTerms = (query) =>
-  normalizeSearchText(query)
-    .split(/\s+/)
-    .filter(Boolean);
+export { normalizeSearchText, parseSearchTerms };
 
 const normalizeSortName = (name) =>
   (name || "")

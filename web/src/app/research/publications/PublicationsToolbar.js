@@ -140,57 +140,6 @@ export default function PublicationsToolbar({ filters, facets, pageData }) {
 
   const activeCount = countPublicationFilters(filters);
 
-  const chips = [];
-  if (filters.q) {
-    chips.push({
-      key: "q",
-      label: `${text("publicationsSearch", "Search")}: “${filters.q}”`,
-    });
-  }
-  if (filters.year) {
-    chips.push({ key: "year", label: `${text("publicationsYear", "Year")}: ${filters.year}` });
-  }
-  if (filters.author) {
-    const author = facets.authors.find((entry) => entry.slug === filters.author);
-    chips.push({
-      key: "author",
-      label: `${text("publicationsAuthor", "Author")}: ${author?.name || filters.author}`,
-    });
-  }
-  if (filters.domain) {
-    const domain = facets.domains.find((entry) => entry.slug === filters.domain);
-    chips.push({
-      key: "domain",
-      label: `${text("publicationsDepartment", "Department")}: ${domain?.name || filters.domain}`,
-    });
-  }
-  if (filters.kind) {
-    chips.push({ key: "kind", label: `${text("publicationsType", "Type")}: ${filters.kind}` });
-  }
-  if (filters.source) {
-    const source = PUBLICATION_SOURCE_LABELS[filters.source];
-    chips.push({
-      key: "source",
-      label: `${text("publicationsSource", "Source")}: ${
-        source ? resolvePublicationSourceLabel(source, pageData) : filters.source
-      }`,
-    });
-  }
-  if (filters.project) {
-    const project = facets.projects.find((entry) => entry.slug === filters.project);
-    chips.push({
-      key: "project",
-      label: `${text("publicationsProject", "Project")}: ${project?.title || filters.project}`,
-    });
-  }
-  if (filters.theme) {
-    const theme = facets.themes.find((entry) => entry.slug === filters.theme);
-    chips.push({
-      key: "theme",
-      label: `${text("publicationsTheme", "Theme")}: ${theme?.name || filters.theme}`,
-    });
-  }
-
   const clearAll = () => {
     clearSearchDraft();
     applyFilters(EMPTY_FILTERS);
@@ -255,36 +204,6 @@ export default function PublicationsToolbar({ filters, facets, pageData }) {
           </button>
         </div>
       </div>
-
-      {chips.length > 0 && (
-        <div className="mt-4 flex flex-wrap items-center gap-2">
-          <span className="text-xs font-semibold uppercase tracking-wide text-muted">
-            {text("publicationsActiveFilters", "Active filters")}
-          </span>
-          {chips.map((chip) => (
-            <button
-              key={chip.key}
-              type="button"
-              onClick={() => {
-                if (chip.key === "q") clearSearchDraft();
-                applyFilters({ [chip.key]: "" });
-              }}
-              className="inline-flex items-center gap-2 rounded-full border border-primary-200 bg-primary-50 px-3 py-1 text-xs font-medium text-primary-700 transition-colors hover:bg-primary-100 dark:border-primary-800 dark:bg-primary-950/40 dark:text-primary-300 dark:hover:bg-primary-900/50"
-            >
-              <span>{chip.label}</span>
-              <FaTimes aria-hidden="true" />
-              <span className="sr-only">{text("publicationsClearFilters", "Remove filter")}</span>
-            </button>
-          ))}
-          <button
-            type="button"
-            onClick={clearAll}
-            className="text-xs font-semibold text-primary-600 underline underline-offset-2 dark:text-accent-400"
-          >
-            {text("publicationsClearAllFilters", "Clear all filters")}
-          </button>
-        </div>
-      )}
 
       <div
         id="publication-filters"
@@ -441,6 +360,7 @@ export default function PublicationsToolbar({ filters, facets, pageData }) {
           <button
             type="button"
             onClick={clearAll}
+            disabled={activeCount === 0}
             className="btn btn-secondary w-full"
           >
             {text("publicationsClearAllFilters", "Clear all filters")}

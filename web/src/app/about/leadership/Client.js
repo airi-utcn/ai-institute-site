@@ -25,7 +25,7 @@ function ExecutiveLeadHeroCard({ member, teamSubtitle }) {
               src={avatarUrl}
               srcSet={person.imageSrcSet || undefined}
               sizes="(max-width: 768px) 144px, 176px"
-              alt={name || "Institute Leader"}
+              alt=""
               loading="eager"
               decoding="async"
               className="w-36 h-36 md:w-44 md:h-44 rounded-2xl object-cover ring-4 ring-white dark:ring-gray-800 shadow-xl"
@@ -126,7 +126,7 @@ function ExecutiveMemberCard({ member, highlight = false }) {
           src={avatarUrl}
           srcSet={person.imageSrcSet || undefined}
           sizes="96px"
-          alt={name || "Member"}
+          alt=""
           loading="lazy"
           decoding="async"
           className="w-24 h-24 rounded-full object-cover ring-2 ring-white dark:ring-gray-800 shadow-md group-hover:ring-primary-400 transition-all"
@@ -162,7 +162,7 @@ function ExecutiveMemberCard({ member, highlight = false }) {
       )}
 
       {person.email && (
-        <p className="text-[11px] text-gray-400 dark:text-gray-500 mt-auto pt-2 truncate w-full">
+        <p className="text-xs text-gray-500 dark:text-gray-400 mt-auto pt-2 truncate w-full">
           {person.email}
         </p>
       )}
@@ -202,7 +202,7 @@ function CommitteeMemberCard({ member }) {
           src={avatarUrl}
           srcSet={person.imageSrcSet || undefined}
           sizes="64px"
-          alt={name || "Member"}
+          alt=""
           loading="lazy"
           decoding="async"
           className="w-16 h-16 rounded-full object-cover ring-2 ring-white dark:ring-gray-800 shadow-sm"
@@ -327,7 +327,7 @@ export default function Client({ aboutData, teams = [] }) {
     executiveTeam?.members?.filter((m) => m !== executiveLead) || [];
 
   return (
-    <main className="flex flex-col items-center justify-center bg-gray-50 dark:bg-gray-900 py-10 md:py-14 min-h-[70vh]">
+    <div className="flex flex-col items-center justify-center bg-gray-50 dark:bg-gray-900 py-10 md:py-14 min-h-[70vh]">
       <div className="container max-w-6xl mx-auto px-4 sm:px-6">
         <div className="bg-white dark:bg-gray-950 rounded-2xl shadow-xl p-6 md:p-10 border border-gray-100 dark:border-gray-800/80 animate-fade-in">
           {/* Page Header */}
@@ -405,13 +405,13 @@ export default function Client({ aboutData, teams = [] }) {
             <div className="text-center py-16 text-gray-500 dark:text-gray-400">
               <FaUsers className="w-12 h-12 mx-auto mb-3 opacity-30 text-primary-500" />
               <p className="text-base font-medium">Leadership information coming soon.</p>
-              <p className="text-xs text-gray-400 dark:text-gray-500 mt-1">
+              <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
                 Teams marked with category &quot;leadership&quot; in the administration panel will appear here.
               </p>
             </div>
           )}
         </div>
       </div>
-    </main>
+    </div>
   );
 }

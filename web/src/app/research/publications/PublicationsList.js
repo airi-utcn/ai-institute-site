@@ -102,7 +102,7 @@ export default function PublicationsList({
                       {projectIndex > 0 && ", "}
                       <Link
                         href={buildPublicationHref(filters, { project: project.slug })}
-                        className="text-primary-600 hover:underline dark:text-accent-400"
+                        className="text-primary-600 underline underline-offset-2 dark:text-accent-400"
                       >
                         {project.title}
                       </Link>

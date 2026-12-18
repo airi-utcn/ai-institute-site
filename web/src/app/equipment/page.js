@@ -1,13 +1,13 @@
 import { cookies } from "next/headers";
-import { canonical } from "@/lib/metadata";
+import { pageMetadata } from "@/lib/metadata";
 import { getSingleType } from "@/lib/strapi";
 import EquipmentClient from "./EquipmentClient";
 
-export const metadata = {
+export const metadata = pageMetadata({
   title: "Equipment",
   description: "Browse available equipment and submit reservation requests at AIRi @ UTCN.",
-  alternates: canonical('/equipment'),
-};
+  path: '/equipment',
+});
 
 export default async function EquipmentPage() {
   const cookieStore = await cookies();

@@ -6,6 +6,7 @@ import { FaBuilding, FaFirefox, FaUserTie } from "react-icons/fa";
 import { motion } from "framer-motion";
 import { useEffect, useState } from "react";
 import { useLocale } from "@/context/LocaleContext";
+import { formatShortDate, SITE_TIME_ZONE } from "@/lib/formatDate";
 
 const EVENT_ICONS = [
   <FaBuilding key="1" />,
@@ -18,10 +19,9 @@ const EVENT_ICONS = [
 export default function TimelineClient({ timelineData }) {
   const locale = useLocale();
 
-  const today = new Date().toLocaleDateString(locale === "ro" ? "ro-RO" : "en-US", {
-    year: "numeric",
-    month: "short",
-    day: "numeric",
+  const today = formatShortDate(new Date(), {
+    locale,
+    timeZone: SITE_TIME_ZONE,
   });
 
   const rawEvents = timelineData?.events || [];
@@ -73,7 +73,7 @@ export default function TimelineClient({ timelineData }) {
         <div className="card p-6 md:p-10">
           <motion.h1
             className="heading-1 heading-accent text-center mb-8"
-            initial={{ opacity: 0, y: -50 }}
+            initial={false}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 1 }}
           >
@@ -96,16 +96,16 @@ export default function TimelineClient({ timelineData }) {
                 iconStyle={{ background: "#dc2626", color: "#fff" }}
                 icon={event.icon}
               >
-                <motion.h3
+                <motion.h2
                   className="text-xl font-bold"
-                  initial={{ opacity: 0 }}
+                  initial={false}
                   animate={{ opacity: 1 }}
                   transition={{ duration: 0.5, delay: index * 0.2 }}
                 >
                   {event.title}
-                </motion.h3>
+                </motion.h2>
                 <motion.div
-                  initial={{ opacity: 0 }}
+                  initial={false}
                   animate={{ opacity: 1 }}
                   transition={{ duration: 0.5, delay: index * 0.2 }}
                   className="text-body"

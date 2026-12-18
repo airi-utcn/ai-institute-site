@@ -4,6 +4,7 @@ import CatalogNotice from "@/components/CatalogNotice";
 import { useMemo } from "react";
 import { motion } from "framer-motion";
 import { useLocale } from "@/context/LocaleContext";
+import { formatShortDate } from "@/lib/formatDate";
 import Link from "next/link";
 import { FaUser, FaSearch, FaTimes, FaTrophy } from "react-icons/fa";
 import SmartMediaImage from "@/components/shared/SmartMediaImage";
@@ -113,16 +114,7 @@ export default function AwardsClient({ awardsItems = [], pageData }) {
   };
 
   // ── Formatters ──
-  const formatDate = (value) => {
-    if (!value) return "";
-    const d = new Date(value);
-    if (Number.isNaN(d.getTime())) return "";
-    return d.toLocaleDateString(locale, {
-      month: "short",
-      day: "numeric",
-      year: "numeric",
-    });
-  };
+  const formatDate = (value) => formatShortDate(value, { locale });
 
   const renderAuthor = (author, textClassName) => {
     if (!author?.name) return null;
@@ -141,7 +133,7 @@ export default function AwardsClient({ awardsItems = [], pageData }) {
     return (
       <Link
         href={`/people/${author.slug}`}
-        className="inline-flex items-center hover:text-current transition-colors"
+        className="inline-flex min-h-6 items-center py-0.5 hover:text-current transition-colors"
       >
         {content}
       </Link>
@@ -257,7 +249,7 @@ export default function AwardsClient({ awardsItems = [], pageData }) {
         {/* Spotlight / Hero card */}
         {hero ? (
           <motion.div
-            initial={{ opacity: 0, y: 16 }}
+            initial={false}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.45 }}
             className="group relative overflow-hidden rounded-2xl border border-gray-100 dark:border-gray-800 bg-gray-50 dark:bg-gray-900 shadow-sm hover:shadow-xl transition-shadow duration-300"
@@ -346,7 +338,7 @@ export default function AwardsClient({ awardsItems = [], pageData }) {
         {allGridItems.length > 0 && (
           <motion.div
             variants={containerVariants}
-            initial="hidden"
+            initial={false}
             animate="visible"
             className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6"
           >
@@ -406,6 +398,7 @@ export default function AwardsClient({ awardsItems = [], pageData }) {
                   {item.slug && (
                     <Link
                       href={`/news&events/awards/${item.slug}`}
+                      aria-label={`${t("viewArticle")}: ${item.title}`}
                       className="link-accent inline-flex items-center gap-1.5 text-sm font-semibold !text-amber-600 dark:!text-amber-500"
                     >
                       <span className="absolute inset-0 z-10" aria-hidden="true" />

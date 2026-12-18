@@ -1,4 +1,4 @@
-import { canonical } from "@/lib/metadata";
+import { pageMetadata } from "@/lib/metadata";
 import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
 import FallbackDisclaimer from "@/components/FallbackDisclaimer";
@@ -38,13 +38,19 @@ export async function generateMetadata({ params }) {
     const labData = await getLaboratoryBySlug(slug, locale);
     if (!labData) return { title: "Laboratory Details" };
     const lab = transformLaboratoryData([labData])[0];
-    return {
+    return pageMetadata({
       title: lab?.title || "Laboratory Details",
       description: lab?.summary?.slice(0, 160) || "Laboratory details and facilities at AIRI.",
-      alternates: canonical(`/research/laboratories/${encodeURIComponent(slug)}`),
-    };
+      path: `/research/laboratories/${encodeURIComponent(slug)}`,
+      image: lab?.heroImage || lab?.image,
+      imageAlt: lab?.heroImageAlt || lab?.title,
+      locale,
+    });
   } catch {
-    return { title: "Laboratory Details", alternates: canonical(`/research/laboratories/${encodeURIComponent(slug)}`) };
+    return pageMetadata({
+      title: "Laboratory Details",
+      path: `/research/laboratories/${encodeURIComponent(slug)}`,
+    });
   }
 }
 

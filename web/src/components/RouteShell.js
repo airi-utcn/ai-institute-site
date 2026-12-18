@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { MotionConfig } from "framer-motion";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import DarkModeBubble from "@/components/DarkModeBubble";
@@ -19,25 +20,27 @@ export default function RouteShell({ children }) {
 
   if (isGraphRoute) {
     return (
-      <div className="relative min-h-screen w-full overflow-hidden bg-[#02050b] text-white">
-        <a href="#main-content" className={SKIP_LINK_CLASSES}>
-          {skipLabel}
-        </a>
-        <Link
-          href="/"
-          className="fixed left-1/2 top-4 z-50 -translate-x-1/2 rounded-full border border-amber-400/25 bg-slate-950/70 px-4 py-2 font-mono text-[10px] tracking-[0.28em] text-amber-100 shadow-lg shadow-black/30 backdrop-blur-md transition hover:border-amber-300/40 hover:bg-slate-900/80 hover:text-amber-50"
-        >
-          RETURN HOME
-        </Link>
-        <main id="main-content" tabIndex={-1} className="h-screen w-full focus:outline-none">
-          {children}
-        </main>
-      </div>
+      <MotionConfig reducedMotion="user">
+        <div className="relative min-h-screen w-full overflow-hidden bg-[#02050b] text-white">
+          <a href="#main-content" className={SKIP_LINK_CLASSES}>
+            {skipLabel}
+          </a>
+          <Link
+            href="/"
+            className="fixed left-1/2 top-4 z-50 -translate-x-1/2 rounded-full border border-amber-400/25 bg-slate-950/70 px-4 py-2 font-mono text-[10px] tracking-[0.28em] text-amber-100 shadow-lg shadow-black/30 backdrop-blur-md transition hover:border-amber-300/40 hover:bg-slate-900/80 hover:text-amber-50"
+          >
+            RETURN HOME
+          </Link>
+          <main id="main-content" tabIndex={-1} className="h-screen w-full focus:outline-none">
+            {children}
+          </main>
+        </div>
+      </MotionConfig>
     );
   }
 
   return (
-    <>
+    <MotionConfig reducedMotion="user">
       <a href="#main-content" className={SKIP_LINK_CLASSES}>
         {skipLabel}
       </a>
@@ -47,6 +50,6 @@ export default function RouteShell({ children }) {
       </main>
       <DarkModeBubble />
       <Footer />
-    </>
+    </MotionConfig>
   );
 }

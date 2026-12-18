@@ -68,7 +68,7 @@ export default function Client({ pageData, legacyData }) {
     "Content coming soon.";
 
   return (
-    <main
+    <div
       id="top"
       className="min-h-screen bg-stone-50 text-stone-900 dark:bg-stone-950 dark:text-stone-100"
     >
@@ -170,6 +170,6 @@ export default function Client({ pageData, legacyData }) {
           </article>
         </div>
       </div>
-    </main>
+    </div>
   );
 }

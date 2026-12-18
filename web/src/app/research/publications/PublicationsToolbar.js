@@ -278,7 +278,7 @@ export default function PublicationsToolbar({ filters, facets, pageData }) {
           <button
             type="button"
             onClick={clearAll}
-            className="text-xs font-semibold text-primary-600 hover:underline dark:text-accent-400"
+            className="text-xs font-semibold text-primary-600 underline underline-offset-2 dark:text-accent-400"
           >
             {text("publicationsClearAllFilters", "Clear all filters")}
           </button>

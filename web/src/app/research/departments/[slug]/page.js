@@ -1,4 +1,4 @@
-import { canonical } from "@/lib/metadata";
+import { pageMetadata } from "@/lib/metadata";
 import {
   getDepartments,
   getDepartmentBySlug,
@@ -41,11 +41,11 @@ export async function generateMetadata({ params }) {
     return { title: "Department Not Found" };
   }
 
-  return {
+  return pageMetadata({
     title: unit.name,
     description: unit.summary || unit.description || `Learn about ${unit.name} at AIRi @ UTCN`,
-    alternates: canonical(`/research/departments/${encodeURIComponent(slug)}`),
-  };
+    path: `/research/departments/${encodeURIComponent(slug)}`,
+  });
 }
 
 export default async function DepartmentPage({ params }) {

@@ -114,9 +114,9 @@ export default function Footer({ footerData: customFooterData }) {
 
           {/* Contact Info */}
           <div className="flex flex-col items-center gap-4 text-center">
-            <h3 className="font-semibold text-gray-900 dark:text-white">
+            <h2 className="font-semibold text-gray-900 dark:text-white">
               {footer.contactTitle || 'Contact'}
-            </h3>
+            </h2>
             <a
               href={mapUrl}
               target="_blank"
@@ -145,9 +145,9 @@ export default function Footer({ footerData: customFooterData }) {
           {/* Quick Links */}
           {quickLinks.length > 0 && (
             <div className="flex min-w-0 flex-col items-center gap-4 text-center">
-              <h3 className="font-semibold text-gray-900 dark:text-white">
+              <h2 className="font-semibold text-gray-900 dark:text-white">
                 {footer.quickLinksTitle || 'Quick Links'}
-              </h3>
+              </h2>
               <ul className="space-y-2 text-center [overflow-wrap:anywhere]">
                 {quickLinks.map((link) => (
                   <li key={link.id ?? link.href}>

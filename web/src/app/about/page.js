@@ -1,4 +1,4 @@
-import { canonical } from "@/lib/metadata";
+import { pageMetadata } from "@/lib/metadata";
 import FallbackDisclaimer from "@/components/FallbackDisclaimer";
 import { cookies } from "next/headers";
 import { getSingleType } from "@/lib/strapi";
@@ -11,11 +11,12 @@ export async function generateMetadata() {
   const locale = cookieStore.get("NEXT_LOCALE")?.value || "en";
   const about = await getSingleType("about-page", locale);
 
-  return {
+  return pageMetadata({
     title: about?.metaTitle || "About – Mission & History",
     description: about?.metaDescription || "Learn about AIRi's mission, history, and role in advancing AI research at the Technical University of Cluj-Napoca.",
-    alternates: canonical('/about'),
-  };
+    path: '/about',
+    locale,
+  });
 }
 
 export default async function AboutPage() {

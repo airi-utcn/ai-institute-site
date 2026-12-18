@@ -1,4 +1,4 @@
-import { canonical } from "@/lib/metadata";
+import { pageMetadata } from "@/lib/metadata";
 import { cookies } from "next/headers";
 import { getSingleType } from "@/lib/strapi";
 import { resolveCalendarLinks } from "@/lib/calendar";
@@ -12,11 +12,12 @@ export async function generateMetadata() {
   const locale = cookieStore.get("NEXT_LOCALE")?.value || "en";
   const about = await getSingleType("about-page", locale);
 
-  return {
+  return pageMetadata({
     title: about?.roomsCalendarTitle || "Calendar",
     description: about?.roomsCalendarIntro || DEFAULT_INTRO,
-    alternates: canonical('/about/calendar'),
-  };
+    path: '/about/calendar',
+    locale,
+  });
 }
 
 export default async function Page() {

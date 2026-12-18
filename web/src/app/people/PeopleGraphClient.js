@@ -485,14 +485,14 @@ export default function PeopleGraphClient({
   };
 
   return (
-    <main
+    <div
       className="relative w-full h-full overflow-hidden"
       style={{ background: BG_COLOR }}
     >
       {/* Title + hint */}
       <div className="pointer-events-none absolute left-5 top-4 z-10 hidden max-w-[calc(100vw-23rem)] text-white sm:block">
         <h1 className="text-lg font-semibold">{ui?.graphTitle || "AIRI People Graph"}</h1>
-        <p className="text-xs text-white/50">
+        <p className="text-xs text-white/70">
           {nodes.length === allNodes.length
             ? formatUi(
                 ui?.graphCounts ||
@@ -599,7 +599,7 @@ export default function PeopleGraphClient({
       {/* Active group-selection banner */}
       {selection && (
         <div className="absolute left-1/2 top-16 z-10 flex max-w-[calc(100vw-2.5rem)] -translate-x-1/2 items-center gap-1.5 rounded-full border border-white/15 bg-[#0e1320]/90 px-4 py-1.5 text-xs text-white/80 lg:top-4">
-          <span className="shrink-0 text-white/40">
+          <span className="shrink-0 text-white/65">
             {selection.type === "project"
               ? "Project"
               : selection.type === "team"
@@ -608,12 +608,12 @@ export default function PeopleGraphClient({
             :
           </span>
           <span className="truncate font-medium">{selection.label}</span>
-          <span className="shrink-0 text-white/40">
+          <span className="shrink-0 text-white/65">
             ({selection.memberIds.size})
           </span>
           <button
             onClick={() => setSelection(null)}
-            className="ml-1.5 shrink-0 text-white/50 hover:text-white"
+            className="ml-1.5 shrink-0 text-white/70 hover:text-white"
             aria-label="Clear"
           >
             ✕
@@ -723,14 +723,14 @@ export default function PeopleGraphClient({
           locale={locale}
         />
       )}
-    </main>
+    </div>
   );
 }
 
 function SearchGroup({ label, children }) {
   return (
     <div className="py-0.5">
-      <div className="px-3 py-1 text-[10px] font-semibold uppercase tracking-wide text-white/35">
+      <div className="px-3 py-1 text-[11px] font-semibold uppercase tracking-wide text-white/70">
         {label}
       </div>
       {children}
@@ -750,7 +750,7 @@ function SearchRow({ color, label, hint, onSelect }) {
       />
       <span className="truncate">{label}</span>
       {hint && (
-        <span className="ml-auto shrink-0 truncate pl-2 text-xs text-white/35">
+        <span className="ml-auto shrink-0 truncate pl-2 text-xs text-white/70">
           {hint}
         </span>
       )}

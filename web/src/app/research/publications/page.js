@@ -1,4 +1,4 @@
-import { canonical } from "@/lib/metadata";
+import { pageMetadata } from "@/lib/metadata";
 import CatalogNotice from "@/components/CatalogNotice";
 import { cookies } from "next/headers";
 import Link from "next/link";
@@ -22,15 +22,16 @@ export async function generateMetadata({ searchParams }) {
   const locale = cookieStore.get("NEXT_LOCALE")?.value || "en";
   const pageData = await getSingleType("research-page", locale);
 
-  return {
+  return pageMetadata({
     title: pageData?.publicationsTitle || "Publications",
     description: pageData?.publicationsSubtitle || FALLBACK_SUBTITLE,
-    alternates: canonical("/research/publications"),
+    path: "/research/publications",
+    locale,
     robots:
       hasPublicationFilters(filters) || filters.page > 1
         ? { index: false, follow: true }
         : undefined,
-  };
+  });
 }
 
 export default async function PublicationPage({ searchParams }) {

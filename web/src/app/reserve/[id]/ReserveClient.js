@@ -103,8 +103,8 @@ export default function ReserveClient({ user }) {
 
   if (status === "success") {
     return (
-      <main className="page-container">
-        <div className="notice notice-info max-w-lg mx-auto">
+      <div className="page-container">
+        <div className="notice notice-info max-w-lg mx-auto" role="status">
           <p className="text-body">
             Your reservation request for <strong>{asset?.name}</strong> has been submitted.
             An administrator will review it shortly.
@@ -113,15 +113,15 @@ export default function ReserveClient({ user }) {
             Back to equipment
           </button>
         </div>
-      </main>
+      </div>
     );
   }
 
   if (loadError) {
     return (
-      <main className="page-container">
+      <div className="page-container">
         <PageHeader title="Reserve Equipment" subtitle="Equipment unavailable" />
-        <div className="notice notice-warning max-w-lg mx-auto">
+        <div className="notice notice-warning max-w-lg mx-auto" role="alert">
           <p className="text-sm">{loadError}</p>
           <button
             onClick={() => router.push("/equipment")}
@@ -130,12 +130,12 @@ export default function ReserveClient({ user }) {
             Back to equipment
           </button>
         </div>
-      </main>
+      </div>
     );
   }
 
   return (
-    <main className="page-container">
+    <div className="page-container">
       <PageHeader
         title="Reserve Equipment"
         subtitle={asset ? `Complete the form for: ${asset.name}` : "Loading..."}
@@ -204,12 +204,13 @@ export default function ReserveClient({ user }) {
       </section>
 
       <form onSubmit={handleSubmit} className="max-w-lg mx-auto card content-padding space-y-5">
-        <div>
-          <p className="label mb-3">Reservation period</p>
+        <fieldset>
+          <legend className="label mb-3">Reservation period</legend>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="text-subtle mb-1 block">Start date</label>
+              <label htmlFor="reserve-start-date" className="text-subtle mb-1 block">Start date</label>
               <input
+                id="reserve-start-date"
                 type="date"
                 name="startDate"
                 value={form.startDate}
@@ -221,8 +222,9 @@ export default function ReserveClient({ user }) {
             </div>
 
             <div>
-              <label className="text-subtle mb-1 block">End date</label>
+              <label htmlFor="reserve-end-date" className="text-subtle mb-1 block">End date</label>
               <input
+                id="reserve-end-date"
                 type="date"
                 name="endDate"
                 value={form.endDate}
@@ -233,10 +235,10 @@ export default function ReserveClient({ user }) {
               />
             </div>
           </div>
-        </div>
+        </fieldset>
 
         {status === "error" && (
-          <div className="notice notice-warning">
+          <div className="notice notice-warning" role="alert">
             <p className="text-sm">{errorMsg}</p>
           </div>
         )}
@@ -249,6 +251,6 @@ export default function ReserveClient({ user }) {
           The reservation will be submitted under {user?.email}.
         </p>
       </form>
-    </main>
+    </div>
   );
 }

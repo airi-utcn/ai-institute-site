@@ -194,7 +194,7 @@ export default function LaboratoriesClient({ laboratories = [], pageData }) {
                   </h2>
                   <motion.div
                     variants={containerVariants}
-                    initial="hidden"
+                    initial={false}
                     animate="visible"
                     className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-8"
                   >

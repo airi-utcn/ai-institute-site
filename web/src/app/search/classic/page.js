@@ -1,4 +1,4 @@
-import { canonical } from "@/lib/metadata";
+import { pageMetadata } from "@/lib/metadata";
 import FallbackDisclaimer from "@/components/FallbackDisclaimer";
 import { Suspense } from "react";
 import { cookies } from "next/headers";
@@ -10,11 +10,12 @@ export async function generateMetadata() {
   const locale = cookieStore.get("NEXT_LOCALE")?.value || "en";
   const search = await getSingleType("search-page", locale);
 
-  return {
-    title: search?.classicTitle || "Classic Search",
+  return pageMetadata({
+    title: search?.classicTitle || "Search",
     description: "Search across AIRi's research, people, projects, and publications.",
-    alternates: canonical('/search'),
-  };
+    path: '/search/classic',
+    locale,
+  });
 }
 
 export default async function Page() {

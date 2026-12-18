@@ -2,6 +2,7 @@ import Link from "next/link";
 import { FaArrowDown, FaArrowRight, FaExternalLinkAlt, FaFlask, FaGraduationCap, FaNewspaper } from "react-icons/fa";
 import SmartMediaImage from "@/components/shared/SmartMediaImage";
 import { groupCareerNews } from "@/lib/careers";
+import { formatMediumDate } from "@/lib/formatDate";
 
 const PORTAL_URL = "https://ro.utcluj.ro/opportunities";
 const DEFAULT_PATHWAY_LABELS = {
@@ -130,8 +131,7 @@ export default function CareerClient({ pageData, careerNews = [], locale = "en" 
   const subtitle = withoutPortalUrl(pageData?.careersSubtitle) || copy.subtitle;
   const announcementsTitle = pageData?.careersNewsTitle || copy.announcements;
   const emptyText = withoutPortalUrl(pageData?.careersComingSoon) || copy.empty;
-  const dateFormatter = new Intl.DateTimeFormat(locale === "ro" ? "ro" : "en", { dateStyle: "medium", timeZone: "UTC" });
-  const formatDate = (date) => dateFormatter.format(new Date(date));
+  const formatDate = (date) => formatMediumDate(date, { locale });
   const { open, withoutDeadline, archive } = groupCareerNews(careerNews);
   const groups = [
     {

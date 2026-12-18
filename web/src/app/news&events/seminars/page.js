@@ -1,4 +1,4 @@
-import { canonical } from "@/lib/metadata";
+import { pageMetadata } from "@/lib/metadata";
 import { cookies } from "next/headers";
 import SeminarsClient from "./seminarsClient";
 import { getSeminars, transformSeminarData, getSingleType } from "@/lib/strapi";
@@ -8,11 +8,12 @@ export async function generateMetadata() {
   const locale = cookieStore.get("NEXT_LOCALE")?.value || "en";
   const seminarsPage = await getSingleType("seminars-page", locale);
 
-  return {
+  return pageMetadata({
     title: seminarsPage?.seminarsTitle || "Seminars",
     description: seminarsPage?.seminarsSubtitle || "Research seminars and talks hosted by AIRi at the Technical University of Cluj-Napoca.",
-    alternates: canonical('/news&events/seminars'),
-  };
+    path: '/news&events/seminars',
+    locale,
+  });
 }
 
 export default async function SeminarsPage() {

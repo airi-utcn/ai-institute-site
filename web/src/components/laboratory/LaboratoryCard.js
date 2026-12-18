@@ -15,7 +15,7 @@ export default function LaboratoryCard({ lab, className = '' }) {
 
   return (
     <article
-      className={`group relative flex flex-col rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 shadow-sm transition-all duration-300 hover:shadow-xl hover:-translate-y-1 hover:border-blue-500/50 dark:hover:border-blue-400/50 overflow-hidden ${className}`}
+      className={`group relative flex flex-col rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 shadow-sm transition-all duration-300 hover:shadow-xl hover:-translate-y-1 hover:border-blue-500/50 dark:hover:border-blue-400/50 focus-within:ring-2 focus-within:ring-primary-500 focus-within:ring-offset-2 dark:focus-within:ring-offset-gray-950 overflow-hidden ${className}`}
     >
       {/* Media Preview Frame with SmartMediaImage */}
       <div className="relative overflow-hidden bg-gray-100 dark:bg-gray-800">
@@ -69,7 +69,7 @@ export default function LaboratoryCard({ lab, className = '' }) {
 
           {/* Title */}
           <h3 className="text-lg sm:text-xl font-bold text-gray-900 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors line-clamp-2 mb-2">
-            <Link href={href} className="focus:outline-none">
+            <Link href={href} className="rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2">
               <span className="absolute inset-0 z-10" aria-hidden="true" />
               {lab.title}
             </Link>

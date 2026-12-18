@@ -1,4 +1,4 @@
-import { canonical } from "@/lib/metadata";
+import { pageMetadata } from "@/lib/metadata";
 import { cookies } from "next/headers";
 import EventsClient from "./eventsClient";
 import { getEvents, transformEventData, getSingleType } from "@/lib/strapi";
@@ -9,11 +9,12 @@ export async function generateMetadata() {
   const locale = cookieStore.get("NEXT_LOCALE")?.value || "en";
   const eventsPage = await getSingleType("events-page", locale);
 
-  return {
+  return pageMetadata({
     title: eventsPage?.eventsTitle || "Events",
     description: eventsPage?.eventsSubtitle || "Upcoming and past events organized by the Artificial Intelligence Research Institute at UTCN.",
-    alternates: canonical('/news&events/events'),
-  };
+    path: '/news&events/events',
+    locale,
+  });
 }
 
 export default async function EventsPage() {

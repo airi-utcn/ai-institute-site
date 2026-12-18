@@ -1,4 +1,4 @@
-import { canonical } from "@/lib/metadata";
+import { pageMetadata } from "@/lib/metadata";
 import FallbackDisclaimer from "@/components/FallbackDisclaimer";
 import { cookies } from "next/headers";
 import { notFound } from 'next/navigation';
@@ -27,11 +27,14 @@ export async function generateMetadata({ params }) {
     return { title: 'Partner' };
   }
 
-  return {
+  return pageMetadata({
     title: `${partner.name} | Partner`,
     description: partner.description || 'Partner profile and related projects.',
-    alternates: canonical(`/engagement/partners/${encodeURIComponent(slug)}`),
-  };
+    path: `/engagement/partners/${encodeURIComponent(slug)}`,
+    image: partner.logo,
+    imageAlt: partner.name,
+    locale,
+  });
 }
 
 export default async function PartnerPage({ params }) {

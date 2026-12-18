@@ -1,4 +1,4 @@
-import { canonical } from "@/lib/metadata";
+import { pageMetadata } from "@/lib/metadata";
 import { notFound } from "next/navigation";
 import FallbackDisclaimer from "@/components/FallbackDisclaimer";
 import {
@@ -29,17 +29,16 @@ export async function generateMetadata({ params }) {
     const description = project?.abstract?.slice(0, 160)
       || `${title}${personName ? ` – ${personName}` : ""} at AIRi @ UTCN`;
 
-    return {
+    return pageMetadata({
       title: `${title}${personName ? ` – ${personName}` : ""}`,
       description,
-      openGraph: {
-        title: `${title} | AIRi @ UTCN`,
-        description,
-      },
-      alternates: canonical(`/people/${encodeURIComponent(slugParam)}/${encodeURIComponent(projectParam)}`),
-    };
+      path: `/people/${encodeURIComponent(slugParam)}/${encodeURIComponent(projectParam)}`,
+    });
   } catch {
-    return { title: "Project", alternates: canonical(`/people/${encodeURIComponent(slugParam)}/${encodeURIComponent(projectParam)}`) };
+    return pageMetadata({
+      title: "Project",
+      path: `/people/${encodeURIComponent(slugParam)}/${encodeURIComponent(projectParam)}`,
+    });
   }
 }
 

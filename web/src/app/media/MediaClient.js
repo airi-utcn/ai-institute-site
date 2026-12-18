@@ -182,7 +182,7 @@ export default function MediaClient({ mediaData }) {
         <motion.div
           className="space-y-3"
           variants={itemVariants}
-          initial="hidden"
+          initial={false}
           animate="visible"
         >
           <h1 className="text-3xl sm:text-4xl md:text-5xl font-extrabold tracking-tight text-gray-900 dark:text-white">
@@ -198,7 +198,7 @@ export default function MediaClient({ mediaData }) {
         {/* flickr albums banner */}
         <motion.section
           variants={itemVariants}
-          initial="hidden"
+          initial={false}
           animate="visible"
           className="relative overflow-hidden rounded-2xl bg-slate-900 text-white p-6 sm:p-8"
         >
@@ -305,7 +305,7 @@ export default function MediaClient({ mediaData }) {
         {showAlbums && filteredAlbums.length > 0 && (
           <motion.section
             variants={containerVariants}
-            initial="hidden"
+            initial={false}
             animate="visible"
             className="space-y-4"
           >
@@ -335,14 +335,9 @@ export default function MediaClient({ mediaData }) {
                 <motion.article
                   key={album.id}
                   variants={itemVariants}
-                  className="group rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 overflow-hidden shadow-sm hover:shadow-lg transition-all duration-200 flex flex-col justify-between"
+                  className="group relative rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 overflow-hidden shadow-sm hover:shadow-lg transition-all duration-200 flex flex-col justify-between focus-within:ring-2 focus-within:ring-primary-500 focus-within:ring-offset-2 dark:focus-within:ring-offset-gray-950"
                 >
-                  <a
-                    href={album.albumUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="block relative aspect-video overflow-hidden bg-gray-100 dark:bg-gray-800"
-                  >
+                  <div className="block relative aspect-video overflow-hidden bg-gray-100 dark:bg-gray-800">
                     <Image
                       src={album.coverUrl}
                       alt={album.title}
@@ -355,7 +350,7 @@ export default function MediaClient({ mediaData }) {
                       <FaImages className="w-3 h-3 text-blue-400" />
                       <span>{album.photoCount} photos</span>
                     </div>
-                  </a>
+                  </div>
 
                   <div className="p-5 flex-1 flex flex-col justify-between space-y-4">
                     <div className="space-y-2">
@@ -368,7 +363,9 @@ export default function MediaClient({ mediaData }) {
                           href={album.albumUrl}
                           target="_blank"
                           rel="noopener noreferrer"
+                          className="focus-visible:outline-none"
                         >
+                          <span className="absolute inset-0 z-10" aria-hidden="true" />
                           {album.title}
                         </a>
                       </h3>
@@ -384,7 +381,7 @@ export default function MediaClient({ mediaData }) {
                         <span>Open album</span>
                         <FaExternalLinkAlt className="w-3 h-3" />
                       </span>
-                      <span className="text-gray-400 dark:text-gray-500 font-normal">Flickr</span>
+                      <span className="text-gray-500 dark:text-gray-400 font-normal">Flickr</span>
                     </div>
                   </div>
                 </motion.article>
@@ -397,7 +394,7 @@ export default function MediaClient({ mediaData }) {
         {showPress && filteredPress.length > 0 && (
           <motion.section
             variants={containerVariants}
-            initial="hidden"
+            initial={false}
             animate="visible"
             className="space-y-4 pt-4"
           >
@@ -418,14 +415,14 @@ export default function MediaClient({ mediaData }) {
                 <motion.article
                   key={article.id}
                   variants={itemVariants}
-                  className="rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-5 shadow-sm hover:shadow-md transition-shadow flex flex-col justify-between"
+                  className="relative rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-5 shadow-sm hover:shadow-md transition-shadow flex flex-col justify-between focus-within:ring-2 focus-within:ring-primary-500 focus-within:ring-offset-2 dark:focus-within:ring-offset-gray-950"
                 >
                   <div className="space-y-3">
                     <div className="flex items-center justify-between gap-2">
                       <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300">
                         {article.outlet}
                       </span>
-                      <span className="text-xs text-gray-400 dark:text-gray-500">{article.date}</span>
+                      <span className="text-xs text-gray-500 dark:text-gray-400">{article.date}</span>
                     </div>
 
                     <h3 className="font-bold text-base text-gray-900 dark:text-white leading-snug">
@@ -433,8 +430,9 @@ export default function MediaClient({ mediaData }) {
                         href={article.url}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
+                        className="hover:text-blue-600 dark:hover:text-blue-400 transition-colors focus-visible:outline-none"
                       >
+                        <span className="absolute inset-0 z-10" aria-hidden="true" />
                         {article.title}
                       </a>
                     </h3>
@@ -452,15 +450,13 @@ export default function MediaClient({ mediaData }) {
                         #{article.tag}
                       </span>
                     )}
-                    <a
-                      href={article.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-blue-600 dark:text-blue-400 font-semibold hover:underline inline-flex items-center gap-1"
+                    <span
+                      aria-hidden="true"
+                      className="text-blue-600 dark:text-blue-400 font-semibold inline-flex items-center gap-1"
                     >
                       <span>Read article</span>
                       <FaExternalLinkAlt className="w-3 h-3" />
-                    </a>
+                    </span>
                   </div>
                 </motion.article>
               ))}
@@ -472,7 +468,7 @@ export default function MediaClient({ mediaData }) {
         {showDocs && filteredDocs.length > 0 && (
           <motion.section
             variants={containerVariants}
-            initial="hidden"
+            initial={false}
             animate="visible"
             className="space-y-4 pt-4"
           >

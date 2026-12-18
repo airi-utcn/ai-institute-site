@@ -280,7 +280,7 @@ export default function LaboratorySchedule({ roomNumber }) {
         <motion.div
           className="space-y-5"
           variants={containerVariants}
-          initial="hidden"
+          initial={false}
           animate="show"
         >
           {days.map((day) => (

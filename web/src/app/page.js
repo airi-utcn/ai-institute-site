@@ -6,6 +6,7 @@ import { cookies } from "next/headers";
 import { FaNewspaper } from "react-icons/fa";
 import SmartMediaImage from "@/components/shared/SmartMediaImage";
 import { gridSizes } from "@/lib/media";
+import { formatMonthDayYear } from "@/lib/formatDate";
 import { getNewsArticles, transformNewsData, getSingleType, getGlobal } from "@/lib/strapi";
 
 // The social preview is a still frame from the homepage animation, so its
@@ -255,11 +256,7 @@ export default async function Home() {
                 )}
                 <div className="p-5 flex-1 flex flex-col">
                   <time className="text-xs text-gray-500 dark:text-gray-400 mb-2 block">
-                    {article.date ? new Date(article.date).toLocaleDateString(locale === 'ro' ? 'ro-RO' : 'en-US', {
-                      year: 'numeric',
-                      month: 'long',
-                      day: 'numeric'
-                    }) : ''}
+                    {formatMonthDayYear(article.date, { locale })}
                   </time>
                   <h3 className="font-semibold text-gray-900 dark:text-white line-clamp-2 mb-2">
                     {article.title}

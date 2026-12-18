@@ -1,9 +1,9 @@
-import { canonical } from "@/lib/metadata";
-export const metadata = {
+import { pageMetadata } from "@/lib/metadata";
+export const metadata = pageMetadata({
   title: "News Archive",
   description: "Browse older news and announcements from AIRi.",
-  alternates: canonical('/news&events/news/archive'),
-};
+  path: '/news&events/news/archive',
+});
 
 import ArchiveClient from "./ArchiveClient";
 import { getNewsArticles, transformNewsData, getSingleType } from "@/lib/strapi";

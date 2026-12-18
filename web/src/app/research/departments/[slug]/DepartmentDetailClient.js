@@ -25,6 +25,7 @@ import PersonChip from "@/components/shared/PersonChip";
 import PeopleTeamsSection from "@/components/shared/PeopleTeamsSection";
 import { getPeopleCount } from "@/lib/people";
 import { usePageState } from "@/lib/usePageState";
+import { handleTabListKeyDown } from "@/lib/tabKeyboard";
 import BackLink from "@/components/BackLink";
 
 const DEFAULT_TEXTS = {
@@ -231,7 +232,7 @@ export default function DepartmentDetailClient({
       {/* Navigation tabs */}
       <div className="border-b border-gray-200 dark:border-gray-800 bg-white dark:bg-[#0a0a0a]">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex -mb-px overflow-x-auto">
+          <div className="flex -mb-px overflow-x-auto" role="tablist" aria-label="Department sections">
             {TABS.map((tab) => {
               const Icon = tab.icon;
               const isActive = activeTab === tab.id;
@@ -244,6 +245,13 @@ export default function DepartmentDetailClient({
                 <button
                   key={tab.id}
                   type="button"
+                  role="tab"
+                  id={`dept-tab-${tab.id}`}
+                  data-tab-id={tab.id}
+                  aria-selected={isActive}
+                  aria-controls="dept-tabpanel"
+                  tabIndex={isActive ? 0 : -1}
+                  onKeyDown={(event) => handleTabListKeyDown(event, setActiveTab)}
                   onClick={() => setActiveTab(tab.id)}
                   className={`flex items-center gap-2 px-5 py-3 text-sm font-medium border-b-2 whitespace-nowrap transition-colors ${
                     isActive
@@ -272,13 +280,18 @@ export default function DepartmentDetailClient({
       </div>
 
       {/* Main tab content */}
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-10 md:py-12">
+      <div
+        className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-10 md:py-12"
+        role="tabpanel"
+        id="dept-tabpanel"
+        aria-labelledby={`dept-tab-${activeTab}`}
+      >
         <AnimatePresence mode="wait">
           {activeTab === "overview" && (
             <motion.div
               key="overview"
               variants={containerVariants}
-              initial="hidden"
+              initial={false}
               animate="show"
               exit={{ opacity: 0 }}
               className="space-y-10"
@@ -445,7 +458,7 @@ export default function DepartmentDetailClient({
             <motion.div
               key="members"
               variants={containerVariants}
-              initial="hidden"
+              initial={false}
               animate="show"
               exit={{ opacity: 0 }}
               className="space-y-8"
@@ -466,7 +479,7 @@ export default function DepartmentDetailClient({
             <motion.div
               key="projects"
               variants={containerVariants}
-              initial="hidden"
+              initial={false}
               animate="show"
               exit={{ opacity: 0 }}
               className="space-y-4"
@@ -526,7 +539,7 @@ export default function DepartmentDetailClient({
             <motion.div
               key="publications"
               variants={containerVariants}
-              initial="hidden"
+              initial={false}
               animate="show"
               exit={{ opacity: 0 }}
               className="space-y-4"

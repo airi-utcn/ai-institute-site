@@ -1,4 +1,4 @@
-import { canonical } from "@/lib/metadata";
+import { pageMetadata } from "@/lib/metadata";
 import FallbackDisclaimer from "@/components/FallbackDisclaimer";
 import { cookies } from "next/headers";
 import { getSingleType } from "@/lib/strapi";
@@ -9,11 +9,12 @@ export async function generateMetadata() {
   const locale = cookieStore.get("NEXT_LOCALE")?.value || "en";
   const search = await getSingleType("search-page", locale);
 
-  return {
+  return pageMetadata({
     title: search?.chatbotTitle || "AIRi Chatbot",
     description: "Ask questions about AIRi's research, people, and projects using our AI-powered chatbot.",
-    alternates: canonical('/search/chatbot'),
-  };
+    path: '/search/chatbot',
+    locale,
+  });
 }
 
 export default async function ChatbotSoon() {

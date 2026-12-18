@@ -1,4 +1,4 @@
-import { canonical } from "@/lib/metadata";
+import { pageMetadata } from "@/lib/metadata";
 import FallbackDisclaimer from "@/components/FallbackDisclaimer";
 import { cookies } from "next/headers";
 import { getSingleType } from "@/lib/strapi";
@@ -59,7 +59,7 @@ export async function generateMetadata() {
   const locale = cookieStore.get("NEXT_LOCALE")?.value || "en";
   const { regulations, about } = await getPageData(locale);
 
-  return {
+  return pageMetadata({
     title:
       regulations?.title ||
       about?.regulationsTitle ||
@@ -67,8 +67,9 @@ export async function generateMetadata() {
     description:
       regulations?.subtitle ||
       "Rules, guidelines, and operational procedures governing AIRi at UTCN.",
-    alternates: canonical("/about/procedures-regulations"),
-  };
+    path: "/about/procedures-regulations",
+    locale,
+  });
 }
 
 export default async function RegulationsPage() {

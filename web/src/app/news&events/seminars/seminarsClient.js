@@ -81,7 +81,7 @@ export default function SeminarsClient({ seminars = [], pageData }) {
     <div className="max-w-6xl mx-auto p-6 bg-white dark:bg-gray-950 text-black dark:text-white rounded-lg shadow-lg border border-gray-100 dark:border-gray-800">
       <motion.h1
         className="text-4xl font-extrabold text-center mb-8 text-primary-600 dark:text-accent-400"
-        initial={{ opacity: 0, y: -50 }}
+        initial={false}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 1 }}
       >
@@ -90,7 +90,7 @@ export default function SeminarsClient({ seminars = [], pageData }) {
 
       <motion.p
         className="text-gray-800 dark:text-gray-200 text-center max-w-3xl mx-auto text-lg mb-4"
-        initial={{ opacity: 0 }}
+        initial={false}
         animate={{ opacity: 1 }}
         transition={{ delay: 0.15, duration: 0.6 }}
       >
@@ -105,7 +105,7 @@ export default function SeminarsClient({ seminars = [], pageData }) {
         <motion.ul
           className="mt-10 space-y-4"
           variants={containerVariants}
-          initial="hidden"
+          initial={false}
           animate="visible"
         >
           {items.map((s, idx) => (

@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { FaArrowLeft, FaExternalLinkAlt, FaCalendar, FaTag, FaLinkedin } from 'react-icons/fa';
 import { useLocale } from '@/context/LocaleContext';
+import { formatMonthDayYear } from '@/lib/formatDate';
 import BodyContentImage from '@/components/shared/BodyContentImage';
 import MediaPlayer from '@/components/shared/MediaPlayer';
 import RichMarkdown from '@/components/shared/RichMarkdown';
@@ -32,12 +33,7 @@ export default function AwardArticleClient({ article, pageData }) {
     return value ? value.charAt(0).toUpperCase() + value.slice(1) : 'Other';
   };
 
-  const formatDate = (value) => {
-    if (!value) return '';
-    const d = new Date(value);
-    if (Number.isNaN(d.getTime())) return '';
-    return d.toLocaleDateString(locale, { month: 'long', day: 'numeric', year: 'numeric' });
-  };
+  const formatDate = (value) => formatMonthDayYear(value, { locale });
 
   const bodyBlocks = Array.isArray(article?.body) ? article.body : [];
   const gallery = Array.isArray(article?.gallery) ? article.gallery : [];
@@ -180,9 +176,9 @@ export default function AwardArticleClient({ article, pageData }) {
         {/* Related Projects */}
         {relatedProjects.length > 0 && (
           <section className="my-8 pt-6 border-t border-gray-100 dark:border-gray-800">
-            <h3 className="text-lg font-bold text-gray-900 dark:text-white mb-4">
+            <h2 className="text-lg font-bold text-gray-900 dark:text-white mb-4">
               {tr('relatedProjects', 'Related Projects')}
-            </h3>
+            </h2>
             <div className="grid gap-3 sm:grid-cols-2">
               {relatedProjects.map((project) => {
                 const projectTitle = typeof project === 'string' ? project : project.title || project.name;
@@ -216,9 +212,9 @@ export default function AwardArticleClient({ article, pageData }) {
         {/* Featured People */}
         {featuredPeople.length > 0 && (
           <section className="my-8 pt-6 border-t border-gray-100 dark:border-gray-800">
-            <h3 className="text-lg font-bold text-gray-900 dark:text-white mb-4">
+            <h2 className="text-lg font-bold text-gray-900 dark:text-white mb-4">
               {tr('featuredPeople', 'Featured People')}
-            </h3>
+            </h2>
             <div className="grid gap-3 sm:grid-cols-2">
               {featuredPeople.map((person, index) => {
                 const normalized = typeof person === 'string' ? { name: person } : person;
@@ -239,9 +235,9 @@ export default function AwardArticleClient({ article, pageData }) {
         {/* Related Departments */}
         {relatedDepartments.length > 0 && (
           <section className="my-8 pt-6 border-t border-gray-100 dark:border-gray-800">
-            <h3 className="text-lg font-bold text-gray-900 dark:text-white mb-4">
+            <h2 className="text-lg font-bold text-gray-900 dark:text-white mb-4">
               {tr('relatedDepartments', 'Related Departments')}
-            </h3>
+            </h2>
             <div className="flex flex-wrap gap-2">
               {relatedDepartments.map((dept) => (
                 <span

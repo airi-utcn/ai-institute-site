@@ -132,7 +132,7 @@ export default function ThemesClient({ themes = [], copy }) {
   return (
     <div className="page-container">
       <div className="content-wrapper content-padding">
-        <motion.div variants={containerVariants} initial="hidden" animate="visible">
+        <motion.div variants={containerVariants} initial={false} animate="visible">
           <motion.div variants={itemVariants} className="page-header">
             <h1 className="page-header-title">{copy.themesTitle}</h1>
             <p className="page-header-subtitle">

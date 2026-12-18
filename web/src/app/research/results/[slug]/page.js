@@ -1,4 +1,4 @@
-import { canonical } from "@/lib/metadata";
+import { pageMetadata } from "@/lib/metadata";
 import FallbackDisclaimer from "@/components/FallbackDisclaimer";
 import { cookies } from "next/headers";
 import { notFound } from 'next/navigation';
@@ -29,16 +29,13 @@ export async function generateMetadata({ params }) {
 
   const description = (result.description || result.title || '').slice(0, 160);
 
-  return {
+  return pageMetadata({
     title: `${result.title} | Research Result`,
     description,
-    openGraph: {
-      title: `${result.title} | AIRi @ UTCN`,
-      description,
-      type: 'article',
-    },
-    alternates: canonical(`/research/results/${encodeURIComponent(slug)}`),
-  };
+    path: `/research/results/${encodeURIComponent(slug)}`,
+    type: 'article',
+    locale,
+  });
 }
 
 export default async function ResultPage({ params }) {

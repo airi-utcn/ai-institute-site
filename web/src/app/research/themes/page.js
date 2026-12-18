@@ -1,6 +1,6 @@
 import { cookies } from "next/headers";
 import { cache } from "react";
-import { canonical } from "@/lib/metadata";
+import { pageMetadata } from "@/lib/metadata";
 import { getResearchThemes, getSingleType } from "@/lib/strapi";
 import ThemesClient from "./themesClient";
 import { resolveThemesCopy } from "./themesCopy";
@@ -14,11 +14,12 @@ export async function generateMetadata() {
   const locale = (await cookies()).get("NEXT_LOCALE")?.value || "en";
   const copy = await getThemesCopy(locale);
 
-  return {
+  return pageMetadata({
     title: copy.themesTitle,
     description: copy.themesSubtitle,
-    alternates: canonical("/research/themes"),
-  };
+    path: "/research/themes",
+    locale,
+  });
 }
 
 export default async function ThemesPage() {

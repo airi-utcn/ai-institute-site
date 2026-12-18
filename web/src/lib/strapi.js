@@ -69,6 +69,26 @@ const normalizeExternalUrl = (value) => {
 
 const resolveMediaUrl = (media) => resolveMediaUrlWithBase(media, getStrapiPublicUrl());
 
+/**
+ * Resolve the relative URLs Strapi returns inside `formats` to absolute ones,
+ * so they can be used verbatim in a `srcset`.
+ */
+const resolveMediaFormats = (formats) => {
+  if (!formats || typeof formats !== 'object') return null;
+
+  const resolved = {};
+  for (const [key, format] of Object.entries(formats)) {
+    if (!format?.url) continue;
+    resolved[key] = { ...format, url: resolveMediaUrl(format.url) };
+  }
+
+  return Object.keys(resolved).length ? resolved : null;
+};
+
+/**
+ * Normalize a Strapi media value into the frontend media shape.
+ * Keep URL-only fields compatible while preserving metadata where available.
+ */
 export const resolveMediaData = (media) => {
   if (!media) return null;
 

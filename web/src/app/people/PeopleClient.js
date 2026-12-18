@@ -630,7 +630,10 @@ export default function PeopleClient({
   const handleModeChange = (nextMode) => {
     if (nextMode === mode) return;
     if (nextMode === "teams") {
-      setFilters({ section: "teams", query: "" }, { push: true });
+      setFilters(
+        { section: "teams", view: "cards", query: "" },
+        { push: true }
+      );
       return;
     }
     const nextView = nextMode === "graph" ? "graph" : "cards";
@@ -657,8 +660,12 @@ export default function PeopleClient({
     setFilters({ subtype: nextSubtype }, { push: true });
   };
 
+  const handleSearchValueChange = (value) => {
+    setFilters({ query: value }, { push: false, debounce: 250 });
+  };
+
   const handleQueryChange = (event) => {
-    setFilters({ query: event.target.value }, { push: false, debounce: 250 });
+    handleSearchValueChange(event.target.value);
   };
 
   const handleSortChange = (event) => {
@@ -709,9 +716,23 @@ export default function PeopleClient({
     });
   };
 
+  const isGraphMode = mode === "graph";
+
   return (
-    <div className="page-container py-6 sm:py-8">
-      <div className="content-wrapper content-padding">
+    <div
+      className={
+        isGraphMode
+          ? "mx-auto w-full max-w-[1600px] px-4 py-6 sm:px-6 sm:py-8 lg:px-8"
+          : "page-container py-6 sm:py-8"
+      }
+    >
+      <div
+        className={
+          isGraphMode
+            ? "content-wrapper p-4 sm:p-6 lg:p-8"
+            : "content-wrapper content-padding"
+        }
+      >
         <motion.header
           className="mb-5 flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between"
           initial={false}
@@ -801,101 +822,130 @@ export default function PeopleClient({
         </motion.header>
 
         {/* Sticky workspace toolbar: primary filters stay reachable on long lists. */}
-        <div className="sticky top-16 z-30 -mx-6 mb-5 border-b border-gray-100 bg-white/95 px-6 py-3 backdrop-blur-sm dark:border-gray-800 dark:bg-gray-900/95 sm:-mx-8 sm:px-8 lg:-mx-10 lg:px-10">
-          {section === "people" && (
-            <TabList
-              label={ui.peopleTabs}
-              className="flex w-full flex-nowrap items-center justify-start gap-1 overflow-x-auto rounded-xl border border-gray-200 bg-gray-100/80 p-1 shadow-inner [scrollbar-width:none] dark:border-gray-800 dark:bg-gray-900/60 sm:flex-wrap sm:overflow-visible [&::-webkit-scrollbar]:hidden"
-            >
-              {visibleTabOptions.map((option) => {
-                const isActive = tab === option.id;
-                const badgeCount = isSearching
-                  ? option.id === tab
-                    ? displayedPeople.length
-                    : matchesByTab[option.id] || 0
-                  : option.count;
+        {!isGraphMode && (
+          <div className="sticky top-16 z-30 -mx-6 mb-5 border-b border-gray-100 bg-white/95 px-6 py-3 backdrop-blur-sm dark:border-gray-800 dark:bg-gray-900/95 sm:-mx-8 sm:px-8 lg:-mx-10 lg:px-10">
+            {section === "people" && (
+              <TabList
+                label={ui.peopleTabs}
+                className="flex w-full flex-nowrap items-center justify-start gap-1 overflow-x-auto rounded-xl border border-gray-200 bg-gray-100/80 p-1 shadow-inner [scrollbar-width:none] dark:border-gray-800 dark:bg-gray-900/60 sm:flex-wrap sm:overflow-visible [&::-webkit-scrollbar]:hidden"
+              >
+                {visibleTabOptions.map((option) => {
+                  const isActive = tab === option.id;
+                  const badgeCount = isSearching
+                    ? option.id === tab
+                      ? displayedPeople.length
+                      : matchesByTab[option.id] || 0
+                    : option.count;
 
-                return (
-                  <TabButton
-                    key={option.id}
-                    ref={isActive ? activeTabRef : undefined}
-                    variant="segmented"
-                    active={isActive}
-                    onSelect={handleTabChange}
-                    value={option.id}
-                    idPrefix="people"
-                    panelId="people-tabpanel"
-                    label={option.label}
-                    count={badgeCount}
-                    showCountWhenZero={true}
-                  />
-                );
-              })}
-            </TabList>
-          )}
-
-          <div
-            className={`flex flex-col gap-2 sm:flex-row sm:items-center ${
-              section === "people" ? "mt-2.5" : ""
-            }`}
-          >
-            <div className="relative min-w-0 flex-1">
-              <FaSearch
-                className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-gray-400"
-                aria-hidden="true"
-              />
-              <input
-                type="search"
-                placeholder={searchPlaceholder}
-                value={query}
-                onChange={handleQueryChange}
-                onBlur={(event) =>
-                  setFilters({ query: event.target.value }, { push: false })
-                }
-                className="input py-2.5 pl-11 pr-10 text-left [&::-webkit-search-cancel-button]:hidden"
-                aria-label={searchAriaLabel}
-              />
-              {query && (
-                <button
-                  type="button"
-                  onClick={() => setFilters({ query: "" }, { push: false })}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 transition-colors hover:text-gray-600 dark:hover:text-gray-300"
-                  aria-label={ui.clearSearch}
-                >
-                  <FaTimes className="h-4 w-4" aria-hidden="true" />
-                </button>
-              )}
-            </div>
-
-            <div className="flex w-full items-center gap-2 sm:w-auto sm:shrink-0">
-              {section === "teams" && (
-                <>
-                  <div className="relative min-w-0 flex-1 sm:w-52 sm:flex-none">
-                    <label htmlFor="team-department" className="sr-only">
-                      {ui.departmentFilter}
-                    </label>
-                    <FaBuilding
-                      className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-primary-600 dark:text-accent-400"
-                      aria-hidden="true"
+                  return (
+                    <TabButton
+                      key={option.id}
+                      ref={isActive ? activeTabRef : undefined}
+                      variant="segmented"
+                      active={isActive}
+                      onSelect={handleTabChange}
+                      value={option.id}
+                      idPrefix="people"
+                      panelId="people-tabpanel"
+                      label={option.label}
+                      count={badgeCount}
+                      showCountWhenZero={true}
                     />
-                    <select
-                      id="team-department"
-                      value={teamDept}
-                      onChange={handleTeamDepartmentChange}
-                      className="input w-full cursor-pointer bg-white py-2.5 pl-9 pr-3 text-sm dark:bg-gray-800 sm:w-52"
-                    >
-                      <option value="">
-                        {ui.allDepartments} ({teams.length})
-                      </option>
-                      {teamDepartments.map((department) => (
-                        <option key={department.value} value={department.value}>
-                          {department.label} ({department.count})
+                  );
+                })}
+              </TabList>
+            )}
+
+            <div
+              className={`flex flex-col gap-2 sm:flex-row sm:items-center ${
+                section === "people" ? "mt-2.5" : ""
+              }`}
+            >
+              <div className="relative min-w-0 flex-1">
+                <FaSearch
+                  className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-gray-400"
+                  aria-hidden="true"
+                />
+                <input
+                  type="search"
+                  placeholder={searchPlaceholder}
+                  value={query}
+                  onChange={handleQueryChange}
+                  onBlur={(event) =>
+                    setFilters({ query: event.target.value }, { push: false })
+                  }
+                  className="input py-2.5 pl-11 pr-10 text-left [&::-webkit-search-cancel-button]:hidden"
+                  aria-label={searchAriaLabel}
+                />
+                {query && (
+                  <button
+                    type="button"
+                    onClick={() => setFilters({ query: "" }, { push: false })}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 transition-colors hover:text-gray-600 dark:hover:text-gray-300"
+                    aria-label={ui.clearSearch}
+                  >
+                    <FaTimes className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                )}
+              </div>
+
+              <div className="flex w-full items-center gap-2 sm:w-auto sm:shrink-0">
+                {section === "teams" && (
+                  <>
+                    <div className="relative min-w-0 flex-1 sm:w-52 sm:flex-none">
+                      <label htmlFor="team-department" className="sr-only">
+                        {ui.departmentFilter}
+                      </label>
+                      <FaBuilding
+                        className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-primary-600 dark:text-accent-400"
+                        aria-hidden="true"
+                      />
+                      <select
+                        id="team-department"
+                        value={teamDept}
+                        onChange={handleTeamDepartmentChange}
+                        className="input w-full cursor-pointer bg-white py-2.5 pl-9 pr-3 text-sm dark:bg-gray-800 sm:w-52"
+                      >
+                        <option value="">
+                          {ui.allDepartments} ({teams.length})
                         </option>
-                      ))}
-                    </select>
-                  </div>
-                  <div className="relative min-w-0 flex-1 sm:w-52 sm:flex-none">
-                    <label htmlFor="team-sort" className="sr-only">
+                        {teamDepartments.map((department) => (
+                          <option key={department.value} value={department.value}>
+                            {department.label} ({department.count})
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div className="relative min-w-0 flex-1 sm:w-52 sm:flex-none">
+                      <label htmlFor="team-sort" className="sr-only">
+                        {ui.sortBy}
+                      </label>
+                      <FaSortAmountDown
+                        className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-primary-600 dark:text-accent-400"
+                        aria-hidden="true"
+                      />
+                      <select
+                        id="team-sort"
+                        value={effectiveTeamSort}
+                        onChange={handleTeamSortChange}
+                        className="input w-full cursor-pointer bg-white py-2.5 pl-9 pr-3 text-sm dark:bg-gray-800 sm:w-52"
+                      >
+                        <option value="name-asc">{ui.nameAsc}</option>
+                        <option value="name-desc">{ui.nameDesc}</option>
+                        <option value="members-desc">
+                          {ui.teamSortMembersDesc}
+                        </option>
+                        <option value="projects-desc">
+                          {ui.teamSortProjectsDesc}
+                        </option>
+                      </select>
+                    </div>
+                  </>
+                )}
+
+                {section === "people" && view === "cards" && sortValues.length > 1 && (
+                  <div className="relative flex-1 sm:flex-none">
+                    <label htmlFor="people-sort" className="sr-only">
                       {ui.sortBy}
                     </label>
                     <FaSortAmountDown
@@ -903,50 +953,23 @@ export default function PeopleClient({
                       aria-hidden="true"
                     />
                     <select
-                      id="team-sort"
-                      value={effectiveTeamSort}
-                      onChange={handleTeamSortChange}
-                      className="input w-full cursor-pointer bg-white py-2.5 pl-9 pr-3 text-sm dark:bg-gray-800 sm:w-52"
+                      id="people-sort"
+                      value={effectiveSort}
+                      onChange={handleSortChange}
+                      className="input w-full cursor-pointer bg-white py-2.5 pl-9 pr-8 text-sm dark:bg-gray-800 sm:w-auto"
                     >
-                      <option value="name-asc">{ui.nameAsc}</option>
-                      <option value="name-desc">{ui.nameDesc}</option>
-                      <option value="members-desc">
-                        {ui.teamSortMembersDesc}
-                      </option>
-                      <option value="projects-desc">
-                        {ui.teamSortProjectsDesc}
-                      </option>
+                      {sortValues.map((value) => (
+                        <option key={value} value={value}>
+                          {sortLabels[value]}
+                        </option>
+                      ))}
                     </select>
                   </div>
-                </>
-              )}
-
-              {section === "people" && view === "cards" && sortValues.length > 1 && (
-                <div className="relative flex-1 sm:flex-none">
-                  <label htmlFor="people-sort" className="sr-only">
-                    {ui.sortBy}
-                  </label>
-                  <FaSortAmountDown
-                    className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-primary-600 dark:text-accent-400"
-                    aria-hidden="true"
-                  />
-                  <select
-                    id="people-sort"
-                    value={effectiveSort}
-                    onChange={handleSortChange}
-                    className="input w-full cursor-pointer bg-white py-2.5 pl-9 pr-8 text-sm dark:bg-gray-800 sm:w-auto"
-                  >
-                    {sortValues.map((value) => (
-                      <option key={value} value={value}>
-                        {sortLabels[value]}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              )}
+                )}
+              </div>
             </div>
           </div>
-        </div>
+        )}
 
         <div
           role="tabpanel"
@@ -1016,7 +1039,7 @@ export default function PeopleClient({
         {/* ─── PEOPLE SECTION ─── */}
         {section === "people" && (
           <>
-            {showSubtypeRow && (
+            {view === "cards" && showSubtypeRow && (
               <motion.div
                 className="mb-4 flex flex-wrap items-center justify-start gap-2 pb-1"
                 role="group"
@@ -1157,24 +1180,26 @@ export default function PeopleClient({
         )}
 
         {section === "people" && view === "graph" && (
-          <motion.div
-            initial={false}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0 }}
-            className="w-full h-[75vh] min-h-[600px] rounded-2xl overflow-hidden shadow-xl border border-gray-200 dark:border-gray-800 relative bg-[#0b0f17]"
-          >
-            <PeopleGraphClient
-              nodes={graphNodes}
-              links={graphLinks}
-              activeTab={tab}
-              activeSubtype={subtype}
-              filterQuery={deferredQuery}
-              formerIds={formerResearchIds}
-              ui={ui}
-              locale={locale}
-              onClearFilters={clearFilters}
-            />
-          </motion.div>
+          <PeopleGraphClient
+            nodes={graphNodes}
+            links={graphLinks}
+            activeTab={tab}
+            activeSubtype={subtype}
+            filterQuery={deferredQuery}
+            query={query}
+            formerIds={formerResearchIds}
+            ui={ui}
+            locale={locale}
+            tabOptions={tabOptions}
+            subtypeOptions={subtypeOptions}
+            showSubtypeFilters={showSubtypeRow}
+            searchPlaceholder={searchPlaceholder}
+            searchAriaLabel={searchAriaLabel}
+            onTabChange={handleTabChange}
+            onSubtypeChange={handleSubtypeChange}
+            onQueryChange={handleSearchValueChange}
+            onClearFilters={clearFilters}
+          />
         )}
         </div>
       </div>

@@ -8,6 +8,9 @@ import {
   countByTab,
   filterPeople,
   filterGraphData,
+  filterGraphLinksByType,
+  getGraphLinkTypeCounts,
+  GRAPH_LINK_TYPES,
   getDefaultSort,
   getMatchesByTab,
   getPersonTab,
@@ -609,4 +612,31 @@ test("team sorting supports name, member count and project count", () => {
     sortTeams(sampleTeams, "projects-desc").map((team) => team.slug),
     ["robotics-lab", "vision-lab", "security-lab"]
   );
+});
+
+
+test("graph link type filters keep links with any enabled relationship type", () => {
+  const links = [
+    { source: 1, target: 2, sharedProjects: 2, sharedPublications: 0, sharedTeams: 0 },
+    { source: 1, target: 3, sharedProjects: 0, sharedPublications: 1, sharedTeams: 0 },
+    { source: 2, target: 3, sharedProjects: 1, sharedPublications: 2, sharedTeams: 1 },
+  ];
+
+  assert.equal(GRAPH_LINK_TYPES.length, 3);
+  assert.equal(filterGraphLinksByType(links, GRAPH_LINK_TYPES), links);
+  assert.deepEqual(
+    filterGraphLinksByType(links, ["projects"]).map((link) => [link.source, link.target]),
+    [[1, 2], [2, 3]]
+  );
+  assert.deepEqual(
+    filterGraphLinksByType(links, ["publications", "teams"]).map((link) => [link.source, link.target]),
+    [[1, 3], [2, 3]]
+  );
+  assert.deepEqual(filterGraphLinksByType(links, []), []);
+  assert.deepEqual(filterGraphLinksByType(links, ["bogus"]), links);
+  assert.deepEqual(getGraphLinkTypeCounts(links), {
+    projects: 2,
+    publications: 2,
+    teams: 1,
+  });
 });

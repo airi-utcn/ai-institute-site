@@ -25,7 +25,7 @@ export default function PartnersClient({ partners, CollaboratorsClient }) {
     <div className="flex flex-col items-center justify-center bg-gray-50 dark:bg-gray-900 py-12">
       <motion.div
         key="partners-container"
-        className="container max-w-6xl mx-auto bg-white dark:bg-gray-950 rounded-2xl shadow-xl p-6 md:p-8"
+        className="container max-w-6xl mx-auto bg-white dark:bg-gray-900 rounded-2xl shadow-xl p-6 md:p-8"
         variants={containerVariants}
         initial={false}
         animate="visible"

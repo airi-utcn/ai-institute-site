@@ -78,7 +78,7 @@ export default function SeminarsClient({ seminars = [], pageData }) {
   const modules = pageData?.seminarsModules || "Modules";
 
   return (
-    <div className="max-w-6xl mx-auto p-6 bg-white dark:bg-gray-950 text-black dark:text-white rounded-lg shadow-lg border border-gray-100 dark:border-gray-800">
+    <div className="max-w-6xl mx-auto p-6 bg-white dark:bg-gray-900 text-black dark:text-white rounded-lg shadow-lg border border-gray-100 dark:border-gray-800">
       <motion.h1
         className="text-4xl font-extrabold text-center mb-8 text-primary-600 dark:text-accent-400"
         initial={false}

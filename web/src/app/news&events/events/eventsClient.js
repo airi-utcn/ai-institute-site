@@ -39,7 +39,8 @@ export default function EventsClient({ events = [], pageData }) {
   };
 
   return (
-    <div className="page-container relative bg-gray-50 dark:bg-gray-950 min-h-screen">
+    <div className="page-shell relative py-8 sm:py-12">
+      <div className="page-container relative">
       <div className="content-wrapper content-padding py-12 md:py-16">
         <PageHeader
           title={title}
@@ -120,6 +121,7 @@ export default function EventsClient({ events = [], pageData }) {
             ))}
           </motion.div>
         )}
+      </div>
       </div>
     </div>
   );

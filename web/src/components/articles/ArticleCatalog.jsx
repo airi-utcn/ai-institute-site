@@ -37,7 +37,7 @@ const itemVariants = {
 const ACCENTS = {
   blue: {
     headerGradient:
-      "from-blue-50/50 via-white to-white dark:from-gray-900/40 dark:via-[#0a0a0a] dark:to-[#0a0a0a]",
+      "from-primary-50/60 via-gray-50 to-gray-50 dark:from-gray-900/50 dark:via-gray-950 dark:to-gray-950",
     inputFocus: "focus:ring-blue-500",
     heroFocus: "focus-within:ring-blue-500",
     cardHover:
@@ -54,7 +54,7 @@ const ACCENTS = {
   },
   amber: {
     headerGradient:
-      "from-amber-50/60 via-white to-white dark:from-gray-900/40 dark:via-[#0a0a0a] dark:to-[#0a0a0a]",
+      "from-amber-50/60 via-gray-50 to-gray-50 dark:from-gray-900/50 dark:via-gray-950 dark:to-gray-950",
     inputFocus: "focus:ring-amber-500",
     heroFocus: "focus-within:ring-amber-400",
     cardHover:
@@ -131,7 +131,7 @@ export default function ArticleCatalog({
   const heroHref = getArticleLink(hero);
 
   return (
-    <div className="min-h-screen bg-white text-gray-900 dark:bg-[#0a0a0a] dark:text-gray-100">
+    <div className="page-shell">
       <section
         className={`relative overflow-hidden border-b border-gray-100 bg-gradient-to-b pt-12 pb-10 md:pt-16 md:pb-14 dark:border-gray-900 ${accent.headerGradient}`}
       >
@@ -147,7 +147,7 @@ export default function ArticleCatalog({
               className="absolute inset-0 h-full w-full object-cover opacity-20 dark:opacity-25"
             />
             <div
-              className="absolute inset-0 bg-gradient-to-b from-white/25 via-white/70 to-white dark:from-gray-950/30 dark:via-gray-950/75 dark:to-[#0a0a0a]"
+              className="absolute inset-0 bg-gradient-to-b from-gray-50/25 via-gray-50/70 to-gray-50 dark:from-gray-950/30 dark:via-gray-950/75 dark:to-gray-950"
               aria-hidden="true"
             />
           </>
@@ -219,7 +219,7 @@ export default function ArticleCatalog({
             initial={false}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.45 }}
-            className={`group relative overflow-hidden rounded-2xl border border-gray-100 bg-gray-50 shadow-sm transition-shadow duration-300 hover:shadow-xl focus-within:ring-2 focus-within:ring-offset-2 dark:border-gray-800 dark:bg-gray-900 dark:focus-within:ring-offset-[#0a0a0a] ${accent.heroFocus}`}
+            className={`group relative overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm transition-shadow duration-300 hover:shadow-xl focus-within:ring-2 focus-within:ring-offset-2 dark:border-gray-800 dark:bg-gray-900 dark:focus-within:ring-offset-gray-950 ${accent.heroFocus}`}
           >
             <SmartMediaImage
               src={hero.image}
@@ -310,7 +310,7 @@ export default function ArticleCatalog({
               <motion.article
                 key={articleKey(item)}
                 variants={itemVariants}
-                className={`group relative flex flex-col overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-xl focus-within:ring-2 focus-within:ring-offset-2 dark:border-gray-800 dark:bg-gray-900 dark:focus-within:ring-offset-[#0a0a0a] ${accent.heroFocus} ${accent.cardHover}`}
+                className={`group relative flex flex-col overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-xl focus-within:ring-2 focus-within:ring-offset-2 dark:border-gray-800 dark:bg-gray-900 dark:focus-within:ring-offset-gray-950 ${accent.heroFocus} ${accent.cardHover}`}
               >
                 <SmartMediaImage
                   src={item.image}

@@ -5,6 +5,7 @@ import { motion } from 'framer-motion';
 import { FaSearch, FaTimes, FaFlask } from 'react-icons/fa';
 import LaboratoryCard from '@/components/laboratory/LaboratoryCard';
 import DynamicZone from '@/components/shared/DynamicZone';
+import { EmptyState } from '@/components/shared/States';
 import { useLocale } from '@/context/LocaleContext';
 import { groupLaboratoriesByFloor } from '@/lib/laboratory-floors';
 import { usePageState } from '@/lib/usePageState';
@@ -82,9 +83,9 @@ export default function LaboratoriesClient({ laboratories = [], pageData }) {
   );
 
   return (
-    <div className="min-h-screen bg-white dark:bg-[#0a0a0a] text-gray-900 dark:text-gray-100">
+    <div className="page-shell">
       {/* Header Section */}
-      <section className="relative overflow-hidden pt-12 pb-10 md:pt-16 md:pb-14 border-b border-gray-100 dark:border-gray-900 bg-gradient-to-b from-blue-50/50 via-white to-white dark:from-gray-900/40 dark:via-[#0a0a0a] dark:to-[#0a0a0a]">
+      <section className="relative overflow-hidden pt-12 pb-10 md:pt-16 md:pb-14 border-b border-gray-100 dark:border-gray-900 bg-gradient-to-b from-primary-50/60 via-gray-50 to-gray-50 dark:from-gray-900/50 dark:via-gray-950 dark:to-gray-950">
         {heroImageUrl && (
           <>
             <img
@@ -97,7 +98,7 @@ export default function LaboratoriesClient({ laboratories = [], pageData }) {
               className="absolute inset-0 w-full h-full object-cover opacity-25 dark:opacity-30"
             />
             <div
-              className="absolute inset-0 bg-gradient-to-b from-white/25 via-white/70 to-white dark:from-gray-950/30 dark:via-gray-950/75 dark:to-[#0a0a0a]"
+              className="absolute inset-0 bg-gradient-to-b from-gray-50/25 via-gray-50/70 to-gray-50 dark:from-gray-950/30 dark:via-gray-950/75 dark:to-gray-950"
               aria-hidden="true"
             />
           </>
@@ -148,24 +149,22 @@ export default function LaboratoriesClient({ laboratories = [], pageData }) {
       {/* Laboratories Grid */}
       <section className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-10 md:py-14">
         {floorGroups.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-gray-200 dark:border-gray-800 p-12 text-center">
-            <FaFlask className="w-10 h-10 text-gray-300 dark:text-gray-700 mx-auto mb-3" />
-            <h3 className="text-lg font-bold text-gray-900 dark:text-white mb-1">
-              No laboratories found
-            </h3>
-            <p className="text-sm text-gray-500 dark:text-gray-400 mb-4">
-              {emptyStateMessage}
-            </p>
-            {query && (
-              <button
-                type="button"
-                onClick={() => setQuery('')}
-                className="px-4 py-2 rounded-xl text-xs font-medium bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors"
-              >
-                Reset filters
-              </button>
-            )}
-          </div>
+          <EmptyState
+            icon={FaFlask}
+            title="No laboratories found"
+            description={emptyStateMessage}
+            action={
+              query ? (
+                <button
+                  type="button"
+                  onClick={() => setQuery('')}
+                  className="btn-secondary"
+                >
+                  Reset filters
+                </button>
+              ) : null
+            }
+          />
         ) : (
           <div className="space-y-12">
             {floorGroups.map(({ floor, laboratories: labs }) => {

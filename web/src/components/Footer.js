@@ -2,11 +2,9 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import LogoLight from "../../public/media/Logos/LogoLight.svg";
-import LogoDark from "../../public/media/Logos/LogoDark.svg";
 import EUT_Logo from '../../public/media/Logos/EUT_Logo.png';
-import { useTheme } from "@/components/ThemeProvider";
 import { useGlobalData } from "@/context/LocaleContext";
+import ThemeLogo from "./ThemeLogo";
 import { resolveFooterLinks } from "@/lib/footer";
 import {
   FaLink,
@@ -51,7 +49,6 @@ const SOCIAL_ICONS = {
 };
 
 export default function Footer({ footerData: customFooterData }) {
-  const { isDark } = useTheme();
   const globalData = useGlobalData();
   const footer = customFooterData || globalData?.footer || {};
   const { quickLinks, socialLinks, contactEmail, contactEmailHref, mapUrl, eutUrl } = resolveFooterLinks(footer);
@@ -66,12 +63,10 @@ export default function Footer({ footerData: customFooterData }) {
           {/* Logo & Social */}
           <div className="flex flex-col items-center gap-6">
             <Link href="/" prefetch={false} aria-label="Home">
-              <Image
-                src={isDark ? LogoDark : LogoLight}
+              <ThemeLogo
                 alt="AI Institute Logo"
                 width={140}
                 height={140}
-                priority
               />
             </Link>
 
@@ -86,7 +81,6 @@ export default function Footer({ footerData: customFooterData }) {
                 alt="EUT+ Logo"
                 width={140}
                 height={140}
-                priority
               />
             </a>
 

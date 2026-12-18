@@ -154,8 +154,8 @@ export default function CareerClient({ pageData, careerNews = [], locale = "en" 
   ];
 
   return (
-    <div className="min-h-screen bg-white dark:bg-[#0a0a0a]">
-      <header className="border-b border-primary-100 bg-gradient-to-b from-primary-50 via-white to-white dark:border-gray-800 dark:from-gray-900 dark:via-[#0a0a0a] dark:to-[#0a0a0a]">
+    <div className="page-shell">
+      <header className="border-b border-primary-100 bg-gradient-to-b from-primary-50 via-gray-50 to-gray-50 dark:border-gray-800 dark:from-gray-900 dark:via-gray-950 dark:to-gray-950">
         <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6 sm:py-16 lg:px-8">
           <h1 className="heading-1 heading-accent">{title}</h1>
           <p className="text-body mt-4 max-w-2xl sm:text-lg">{subtitle}</p>
@@ -208,7 +208,7 @@ export default function CareerClient({ pageData, careerNews = [], locale = "en" 
         )}
       </section>
 
-      <section aria-labelledby="career-pathways-title" className="border-b border-gray-200 bg-gray-50 dark:border-gray-800 dark:bg-gray-900/40">
+      <section aria-labelledby="career-pathways-title" className="border-b border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-900/40">
         <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6 lg:px-8">
           <h2 id="career-pathways-title" className="heading-2 mb-5">{copy.pathways}</h2>
           <div className="grid gap-4 md:grid-cols-2">

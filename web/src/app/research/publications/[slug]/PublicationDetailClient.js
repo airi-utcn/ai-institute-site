@@ -65,7 +65,7 @@ export default function PublicationDetailClient({ publication }) {
     : openAlexId || null;
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-gray-50 via-white to-slate-50 dark:from-gray-950 dark:via-gray-950 dark:to-slate-950">
+    <div className="page-shell">
       <div className="max-w-5xl mx-auto px-6 py-10">
         <div className="mb-6">
           <BackLink
@@ -76,7 +76,7 @@ export default function PublicationDetailClient({ publication }) {
           </BackLink>
         </div>
 
-        <div className="rounded-3xl border border-gray-200 dark:border-gray-800 bg-white/90 dark:bg-gray-950/80 shadow-xl p-8 md:p-10">
+        <div className="rounded-3xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 shadow-xl p-8 md:p-10">
           <div className="flex flex-wrap items-center gap-3 text-xs uppercase tracking-wide font-semibold text-gray-500 dark:text-gray-400">
             {year ? <span className="px-2 py-1 rounded-full bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-200">{year}</span> : null}
             {kind ? <span className="px-2 py-1 rounded-full bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300">{kind}</span> : null}
@@ -178,7 +178,7 @@ export default function PublicationDetailClient({ publication }) {
 
         <div className="grid gap-6 mt-8 lg:grid-cols-3">
           <section className="lg:col-span-2 space-y-6">
-            <div className="rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-950 p-6">
+            <div className="rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-6">
               <h2 className="text-lg font-bold text-gray-900 dark:text-white">{t("authors")}</h2>
               {authors.length ? (
                 <div className="mt-4 flex flex-wrap gap-2">
@@ -216,7 +216,7 @@ export default function PublicationDetailClient({ publication }) {
               )}
             </div>
 
-            <div className="rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-950 p-6">
+            <div className="rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-6">
               <h2 className="text-lg font-bold text-gray-900 dark:text-white">{t("relatedProjects")}</h2>
               {projects.length ? (
                 <div className="mt-4 flex flex-wrap gap-2">
@@ -248,7 +248,7 @@ export default function PublicationDetailClient({ publication }) {
           </section>
 
           <aside className="space-y-6">
-            <div className="rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-950 p-6">
+            <div className="rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-6">
               <h3 className="text-base font-bold text-gray-900 dark:text-white">{t("themes")}</h3>
               {themes.length ? (
                 <div className="mt-3 flex flex-wrap gap-2">
@@ -266,7 +266,7 @@ export default function PublicationDetailClient({ publication }) {
               )}
             </div>
 
-            <div className="rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-950 p-6">
+            <div className="rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-6">
               <h3 className="text-base font-bold text-gray-900 dark:text-white">{t("resources")}</h3>
               {resources.length ? (
                 <div className="mt-3 space-y-3">
@@ -299,7 +299,7 @@ export default function PublicationDetailClient({ publication }) {
         </div>
 
         {(videoFile?.url || videoUrl) && (
-          <section className="mt-8 rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-950 p-6">
+          <section className="mt-8 rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-6">
             <h2 className="text-lg font-bold text-gray-900 dark:text-white">Video presentation</h2>
             <VideoShowcase key={`${videoFile?.url || ''}-${videoUrl}`} videoFile={videoFile} videoUrl={videoUrl} title={title} badge="Publication video" />
             {videoUrl && (
@@ -308,7 +308,7 @@ export default function PublicationDetailClient({ publication }) {
           </section>
         )}
 
-        <section className="mt-8 rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-950 p-6">
+        <section className="mt-8 rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-6">
           <h2 className="text-lg font-bold text-gray-900 dark:text-white">{t("attachments")}</h2>
           {attachments.length ? (
             (() => {

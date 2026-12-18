@@ -321,7 +321,7 @@ export default function Client({ aboutData, teams = [] }) {
   return (
     <div className="flex flex-col items-center justify-center bg-gray-50 dark:bg-gray-900 py-10 md:py-14 min-h-[70vh]">
       <div className="container max-w-6xl mx-auto px-4 sm:px-6">
-        <div className="bg-white dark:bg-gray-950 rounded-2xl shadow-xl p-6 md:p-10 border border-gray-100 dark:border-gray-800/80 animate-fade-in">
+        <div className="bg-white dark:bg-gray-900 rounded-2xl shadow-xl p-6 md:p-10 border border-gray-100 dark:border-gray-800/80 animate-fade-in">
           {/* Page Header */}
           <header className="text-center mb-10 pb-8 border-b border-gray-100 dark:border-gray-800 animate-slide-down">
             <div className="inline-flex items-center justify-center w-12 h-12 rounded-2xl bg-primary-100 dark:bg-primary-900/40 text-primary-600 dark:text-accent-400 mb-3 shadow-sm">

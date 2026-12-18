@@ -81,7 +81,7 @@ export default function ArticleDetail({
     "prose prose-lg prose-blue dark:prose-invert max-w-none text-gray-700 dark:text-gray-300";
 
   return (
-    <div className="min-h-screen bg-white dark:bg-[#0a0a0a]">
+    <div className="page-shell">
       <HeroHeader
         image={article.image}
         srcSet={article.imageSrcSet}

@@ -145,8 +145,8 @@ export default function MediaClient({ mediaData, locale = "en" }) {
     (showDocs ? filteredDocs.length : 0);
 
   return (
-    <div className="min-h-screen bg-gray-50 dark:bg-gray-950 py-10 px-4 sm:px-6 lg:px-8">
-      <div className="max-w-7xl mx-auto space-y-8">
+    <div className="page-shell py-10">
+      <div className="page-frame space-y-8">
         {/* page title & intro */}
         <motion.div
           className="space-y-3"
@@ -228,7 +228,7 @@ export default function MediaClient({ mediaData, locale = "en" }) {
               onChange={(e) => setSearchQuery(e.target.value)}
               aria-label="Search media"
               placeholder="Search media..."
-              className="w-full pl-9 pr-8 py-2 text-sm rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="w-full pl-9 pr-8 py-2 text-sm rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-primary-500"
             />
             {searchQuery && (
               <button
@@ -260,7 +260,7 @@ export default function MediaClient({ mediaData, locale = "en" }) {
             <button
               type="button"
               onClick={() => setSearchQuery("")}
-              className="mt-3 text-sm font-medium text-blue-600 hover:underline dark:text-blue-400"
+              className="mt-3 text-sm font-medium text-primary-600 hover:underline dark:text-primary-400"
             >
               {localized(locale, { en: "Clear search filter", ro: "Șterge filtrul de căutare" })}
             </button>
@@ -278,7 +278,7 @@ export default function MediaClient({ mediaData, locale = "en" }) {
             <div className="flex items-center justify-between">
               <div>
                 <h2 className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-white flex items-center gap-2">
-                  <FaImages className="text-blue-600 dark:text-blue-400 w-5 h-5" />
+                  <FaImages className="text-primary-600 dark:text-primary-400 w-5 h-5" />
                   <span>Photo Albums</span>
                 </h2>
                 <p className="text-sm text-gray-500 dark:text-gray-400">
@@ -289,7 +289,7 @@ export default function MediaClient({ mediaData, locale = "en" }) {
                 href={FLICKR_ALBUMS_URL}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="text-xs sm:text-sm text-blue-600 dark:text-blue-400 font-medium hover:underline inline-flex items-center gap-1"
+                className="text-xs sm:text-sm text-primary-600 dark:text-primary-400 font-medium hover:underline inline-flex items-center gap-1"
               >
                 <span>View all on Flickr</span>
                 <FaExternalLinkAlt className="w-3 h-3" />
@@ -308,12 +308,11 @@ export default function MediaClient({ mediaData, locale = "en" }) {
                       src={album.coverUrl}
                       alt={album.title}
                       fill
-                      priority={index < 3}
                       sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
                       className="object-cover group-hover:scale-105 transition-transform duration-300"
                     />
                     <div className="absolute top-3 right-3 bg-black/70 backdrop-blur-sm text-white text-xs px-2.5 py-1 rounded-full font-medium flex items-center gap-1.5">
-                      <FaImages className="w-3 h-3 text-blue-400" />
+                      <FaImages className="w-3 h-3 text-primary-400" />
                       <span>{album.photoCount} photos</span>
                     </div>
                   </div>
@@ -324,7 +323,7 @@ export default function MediaClient({ mediaData, locale = "en" }) {
                         <FaCalendarAlt className="w-3 h-3" />
                         <span>{album.date}</span>
                       </div>
-                      <h3 className="font-bold text-base text-gray-900 dark:text-white line-clamp-2 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">
+                      <h3 className="font-bold text-base text-gray-900 dark:text-white line-clamp-2 group-hover:text-primary-600 dark:group-hover:text-primary-400 transition-colors">
                         <StretchedLink
                           href={album.albumUrl}
                           target="_blank"
@@ -342,7 +341,7 @@ export default function MediaClient({ mediaData, locale = "en" }) {
 
                     <div className="pt-3 border-t border-gray-100 dark:border-gray-800 flex items-center justify-between text-xs">
                       <span className="text-gray-500 dark:text-gray-400">Flickr</span>
-                      <FaExternalLinkAlt className="w-3 h-3 text-blue-600 dark:text-blue-400" aria-hidden="true" />
+                      <FaExternalLinkAlt className="w-3 h-3 text-primary-600 dark:text-primary-400" aria-hidden="true" />
                     </div>
                   </div>
                 </motion.article>
@@ -362,7 +361,7 @@ export default function MediaClient({ mediaData, locale = "en" }) {
             <div className="flex items-center justify-between">
               <div>
                 <h2 className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-white flex items-center gap-2">
-                  <FaNewspaper className="text-blue-600 dark:text-blue-400 w-5 h-5" />
+                  <FaNewspaper className="text-primary-600 dark:text-primary-400 w-5 h-5" />
                   <span>Articles in the Press</span>
                 </h2>
                 <p className="text-sm text-gray-500 dark:text-gray-400">
@@ -380,7 +379,7 @@ export default function MediaClient({ mediaData, locale = "en" }) {
                 >
                   <div className="space-y-3">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300">
+                      <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-primary-100 text-primary-800 dark:bg-primary-900/40 dark:text-primary-300">
                         {article.outlet}
                       </span>
                       <span className="text-xs text-gray-500 dark:text-gray-400">{article.date}</span>
@@ -391,7 +390,7 @@ export default function MediaClient({ mediaData, locale = "en" }) {
                         href={article.url}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="transition-colors hover:text-blue-600 dark:hover:text-blue-400"
+                        className="transition-colors hover:text-primary-600 dark:hover:text-primary-400"
                       >
                         {article.title}
                       </StretchedLink>
@@ -427,7 +426,7 @@ export default function MediaClient({ mediaData, locale = "en" }) {
           >
             <div>
               <h2 className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-white flex items-center gap-2">
-                <FaFilePdf className="text-blue-600 dark:text-blue-400 w-5 h-5" />
+                <FaFilePdf className="text-primary-600 dark:text-primary-400 w-5 h-5" />
                 <span>Documents & Institutional Resources</span>
               </h2>
               <p className="text-sm text-gray-500 dark:text-gray-400">
@@ -449,7 +448,7 @@ export default function MediaClient({ mediaData, locale = "en" }) {
                       setSelectedMedia(item);
                     }
                   }}
-                  className="rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 overflow-hidden shadow-sm hover:shadow-lg transition-all duration-200 cursor-pointer group flex flex-col justify-between focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+                  className="rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 overflow-hidden shadow-sm hover:shadow-lg transition-all duration-200 cursor-pointer group flex flex-col justify-between focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
                 >
                   {item.type === "image" ? (
                     <div className="relative aspect-video overflow-hidden bg-gray-100 dark:bg-gray-800">
@@ -458,7 +457,6 @@ export default function MediaClient({ mediaData, locale = "en" }) {
                         alt={item.alt || item.title}
                         width={600}
                         height={400}
-                        priority={index < 3}
                         sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
                         className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                       />
@@ -475,11 +473,11 @@ export default function MediaClient({ mediaData, locale = "en" }) {
                   <div className="p-5 flex-1 flex flex-col justify-between space-y-3">
                     <div className="space-y-1">
                       {item.badge && (
-                        <span className="text-[11px] font-semibold uppercase tracking-wider text-blue-600 dark:text-blue-400">
+                        <span className="text-[11px] font-semibold uppercase tracking-wider text-primary-600 dark:text-primary-400">
                           {item.badge}
                         </span>
                       )}
-                      <h3 className="font-bold text-base text-gray-900 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">
+                      <h3 className="font-bold text-base text-gray-900 dark:text-white group-hover:text-primary-600 dark:group-hover:text-primary-400 transition-colors">
                         {item.title}
                       </h3>
                       {item.description && (
@@ -490,7 +488,7 @@ export default function MediaClient({ mediaData, locale = "en" }) {
                     </div>
 
                     <div className="pt-3 border-t border-gray-100 dark:border-gray-800 flex items-center justify-end text-xs">
-                      <span aria-hidden="true" className="font-semibold text-blue-600 dark:text-blue-400">→</span>
+                      <span aria-hidden="true" className="font-semibold text-primary-600 dark:text-primary-400">→</span>
                     </div>
                   </div>
                 </motion.div>
@@ -560,7 +558,7 @@ export default function MediaClient({ mediaData, locale = "en" }) {
                       href={selectedMedia.src}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-sm transition-colors shadow-md"
+                      className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-primary-600 hover:bg-primary-700 text-white font-semibold text-sm transition-colors shadow-md"
                     >
                       <FaExternalLinkAlt className="w-3.5 h-3.5" />
                       <span>Open PDF in new tab</span>

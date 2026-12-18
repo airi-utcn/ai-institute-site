@@ -1,6 +1,7 @@
 "use client";
 
 import CatalogNotice from "@/components/CatalogNotice";
+import { StretchedLink } from "@/components/shared/StretchedLink";
 import { normalizeSearchText, parseSearchTerms } from "@/lib/searchText";
 import { useMemo, useEffect } from "react";
 import Link from "next/link";
@@ -438,9 +439,18 @@ export default function ProjectsClient({ projects: rawProjects = [], pageData, i
                   const cardColors = CARD_COLORS_BY_REGION.get(p.regions[0]) ?? DEFAULT_CARD_COLORS;
                   const content = (
                     <div>
-                      <div className="text-lg font-semibold text-gray-900 dark:text-gray-100 group-hover:text-primary-600 dark:group-hover:text-accent-400 transition-colors">
-                        {p.title}
-                      </div>
+                      <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100 group-hover:text-primary-600 dark:group-hover:text-accent-400 transition-colors">
+                        {projectSlug ? (
+                          <StretchedLink
+                            href={`/research/projects/${encodeURIComponent(projectSlug)}`}
+                            className="rounded-sm"
+                          >
+                            {p.title}
+                          </StretchedLink>
+                        ) : (
+                          p.title
+                        )}
+                      </h2>
                       <div className="mt-3 text-sm text-muted space-y-1.5">
                         {p.lead && (
                           <div className="flex items-center gap-2">
@@ -477,19 +487,9 @@ export default function ProjectsClient({ projects: rawProjects = [], pageData, i
                     <motion.div
                       key={`${p.title}-${i}`}
                       variants={itemVariants}
-                      className={`card card-hover relative overflow-hidden p-5 before:pointer-events-none before:absolute before:inset-y-0 before:left-0 before:w-1 ${cardColors}`}
+                      className={`card card-hover group relative overflow-hidden p-5 before:pointer-events-none before:absolute before:inset-y-0 before:left-0 before:w-1 focus-within:ring-2 focus-within:ring-primary-500 focus-within:ring-offset-2 dark:focus-within:ring-offset-gray-950 ${cardColors}`}
                     >
-                      {projectSlug ? (
-                        <Link
-                          href={`/research/projects/${encodeURIComponent(projectSlug)}`}
-                          className="block group"
-                          aria-label={`Open project ${p.title || `#${i + 1}`}`}
-                        >
-                          {content}
-                        </Link>
-                      ) : (
-                        <div className="block group">{content}</div>
-                      )}
+                      {content}
                     </motion.div>
                   );
                 })}

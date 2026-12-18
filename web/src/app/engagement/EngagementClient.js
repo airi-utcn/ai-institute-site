@@ -32,6 +32,7 @@ import DynamicZone from '@/components/shared/DynamicZone';
 import { usePageState } from '@/lib/usePageState';
 import { TabButton, TabList } from '@/components/shared/Tabs';
 import { EmptyState } from '@/components/shared/States';
+import { StretchedLink } from '@/components/shared/StretchedLink';
 
 // ============================================================================
 // SHARED COMPONENTS
@@ -399,7 +400,6 @@ function PartnerCard({
   partner,
   isProminent = false,
   activeProjectsLabel,
-  exploreProfileLabel,
   visitWebsiteLabel,
   statusCurrentLabel,
   statusFormerLabel,
@@ -418,7 +418,7 @@ function PartnerCard({
   return (
     <motion.article
       variants={itemVariants}
-      className={`group flex flex-col rounded-3xl border-2 ${roleConfig.cardBorder} bg-white p-6 sm:p-8 transition-all duration-300 hover:-translate-y-1 hover:shadow-xl dark:bg-[#0a0a0a] relative overflow-hidden ${
+      className={`group relative flex flex-col overflow-hidden rounded-3xl border-2 ${roleConfig.cardBorder} bg-white p-6 transition-all duration-300 hover:-translate-y-1 hover:shadow-xl focus-within:ring-2 focus-within:ring-primary-500 focus-within:ring-offset-2 dark:bg-[#0a0a0a] dark:focus-within:ring-offset-gray-950 sm:p-8 ${
         isProminent ? 'shadow-md dark:shadow-sky-950/20' : ''
       }`}
     >
@@ -452,18 +452,18 @@ function PartnerCard({
           {/* partner title and badges */}
           <div className="flex justify-between items-start gap-4 mb-3">
             <div className="min-w-0">
-              {partner.slug ? (
-                <Link
-                  href={`/engagement/partners/${encodeURIComponent(partner.slug)}`}
-                  className="text-xl sm:text-2xl font-bold tracking-tight text-gray-900 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors line-clamp-2"
-                >
-                  {partner.name}
-                </Link>
-              ) : (
-                <h3 className="text-xl sm:text-2xl font-bold tracking-tight text-gray-900 dark:text-white line-clamp-2">
-                  {partner.name}
-                </h3>
-              )}
+              <h3 className="text-xl font-bold tracking-tight text-gray-900 transition-colors group-hover:text-blue-600 line-clamp-2 dark:text-white dark:group-hover:text-blue-400 sm:text-2xl">
+                {partner.slug ? (
+                  <StretchedLink
+                    href={`/engagement/partners/${encodeURIComponent(partner.slug)}`}
+                    className="rounded-sm"
+                  >
+                    {partner.name}
+                  </StretchedLink>
+                ) : (
+                  partner.name
+                )}
+              </h3>
 
               <div className="flex flex-wrap items-center gap-2 mt-2">
                 <PartnerRoleBadge role={partner.role} size="xs" />
@@ -552,29 +552,20 @@ function PartnerCard({
           </div>
 
           {/* actions */}
-          <div className="mt-6 pt-4 border-t border-gray-100 dark:border-gray-800 flex items-center justify-between gap-4">
-            {partner.slug ? (
-              <Link
-                href={`/engagement/partners/${encodeURIComponent(partner.slug)}`}
-                className="inline-flex items-center gap-2 text-sm font-bold text-black dark:text-white hover:text-blue-600 dark:hover:text-blue-400 transition-all group/btn"
-              >
-                {exploreProfileLabel || 'Explore Profile'}
-                <FaArrowRight className="w-3.5 h-3.5 group-hover/btn:translate-x-1 transition-transform" />
-              </Link>
-            ) : <span />}
-
-            {partner.url ? (
+          {partner.url ? (
+            <div className="relative z-20 mt-6 flex items-center justify-end gap-4 border-t border-gray-100 pt-4 dark:border-gray-800">
               <a
                 href={partner.url}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 w-10 h-10 justify-center rounded-full bg-gray-50 dark:bg-gray-900 border border-gray-100 dark:border-gray-800 text-gray-500 hover:text-black dark:hover:text-white hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
+                aria-label={`${visitWebsiteLabel || 'Visit website'}: ${partner.name}`}
+                className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-gray-100 bg-gray-50 text-gray-500 transition-colors hover:bg-gray-100 hover:text-black dark:border-gray-800 dark:bg-gray-900 dark:hover:bg-gray-800 dark:hover:text-white"
                 title={visitWebsiteLabel || 'Visit website'}
               >
-                <FaExternalLinkAlt className="w-3.5 h-3.5" />
+                <FaExternalLinkAlt className="h-3.5 w-3.5" aria-hidden="true" />
               </a>
-            ) : null}
-          </div>
+            </div>
+          ) : null}
         </div>
       </div>
     </motion.article>

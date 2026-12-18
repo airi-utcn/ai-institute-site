@@ -26,7 +26,6 @@ export default function EventsClient({ events = [], pageData }) {
   const title = pageData?.eventsTitle || "Events";
   const subtitle = pageData?.eventsSubtitle || "Upcoming and past events organized by the Artificial Intelligence Research Institute at UTCN.";
   const noEvents = pageData?.eventsNoEvents || "No events available at the moment.";
-  const viewDetailsLabel = pageData?.eventsViewDetails || "View Details";
 
   const locale = useLocale();
   const formatDate = (dateStr) => formatShortDate(dateStr, { locale, fallback: null });
@@ -113,21 +112,9 @@ export default function EventsClient({ events = [], pageData }) {
                   )}
                 </div>
 
-                <div className="px-5 pb-5 pt-2 flex flex-col gap-3 mt-auto">
-                  <div className="flex items-center gap-2 text-xs text-gray-500 dark:text-gray-400 capitalize">
-                    {getFormatIcon(ev.format)}
-                    <span className="truncate">{ev.locationType || ev.format || "Location TBA"}</span>
-                  </div>
-                  
-                  <span
-                    aria-hidden="true"
-                    className="inline-flex items-center justify-center gap-2 w-full py-2 bg-gray-100 group-hover:bg-blue-50 dark:bg-gray-800 dark:group-hover:bg-gray-700 text-gray-900 dark:text-white text-sm font-semibold rounded-lg transition-colors"
-                  >
-                    {viewDetailsLabel}
-                    <svg viewBox="0 0 24 24" className="w-4 h-4" aria-hidden="true">
-                      <path fill="currentColor" d="M12 4l-1.41 1.41L16.17 11H4v2h12.17l-5.58 5.59L12 20l8-8z" />
-                    </svg>
-                  </span>
+                <div className="px-5 pb-5 pt-2 mt-auto flex items-center gap-2 text-xs text-gray-500 dark:text-gray-400 capitalize">
+                  {getFormatIcon(ev.format)}
+                  <span className="truncate">{ev.locationType || ev.format || "Location TBA"}</span>
                 </div>
               </motion.article>
             ))}

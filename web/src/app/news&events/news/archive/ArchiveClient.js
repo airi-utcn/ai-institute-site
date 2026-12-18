@@ -2,7 +2,6 @@
 
 import { useMemo } from "react";
 import { useLocale } from "@/context/LocaleContext";
-import Link from "next/link";
 import { FaUser } from "react-icons/fa";
 import { usePageState } from "@/lib/usePageState";
 import BackLink from "@/components/BackLink";
@@ -11,6 +10,7 @@ import { formatShortDate } from "@/lib/formatDate";
 import { normalizeSearchText, parseSearchTerms } from "@/lib/searchText";
 import { hasNewsLink } from "@/lib/articles";
 import HighlightText from "@/components/shared/HighlightText";
+import { StretchedLink } from "@/components/shared/StretchedLink";
 
 export default function ArchiveClient({ newsItems = [], pageData }) {
   const locale = useLocale();
@@ -22,8 +22,6 @@ export default function ArchiveClient({ newsItems = [], pageData }) {
       archiveTitle: pageData?.newsTitle ? `${pageData.newsTitle} Archive` : "News Archive",
       searchPlaceholder: pageData?.newsSearchPlaceholder || "Search archive stories...",
       searchLabel: pageData?.newsSearchLabel || "Search news archive",
-      viewArticle: pageData?.newsViewArticle || "Read full article",
-      readMore: pageData?.newsReadMore || "Read external story",
       emptyState: pageData?.newsEmptyState || "No archived news found matching your criteria.",
     };
     return map[key] || key;
@@ -67,29 +65,33 @@ export default function ArchiveClient({ newsItems = [], pageData }) {
       </div>
 
       <div className="bg-white dark:bg-gray-950 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-800 divide-y divide-gray-100 dark:divide-gray-800">
-        {filtered.length > 0 ? filtered.map((item) => (
-          <div key={item.id ?? item.slug ?? item.title} className="p-5 sm:p-6 flex flex-col md:flex-row gap-4 md:items-start justify-between hover:bg-gray-50/50 dark:hover:bg-gray-900/50 transition-colors">
-             <div className="flex-1 space-y-2">
+        {filtered.length > 0 ? filtered.map((item) => {
+          const href = item.slug
+            ? `/news&events/news/${encodeURIComponent(item.slug)}`
+            : hasNewsLink(item.linkUrl)
+              ? item.linkUrl
+              : "";
+          return (
+          <article
+            key={item.id ?? item.slug ?? item.title}
+            className="relative p-5 sm:p-6 hover:bg-gray-50/50 dark:hover:bg-gray-900/50 transition-colors focus-within:ring-2 focus-within:ring-inset focus-within:ring-primary-500"
+          >
+             <div className="space-y-2">
                 <div className="text-sm font-medium text-gray-500 dark:text-gray-400 uppercase tracking-widest">{formatDate(item.date)}</div>
-                <h2 className="text-xl font-semibold text-gray-900 dark:text-gray-100 leading-snug"><HighlightText text={item.title} highlight={query} /></h2>
+                <h2 className="text-xl font-semibold text-gray-900 dark:text-gray-100 leading-snug transition-colors hover:text-primary-600 dark:hover:text-accent-400">
+                  {href ? (
+                    <StretchedLink href={href} className="rounded-sm">
+                      <HighlightText text={item.title} highlight={query} />
+                    </StretchedLink>
+                  ) : (
+                    <HighlightText text={item.title} highlight={query} />
+                  )}
+                </h2>
                 {item.summary && <p className="text-sm text-gray-600 dark:text-gray-400 leading-relaxed line-clamp-2"><HighlightText text={item.summary} highlight={query} /></p>}
              </div>
-             <div className="shrink-0 flex items-center md:flex-col lg:flex-row gap-4 mt-2 md:mt-0 font-medium">
-               {item.slug && (
-                 <Link href={`/news&events/news/${item.slug}`} aria-label={`${t("viewArticle")}: ${item.title}`} className="text-blue-600 dark:text-blue-400 hover:underline text-sm inline-flex items-center gap-1.5 whitespace-nowrap">
-                   {t("viewArticle")}
-                   <svg viewBox="0 0 24 24" className="w-4 h-4 -rotate-45" aria-hidden="true"><path fill="currentColor" d="M12 4l-1.41 1.41L16.17 11H4v2h12.17l-5.58 5.59L12 20l8-8z" /></svg>
-                 </Link>
-               )}
-               {hasNewsLink(item.linkUrl) && (
-                 <a href={item.linkUrl} target="_blank" rel="noopener noreferrer" aria-label={`${t("readMore")}: ${item.title}`} className="text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100 transition-colors text-sm inline-flex items-center gap-1.5 whitespace-nowrap">
-                   {t("readMore")}
-                   <svg viewBox="0 0 24 24" className="w-4 h-4 -rotate-45" aria-hidden="true"><path fill="currentColor" d="M13 5a1 1 0 1 0 0 2h3.586l-7.293 7.293a1 1 0 0 0 1.414 1.414L18 8.414V12a1 1 0 1 0 2 0V5h-7Z" /></svg>
-                 </a>
-               )}
-             </div>
-          </div>
-        )) : (
+          </article>
+          );
+        }) : (
           <div className="p-8 text-center text-gray-500">{t("emptyState")}</div>
         )}
       </div>

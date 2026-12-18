@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { FaExternalLinkAlt, FaFilePdf } from "react-icons/fa";
+import { StretchedLink } from "@/components/shared/StretchedLink";
 import {
   PUBLICATION_SOURCE_LABELS,
   buildPublicationHref,
@@ -49,17 +50,17 @@ export default function PublicationsList({
           return (
             <article
               key={item.slug || item.id || index}
-              className="card card-hover p-5"
+              className="card card-hover relative p-5 focus-within:ring-2 focus-within:ring-primary-500 focus-within:ring-offset-2 dark:focus-within:ring-offset-gray-950"
             >
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <h2 className="min-w-0 flex-1 text-lg font-semibold leading-snug text-gray-900 dark:text-gray-100">
                   {item.slug ? (
-                    <Link
+                    <StretchedLink
                       href={`/research/publications/${encodeURIComponent(item.slug)}`}
-                      className="transition-colors hover:text-primary-600 dark:hover:text-accent-400"
+                      className="rounded-sm transition-colors hover:text-primary-600 dark:hover:text-accent-400"
                     >
                       {item.title}
-                    </Link>
+                    </StretchedLink>
                   ) : (
                     item.title
                   )}
@@ -117,38 +118,34 @@ export default function PublicationsList({
                 </p>
               )}
 
-              <div className="mt-4 flex flex-wrap gap-2">
-                {item.slug && (
-                  <Link
-                    href={`/research/publications/${encodeURIComponent(item.slug)}`}
-                    className="btn btn-primary btn-sm"
-                  >
-                    {pageData?.publicationsViewDetails || "View details"}
-                  </Link>
-                )}
-                {pdfUrl && (
-                  <a
-                    href={pdfUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="btn btn-outline btn-sm inline-flex items-center gap-2"
-                  >
-                    <FaFilePdf className="text-xs" />
-                    {pageData?.publicationsOpenPdf || "Open PDF"}
-                  </a>
-                )}
-                {doi && (
-                  <a
-                    href={doi}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="btn btn-outline btn-sm inline-flex items-center gap-2"
-                  >
-                    DOI
-                    <FaExternalLinkAlt className="text-xs" />
-                  </a>
-                )}
-              </div>
+              {(pdfUrl || doi) && (
+                <div className="relative z-20 mt-4 flex flex-wrap gap-2">
+                  {pdfUrl && (
+                    <a
+                      href={pdfUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      aria-label={`${pageData?.publicationsOpenPdf || "Open PDF"}: ${item.title}`}
+                      className="btn btn-outline btn-sm inline-flex items-center gap-2"
+                    >
+                      <FaFilePdf className="text-xs" aria-hidden="true" />
+                      {pageData?.publicationsOpenPdf || "Open PDF"}
+                    </a>
+                  )}
+                  {doi && (
+                    <a
+                      href={doi}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      aria-label={`DOI: ${item.title}`}
+                      className="btn btn-outline btn-sm inline-flex items-center gap-2"
+                    >
+                      DOI
+                      <FaExternalLinkAlt className="text-xs" aria-hidden="true" />
+                    </a>
+                  )}
+                </div>
+              )}
             </article>
           );
         })}

@@ -2,16 +2,15 @@ import Link from "next/link";
 import { FaExternalLinkAlt, FaFilePdf } from "react-icons/fa";
 import { StretchedLink } from "@/components/shared/StretchedLink";
 import {
-  PUBLICATION_SOURCE_LABELS,
   buildPublicationHref,
   formatPublicationTemplate,
   getPublicationPageRange,
+  resolvePublicationSourceLabel,
 } from "@/lib/publicationQuery";
 
 function sourceLabel(item, pageData) {
-  const source = PUBLICATION_SOURCE_LABELS[item.sourceKind];
-  if (!source) return "";
-  return pageData?.[source.labelKey] || source.fallback;
+  if (!item.sourceKind) return "";
+  return resolvePublicationSourceLabel(item.sourceKind, pageData);
 }
 
 function doiHref(doi) {

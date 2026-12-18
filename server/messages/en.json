@@ -1094,8 +1094,8 @@
       "retry": "Try again",
       "citations": "{count} citations",
       "search": "Search",
-      "sourceManual": "Manual",
-      "sourceOpenAlex": "OpenAlex automated"
+      "sourceManual": "Curated by AIRi",
+      "sourceOpenAlex": "Auto-imported"
     },
     "publicationDetails": {
       "notFound": "Publication not found.",

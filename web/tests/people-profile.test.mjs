@@ -15,6 +15,7 @@ import {
   normalizeProfileUrl,
 } from "../src/lib/profileLinks.js";
 import { getStaffProfileUi } from "../src/lib/staffProfileUi.js";
+import { getPublicationSourceLabel } from "../src/lib/publication.js";
 
 test("pagination bounds handle empty and out-of-range pages", () => {
   assert.equal(getTotalPages(0, 24), 1);
@@ -82,4 +83,11 @@ test("profile UI strings are localized", () => {
   assert.equal(getStaffProfileUi("en").profilesAndLinks, "Profiles & links");
   assert.equal(getStaffProfileUi("ro").profilesAndLinks, "Profiluri și linkuri");
   assert.equal(getStaffProfileUi("ro").pdf, "PDF");
+});
+
+test("profile publication source labels are friendly and localized", () => {
+  assert.equal(getPublicationSourceLabel("manual", null, "en"), "Curated by AIRi");
+  assert.equal(getPublicationSourceLabel("openAlexAutomated", "W123", "en"), "Auto-imported");
+  assert.equal(getPublicationSourceLabel("manual", null, "ro"), "Selectate de AIRi");
+  assert.equal(getPublicationSourceLabel("openAlexAutomated", "W123", "ro"), "Importate automat");
 });

@@ -15,7 +15,11 @@ import {
   FaUser,
   FaNewspaper,
 } from 'react-icons/fa';
-import { getPublicationSourceLabel } from '@/lib/publication';
+import {
+  PUBLICATION_SOURCE_KIND,
+  getPublicationSourceLabel,
+  normalizePublicationSourceKind,
+} from '@/lib/publication';
 import { containerVariants, itemVariants } from '@/lib/animations';
 import RichMarkdown from '@/components/shared/RichMarkdown';
 import ExpandableMarkdown from '@/components/shared/ExpandableMarkdown';
@@ -35,10 +39,14 @@ const PUB_PAGE_SIZE = 12;
 
 // Filter Dropdown Component
 function FilterDropdown({ value, onChange, options, placeholder, icon: Icon }) {
+  const normalizedOptions = options.map((opt) =>
+    typeof opt === 'object' && opt !== null ? opt : { value: opt, label: opt }
+  );
+
   return (
     <div className="relative">
       <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-        <Icon className="w-4 h-4 text-gray-400" />
+        <Icon className="w-4 h-4 text-gray-400" aria-hidden="true" />
       </div>
       <select
         value={value}
@@ -47,9 +55,9 @@ function FilterDropdown({ value, onChange, options, placeholder, icon: Icon }) {
         className="w-full pl-10 pr-4 py-2.5 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all appearance-none cursor-pointer"
       >
         <option value="">{placeholder}</option>
-        {options.map((opt) => (
-          <option key={opt} value={opt}>
-            {opt}
+        {normalizedOptions.map((opt) => (
+          <option key={opt.value} value={opt.value}>
+            {opt.label}
           </option>
         ))}
       </select>
@@ -84,15 +92,21 @@ export default function StaffDetailClient({ person, publications, teams, news = 
   const pubTopRef = useRef(null);
 
   // Publications processing
-  const { yearOptions, kindOptions, pubDomainOptions, sourceOptions } = useMemo(() => {
+  const { yearOptions, kindOptions, pubDomainOptions } = useMemo(() => {
     const years = [...new Set(publications.map((p) => p.year).filter((y) => y !== null))].sort((a, b) => b - a);
     const kinds = [...new Set(publications.map((p) => p.kind).filter(Boolean))];
     const domains = [...new Set(publications.map((p) => p.domain).filter(Boolean))];
-    const sources = [...new Set(
-      publications.map((p) => getPublicationSourceLabel(p.sourceKind, p.openAlexId))
-    )];
-    return { yearOptions: years, kindOptions: kinds, pubDomainOptions: domains, sourceOptions: sources };
+    return { yearOptions: years, kindOptions: kinds, pubDomainOptions: domains };
   }, [publications]);
+
+  const sourceOptions = useMemo(
+    () =>
+      [PUBLICATION_SOURCE_KIND.MANUAL, PUBLICATION_SOURCE_KIND.OPENALEX_AUTOMATED].map((sourceKind) => ({
+        value: sourceKind,
+        label: getPublicationSourceLabel(sourceKind, null, locale),
+      })),
+    [locale]
+  );
 
   const filteredPubs = useMemo(() => {
     const q = pubQuery.trim().toLowerCase();
@@ -102,8 +116,8 @@ export default function StaffDetailClient({ person, publications, teams, news = 
       const matchesYear = !yearFilter || String(p.year) === String(yearFilter);
       const matchesKind = !kindFilter || p.kind === kindFilter;
       const matchesDomain = !domainFilter || p.domain === domainFilter;
-      const pSourceLabel = getPublicationSourceLabel(p.sourceKind, p.openAlexId);
-      const matchesSource = !sourceFilter || pSourceLabel === sourceFilter;
+      const pSourceKind = normalizePublicationSourceKind(p.sourceKind, p.openAlexId);
+      const matchesSource = !sourceFilter || pSourceKind === sourceFilter;
       return matchesSearch && matchesYear && matchesKind && matchesDomain && matchesSource;
     });
   }, [publications, pubQuery, yearFilter, kindFilter, domainFilter, sourceFilter]);
@@ -273,15 +287,13 @@ export default function StaffDetailClient({ person, publications, teams, news = 
                 />
 
                 {/* Source Filter */}
-                {sourceOptions.length > 1 && (
-                  <FilterDropdown
-                    value={sourceFilter}
-                    onChange={setSourceFilter}
-                    options={sourceOptions}
-                    placeholder={ui.allSources}
-                    icon={FaDatabase}
-                  />
-                )}
+                <FilterDropdown
+                  value={sourceFilter}
+                  onChange={setSourceFilter}
+                  options={sourceOptions}
+                  placeholder={ui.allSources}
+                  icon={FaDatabase}
+                />
               </div>
 
               {/* Clear Filters */}
@@ -325,6 +337,7 @@ export default function StaffDetailClient({ person, publications, teams, news = 
                       key={pub.slug || i}
                       publication={pub}
                       t={t}
+                      locale={locale}
                       headingLevel="h2"
                       showAuthors={false}
                     />

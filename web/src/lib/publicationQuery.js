@@ -33,13 +33,39 @@ export const PUBLICATION_SOURCE_VALUES = ["manual", "openAlexAutomated"];
 export const PUBLICATION_SOURCE_LABELS = {
   manual: {
     labelKey: "publicationsSourceManual",
-    fallback: "Manual",
+    fallback: "Curated by AIRi",
   },
   openAlexAutomated: {
     labelKey: "publicationsSourceOpenAlex",
-    fallback: "OpenAlex automated",
+    fallback: "Auto-imported",
   },
 };
+
+const LEGACY_SOURCE_LABELS = new Set(["manual", "openalex automated"]);
+
+/**
+ * Resolve a source label from localized page data, falling back to friendly
+ * defaults when the CMS still stores the old technical "Manual" / "OpenAlex
+ * automated" wording.
+ */
+export function resolvePublicationSourceLabel(source, pageData) {
+  const entry =
+    typeof source === "string"
+      ? PUBLICATION_SOURCE_LABELS[source]
+      : source;
+  if (!entry) return "";
+
+  const configured = pageData?.[entry.labelKey];
+  if (
+    typeof configured === "string" &&
+    configured.trim() &&
+    !LEGACY_SOURCE_LABELS.has(configured.trim().toLowerCase())
+  ) {
+    return configured;
+  }
+
+  return entry.fallback;
+}
 
 const SORT_VALUES = new Set(PUBLICATION_SORT_OPTIONS.map((option) => option.value));
 const SOURCE_VALUES = new Set(PUBLICATION_SOURCE_VALUES);

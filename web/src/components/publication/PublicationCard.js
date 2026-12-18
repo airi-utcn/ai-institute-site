@@ -52,6 +52,7 @@ export default function PublicationCard({
   showExternalLink = true,
   className = "",
   headingClassName = "",
+  locale = "en",
 }) {
   if (!publication) return null;
 
@@ -62,7 +63,7 @@ export default function PublicationCard({
   const kind = publication.kind || publication.type || "";
   const sourceLabel =
     showSource && publication.sourceKind
-      ? getPublicationSourceLabel(publication.sourceKind, publication.openAlexId)
+      ? getPublicationSourceLabel(publication.sourceKind, publication.openAlexId, locale)
       : "";
   const pdfUrl = publication.pdfFile?.url || "";
   const doiHref = publication.doi

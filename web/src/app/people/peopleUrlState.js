@@ -10,7 +10,7 @@ import {
   TAB_IDS,
   UNSET_SUBTYPE,
   getDefaultSort,
-  getSortValues,
+  isSortValid,
 } from "./peopleFilters.js";
 import { normalizeTeamSort } from "./teamFilters.js";
 
@@ -67,7 +67,7 @@ export function normalizePeopleState(state = {}) {
     subtype: isValidSubtype(tab, merged.subtype) ? merged.subtype : "",
     query: typeof merged.query === "string" ? merged.query : "",
     view: VIEW_IDS.includes(merged.view) ? merged.view : "cards",
-    sort: getSortValues(tab).includes(merged.sort) ? merged.sort : "",
+    sort: isSortValid(tab, merged.sort) ? merged.sort : "",
     team: isTeams && typeof merged.team === "string" ? merged.team : "",
     teamDept:
       isTeams && typeof merged.teamDept === "string" ? merged.teamDept : "",

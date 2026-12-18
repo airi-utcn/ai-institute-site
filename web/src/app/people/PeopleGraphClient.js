@@ -12,6 +12,7 @@ import {
 } from "react-icons/fa";
 import PersonDetailPanel from "./PersonDetailPanel";
 import { usePageState } from "@/lib/usePageState";
+import { SCHOLAR_CITATIONS_ENABLED } from "@/lib/people";
 import { formatUi } from "@/lib/peopleUi";
 import {
   GRAPH_LINK_TYPES,
@@ -210,8 +211,11 @@ function GraphSidebarContent({
               {ui?.graphTitle || "AIRI People Graph"}
             </h2>
             <p className="mt-1 text-[11px] leading-relaxed text-white/65">
-              {ui?.graphLegendHint ||
-                "size = connections, glow = citations, ring = publications"}
+              {SCHOLAR_CITATIONS_ENABLED
+                ? ui?.graphLegendHint ||
+                  "size = connections, glow = citations, ring = publications"
+                : ui?.graphLegendHintNoCitations ||
+                  "size = connections, ring = publications"}
             </p>
             <p className="mt-2 text-[11px] text-white/60" aria-live="polite">
               {statsText}
@@ -571,7 +575,10 @@ export default function PeopleGraphClient({
     [nodes]
   );
   const maxCitations = useMemo(
-    () => nodes.reduce((mx, n) => Math.max(mx, n.citationCount || 0), 0),
+    () =>
+      SCHOLAR_CITATIONS_ENABLED
+        ? nodes.reduce((mx, n) => Math.max(mx, n.citationCount || 0), 0)
+        : 0,
     [nodes]
   );
 
@@ -614,11 +621,19 @@ export default function PeopleGraphClient({
   );
 
   const hubIds = useMemo(() => {
-    const sorted = [...nodes].sort(
-      (a, b) =>
-        (b.degree || 0) - (a.degree || 0) ||
-        (b.citationCount || 0) - (a.citationCount || 0)
-    );
+    const sorted = [...nodes].sort((a, b) => {
+      const degreeDiff = (b.degree || 0) - (a.degree || 0);
+      if (degreeDiff) return degreeDiff;
+      if (SCHOLAR_CITATIONS_ENABLED) {
+        const citationDiff = (b.citationCount || 0) - (a.citationCount || 0);
+        if (citationDiff) return citationDiff;
+      }
+      return String(a.name || "").localeCompare(
+        String(b.name || ""),
+        locale === "ro" ? "ro" : "en",
+        { sensitivity: "base" }
+      );
+    });
     const maxHubs = isMobile ? 8 : 14;
     const minHubs = isMobile ? 4 : 6;
     const limit = Math.min(
@@ -626,7 +641,7 @@ export default function PeopleGraphClient({
       Math.max(minHubs, Math.round(nodes.length * 0.05))
     );
     return new Set(sorted.slice(0, limit).map((node) => node.id));
-  }, [nodes, isMobile]);
+  }, [nodes, isMobile, locale]);
 
   const borderAlpha = (node) => {
     const pub = node.publicationCount || 0;
@@ -803,7 +818,7 @@ export default function PeopleGraphClient({
 
     // Citation glow (impact halo) — independent of connectivity.
     const cit = node.citationCount || 0;
-    if (!dim && cit > 0 && maxCitations > 0) {
+    if (SCHOLAR_CITATIONS_ENABLED && !dim && cit > 0 && maxCitations > 0) {
       const glowR = r + 2 + (Math.sqrt(cit) / Math.sqrt(maxCitations)) * 16;
       const grad = ctx.createRadialGradient(
         node.x,

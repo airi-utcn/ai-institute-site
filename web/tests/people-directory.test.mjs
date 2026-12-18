@@ -16,9 +16,11 @@ import {
   getPersonTab,
   getSortValues,
   getSubtypeOptionsForTab,
+  isSortAvailable,
   isSortValid,
   sortPeople,
 } from "../src/app/people/peopleFilters.js";
+import { buildGraph } from "../src/app/people/graphModel.js";
 import {
   PERSON_SUBTYPE_GROUPS,
   getPersonSubtypeLabel,
@@ -204,37 +206,59 @@ test("subtype options hide empty categories and include unspecified records", ()
   assert.deepEqual(getSubtypeOptionsForTab("staff", countByTab(people), "en"), []);
 });
 
-test("sorting handles names and citation counts deterministically", () => {
+test("sorting defaults to A-Z and unavailable citation sorts fall back to names", () => {
+  const alphabetical = [
+    "Ana Pop",
+    "Bogdan Ionescu",
+    "Carla Former",
+    "Dan Staff",
+    "Elena Visitor",
+    "Florin Fellow",
+    "Gina Student",
+    "Horia Alumni",
+  ];
+
   assert.deepEqual(
     sortPeople(people, "name-asc").map((person) => person.name),
-    [
-      "Ana Pop",
-      "Bogdan Ionescu",
-      "Carla Former",
-      "Dan Staff",
-      "Elena Visitor",
-      "Florin Fellow",
-      "Gina Student",
-      "Horia Alumni",
-    ]
+    alphabetical
   );
 
   assert.deepEqual(
-    sortPeople(filterPeople(people, { tab: "researcher" }), "most-citations").map(
-      (person) => person.id
-    ),
-    [1, 2]
+    sortPeople(people, "most-citations").map((person) => person.name),
+    alphabetical
   );
 
   assert.deepEqual(
-    sortPeople(filterPeople(people, { tab: "researcher" }), "least-citations").map(
-      (person) => person.id
-    ),
-    [2, 1]
+    sortPeople(people, "least-citations").map((person) => person.name),
+    alphabetical
+  );
+
+  assert.deepEqual(
+    sortPeople(people, "name-desc").map((person) => person.name),
+    [...alphabetical].reverse()
   );
 });
 
-test("sort options adapt to the active tab", () => {
+test("graph ignores Scholar totals while citations are paused", () => {
+  const { nodes } = buildGraph(
+    [
+      {
+        id: 1,
+        firstName: "Ana",
+        lastName: "Pop",
+        type: "researcher",
+        scholarCitationCount: 120,
+        publications: [],
+      },
+    ],
+    [],
+    []
+  );
+
+  assert.equal(nodes[0].citationCount, 0);
+});
+
+test("sort options adapt to the active tab and mark citations unavailable", () => {
   assert.deepEqual(getSortValues("researcher"), [
     "name-asc",
     "name-desc",
@@ -242,11 +266,18 @@ test("sort options adapt to the active tab", () => {
     "least-citations",
   ]);
   assert.deepEqual(getSortValues("staff"), ["name-asc", "name-desc"]);
-  assert.equal(getDefaultSort("all"), "most-citations");
-  assert.equal(getDefaultSort("researcher"), "most-citations");
-  assert.equal(getDefaultSort("former"), "most-citations");
+  assert.equal(getDefaultSort("all"), "name-asc");
+  assert.equal(getDefaultSort("researcher"), "name-asc");
+  assert.equal(getDefaultSort("former"), "name-asc");
   assert.equal(getDefaultSort("staff"), "name-asc");
   assert.equal(isSortValid("staff", "most-citations"), false);
+  assert.equal(isSortValid("researcher", "name-asc"), true);
+  assert.equal(isSortValid("researcher", "most-citations"), false);
+  assert.equal(isSortValid("researcher", "least-citations"), false);
+  assert.equal(isSortAvailable("name-asc"), true);
+  assert.equal(isSortAvailable("name-desc"), true);
+  assert.equal(isSortAvailable("most-citations"), false);
+  assert.equal(isSortAvailable("least-citations"), false);
 });
 
 test("subtype metadata covers every enum and resolves raw Strapi records", () => {
@@ -321,10 +352,13 @@ test("URL state parses valid values and falls back for invalid ones", () => {
     ...DEFAULT_PEOPLE_STATE,
     tab: "staff",
   });
+  // Citation sorts are temporarily unavailable and normalize back to A-Z.
   assert.deepEqual(parsePeopleState("?tab=researcher&sort=most-citations"), {
     ...DEFAULT_PEOPLE_STATE,
     tab: "researcher",
-    sort: "most-citations",
+  });
+  assert.deepEqual(parsePeopleState("?tab=all&sort=least-citations"), {
+    ...DEFAULT_PEOPLE_STATE,
   });
 });
 
@@ -359,7 +393,11 @@ test("URL state omits defaults and round-trips non-default filters", () => {
     }
   );
 
-  // The tab's default sort is omitted.
+  // Default and unavailable citation sorts are omitted.
+  assert.equal(
+    serializePeopleState({ ...DEFAULT_PEOPLE_STATE, tab: "researcher", sort: "name-asc" }).toString(),
+    "tab=researcher"
+  );
   assert.equal(
     serializePeopleState({ ...DEFAULT_PEOPLE_STATE, tab: "researcher", sort: "most-citations" }).toString(),
     "tab=researcher"

@@ -28,7 +28,10 @@ import PersonRoleBadge from "@/components/PersonRoleBadge";
 import { getPersonRoleConfig } from "@/lib/peopleRoles";
 import { TabButton, TabList } from "@/components/shared/Tabs";
 import { useLocale } from "@/context/LocaleContext";
-import { getPersonSubtypeLabel } from "@/lib/people";
+import {
+  SCHOLAR_CITATIONS_ENABLED,
+  getPersonSubtypeLabel,
+} from "@/lib/people";
 import { getPeopleUi, formatUi } from "@/lib/peopleUi";
 import PeopleGraphClient from "./PeopleGraphClient";
 import { usePageState } from "@/lib/usePageState";
@@ -43,6 +46,7 @@ import {
   getMatchesByTab,
   getSortValues,
   getSubtypeOptionsForTab,
+  isSortAvailable,
   isSortValid,
   sortPeople,
 } from "./peopleFilters";
@@ -139,7 +143,10 @@ function PersonCard({ person, basePath = "/people", showRoleBadge = true, locale
       roleConfig.label;
 
   const citationCount = getCitationCount(person);
-  const showCitationBadge = person.type === "researcher" && citationCount > 0;
+  const showCitationBadge =
+    SCHOLAR_CITATIONS_ENABLED &&
+    person.type === "researcher" &&
+    citationCount > 0;
   const departmentName =
     person.departmentInfo?.name ||
     (typeof person.department === "string" ? person.department : person.department?.name);
@@ -498,11 +505,18 @@ export default function PeopleClient({
 
   const sortValues = getSortValues(tab);
   const effectiveSort = isSortValid(tab, sort) ? sort : getDefaultSort(tab);
+  const hasUnavailableCitationSort = sortValues.some(
+    (value) => !isSortAvailable(value)
+  );
   const sortLabels = {
     "name-asc": ui.nameAsc,
     "name-desc": ui.nameDesc,
-    "most-citations": ui.citationsDesc,
-    "least-citations": ui.citationsAsc,
+    "most-citations": isSortAvailable("most-citations")
+      ? ui.citationsDesc
+      : ui.citationsDescUnavailable,
+    "least-citations": isSortAvailable("least-citations")
+      ? ui.citationsAsc
+      : ui.citationsAscUnavailable,
   };
 
   const displayedPeople = useMemo(
@@ -959,7 +973,11 @@ export default function PeopleClient({
                       className="input w-full cursor-pointer bg-white py-2.5 pl-9 pr-8 text-sm dark:bg-gray-800 sm:w-auto"
                     >
                       {sortValues.map((value) => (
-                        <option key={value} value={value}>
+                        <option
+                          key={value}
+                          value={value}
+                          disabled={!isSortAvailable(value)}
+                        >
                           {sortLabels[value]}
                         </option>
                       ))}
@@ -1087,9 +1105,16 @@ export default function PeopleClient({
                 animate={{ opacity: 1 }}
                 transition={{ delay: 0.3 }}
               >
-                <p className="text-sm text-muted" aria-live="polite">
-                  {resultSummary}
-                </p>
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                  <p className="text-sm text-muted" aria-live="polite">
+                    {resultSummary}
+                  </p>
+                  {hasUnavailableCitationSort && (
+                    <p className="text-xs text-muted">
+                      {ui.citationsSortUnavailable}
+                    </p>
+                  )}
+                </div>
                 {hasPeopleFilters && (
                   <button
                     type="button"

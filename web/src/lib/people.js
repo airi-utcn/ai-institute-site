@@ -7,6 +7,11 @@
  * researcher/individual contributor.
  */
 
+// Google Scholar citation scraping is paused while Scholar rate-limits the
+// production server. Flip this back to true to restore citation badges,
+// citation sorting and the graph citation glow without changing call sites.
+export const SCHOLAR_CITATIONS_ENABLED = false;
+
 const normalizePersonKey = (person) => {
   const slug = String(person?.slug || '').trim().toLowerCase();
   const name = String(person?.name || '').trim().toLowerCase();

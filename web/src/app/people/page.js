@@ -4,8 +4,8 @@ import FallbackDisclaimer from "@/components/FallbackDisclaimer";
  * app/people/page.js
  *
  * Server component — fetches people from Strapi, enriches researchers with
- * Google Scholar citation counts, and builds graph connection data, then hands
- * everything to PeopleClient.
+ * Google Scholar citation counts when enabled, and builds graph connection
+ * data, then hands everything to PeopleClient.
  */
 
 import Link from "next/link";
@@ -23,6 +23,7 @@ import {
   isFormerResearcher as isFormerResearcherRecord
 } from "@/lib/strapi";
 import { attachScholarCitationCounts } from "@/lib/googleScholar";
+import { SCHOLAR_CITATIONS_ENABLED } from "@/lib/people";
 import { buildGraph } from "./graphModel";
 import { parsePeopleState } from "./peopleUrlState";
 import PeopleClient from "./PeopleClient";
@@ -113,8 +114,12 @@ export default async function PeoplePage({ searchParams }) {
     const external = transformStaffData(externalData);
     const alumni = transformStaffData(alumniData);
 
-    const enrichedResearchers = await attachScholarCitationCounts(researchers);
-    const enrichedGraphPeople = await attachScholarCitationCounts(graphPeopleData);
+    const enrichedResearchers = SCHOLAR_CITATIONS_ENABLED
+      ? await attachScholarCitationCounts(researchers)
+      : researchers;
+    const enrichedGraphPeople = SCHOLAR_CITATIONS_ENABLED
+      ? await attachScholarCitationCounts(graphPeopleData)
+      : graphPeopleData;
 
     const allTeams = transformTeamData(allTeamsRaw);
     const activeTeams = allTeams.filter((t) => !t.isArchived);

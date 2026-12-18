@@ -2895,24 +2895,24 @@ export function transformStaffData(strapiStaff) {
         if (!u) return '';
         let url = u.trim();
 
+        // Already absolute — never wrap an https URL in mailto:/tel: because
+        // of a misconfigured icon enum.
+        if (/^https?:\/\//i.test(url)) return url;
+        if (/^\/\//.test(url)) return `https:${url}`;
+        if (/^mailto:|^tel:/i.test(url)) return url;
+
+        // Relative paths (keep as-is)
+        if (/^\//.test(url)) return url;
+
         // Emails
         if (iconType === 'mail' || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(url)) {
-          if (!/^mailto:/i.test(url)) return `mailto:${url}`;
-          return url;
+          return `mailto:${url}`;
         }
 
         // Phones
         if (iconType === 'phone' || /^\+?[0-9\s\-()]{3,}$/.test(url)) {
-          if (!/^tel:/i.test(url)) return `tel:${url}`;
-          return url;
+          return `tel:${url}`;
         }
-
-        // Already absolute or protocol-relative
-        if (/^https?:\/\//i.test(url) || /^mailto:|^tel:/i.test(url)) return url;
-        if (/^\/\//.test(url)) return `https:${url}`;
-
-        // Relative paths (keep as-is)
-        if (/^\//.test(url)) return url;
 
         // If it looks like a hostname (contains a dot) or starts with www, assume https
         if (/^www\./i.test(url) || /\.[a-z]{2,}(\/|$)/i.test(url)) {

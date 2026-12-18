@@ -14,6 +14,7 @@ import {
   FaCalendarAlt,
   FaExternalLinkAlt,
   FaFlask,
+  FaChevronDown,
 } from "react-icons/fa";
 import {
   getStaff,
@@ -34,6 +35,8 @@ import { getProjectPhase } from "@/lib/projectPhase";
 import StaffDetailClient from "./StaffDetailClient";
 import { JsonLd, personJsonLd } from "@/lib/jsonld";
 import { getLocale } from "@/lib/locale";
+import { getStaffProfileUi } from "@/lib/staffProfileUi";
+import { groupProfileLinks } from "@/lib/profileLinks";
 
 export async function generateStaticParams() {
   try {
@@ -210,6 +213,8 @@ export default async function PersonDetailPage({ params }) {
     department: personEntry.department || personEntry.departmentInfo?.name || "",
   };
 
+  const ui = getStaffProfileUi(locale);
+
   const iconMap = {
     mail: FaEnvelope,
     phone: FaPhone,
@@ -219,145 +224,217 @@ export default async function PersonDetailPage({ params }) {
     external: FaExternalLinkAlt,
   };
 
-  const normalizeSocialUrl = (link) => {
-    const url = link?.url || "";
-    if (!url) return "";
-
-    if (link.icon === "mail" && !/^mailto:/i.test(url) && url.includes("@")) {
-      return `mailto:${url}`;
-    }
-
-    if (link.icon === "phone" && !/^tel:/i.test(url)) {
-      return `tel:${url}`;
-    }
-
-    return url;
-  };
-
-  const getSocialLabel = (link) => link?.label || link?.url || "Link";
-
   const roleType = isFormer ? "former" : person.type || "researcher";
-  const roleLabel = getPersonRoleLabel(roleType, locale, { fallback: "researcher" });
+  const roleLabel = getPersonRoleLabel(roleType, locale, {
+    singular: true,
+    fallback: "researcher",
+  });
   const badgeLabel = isFormer
     ? roleLabel
     : getPersonSubtypeLabel(person, locale) || roleLabel;
 
+  const groupedLinks = groupProfileLinks(person.socialLinks);
+  const contactKeys = new Set(
+    [
+      person.email ? `mailto:${person.email}` : "",
+      person.phone ? `tel:${person.phone}` : "",
+    ]
+      .filter(Boolean)
+      .map((href) => href.toLowerCase())
+  );
+  const extraContactLinks = groupedLinks.contact.filter(
+    (link) => !contactKeys.has(link.href.toLowerCase())
+  );
+  const secondaryLinkCount =
+    groupedLinks.academic.length +
+    groupedLinks.other.length +
+    laboratories.length;
+  const hasSecondaryLinks = secondaryLinkCount > 0;
+
+  const renderContactLink = (key, href, label, Icon, external = false) => (
+    <a
+      key={key}
+      href={href}
+      {...(external ? { target: "_blank", rel: "noopener noreferrer" } : {})}
+      className="inline-flex min-h-[2.5rem] max-w-full items-center gap-2 rounded-full border border-white/20 bg-white/15 px-4 py-2 text-sm font-medium text-white backdrop-blur-sm transition-colors hover:bg-white/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80"
+    >
+      <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+      <span className="truncate">{label}</span>
+    </a>
+  );
+
+  const renderSecondaryLink = (link, index) => {
+    const Icon = iconMap[link.icon] || FaLink;
+    return (
+      <li key={`${link.href}-${index}`}>
+        <a
+          href={link.href}
+          {...(link.external
+            ? { target: "_blank", rel: "noopener noreferrer" }
+            : {})}
+          className="inline-flex min-h-[2.25rem] max-w-full items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3.5 py-1.5 text-sm text-white transition-colors hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80"
+        >
+          <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          <span className="truncate">{link.label}</span>
+          {link.external && (
+            <FaExternalLinkAlt className="h-2.5 w-2.5 shrink-0 text-blue-100/80" aria-hidden="true" />
+          )}
+        </a>
+      </li>
+    );
+  };
+
   return (
     <>
       <FallbackDisclaimer isFallback={strapiPerson?.attributes?._isFallback || strapiPerson?._isFallback} />
-      <div className="min-h-screen bg-gray-50 dark:bg-gray-900">
-      <JsonLd data={personJsonLd(person)} />
-      <div className="bg-gradient-to-r from-blue-600 to-blue-800 text-white">
-        <div className="max-w-5xl mx-auto px-6 py-12">
-          <div className="flex flex-col md:flex-row items-center gap-8">
-            <PersonAvatar
-              person={person}
-              name={person.name}
-              size={160}
-              sizes="160px"
-              loading="eager"
-              className="relative flex-shrink-0 rounded-full border-4 border-white/30 shadow-xl"
-              initialsClassName="text-4xl"
-            />
-            <div className="text-center md:text-left">
-              <h1 className="text-3xl md:text-4xl font-bold mb-2">{person.name}</h1>
-              
-              {/* Role badge with type and subtype */}
-              {(person.type || person.subtype) && (
-                <div className="flex justify-center md:justify-start mb-3">
-                  <PersonRoleBadge
-                    type={roleType}
-                    label={badgeLabel}
-                    locale={locale}
-                  />
-                </div>
-              )}
-
-              {person.title && (
-                <p className="text-xl text-blue-100 mb-3">{person.title}</p>
-              )}
-              <VisitPeriod
-                startDate={person.visitStartDate}
-                endDate={person.visitEndDate}
-                locale={locale}
-                label={locale === "ro" ? "Perioada vizitei" : "Visit period"}
-                className="mb-3 block text-sm text-blue-100"
-                showLabel
+      <div className="min-h-screen bg-gray-50 dark:bg-gray-950">
+        <JsonLd data={personJsonLd(person)} />
+        <section className="bg-gradient-to-r from-blue-600 to-blue-800 text-white">
+          <div className="mx-auto max-w-5xl px-4 py-6 sm:px-6 sm:py-10">
+            <div className="flex flex-col items-center gap-4 text-center sm:gap-6 md:flex-row md:items-start md:gap-8 md:text-left">
+              <PersonAvatar
+                person={person}
+                name={person.name}
+                width={160}
+                height={160}
+                sizes="(min-width: 768px) 160px, 96px"
+                loading="eager"
+                className="relative h-24 w-24 shrink-0 rounded-full border-4 border-white/30 shadow-xl md:h-40 md:w-40"
+                initialsClassName="text-2xl md:text-4xl"
               />
-              <div className="flex flex-wrap justify-center md:justify-start gap-4 text-sm">
-                {person.email && (
-                  <a
-                    href={`mailto:${person.email}`}
-                    className="inline-flex items-center gap-2 px-4 py-2 bg-white/20 backdrop-blur-sm rounded-lg hover:bg-white/30 transition-colors"
-                  >
-                    <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
-                    </svg>
-                    {person.email}
-                  </a>
+              <div className="min-w-0 w-full">
+                <h1 className="mb-2 text-2xl font-bold leading-tight sm:text-3xl md:text-4xl">
+                  {person.name}
+                </h1>
+
+                {(person.type || person.subtype) && (
+                  <div className="mb-2 flex justify-center md:justify-start">
+                    <PersonRoleBadge type={roleType} label={badgeLabel} locale={locale} />
+                  </div>
                 )}
-                {person.phone && (
-                  <a
-                    href={`tel:${person.phone}`}
-                    className="inline-flex items-center gap-2 px-4 py-2 bg-white/20 backdrop-blur-sm rounded-lg hover:bg-white/30 transition-colors"
-                  >
-                    <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z" />
-                    </svg>
-                    {person.phone}
-                  </a>
+
+                {person.title && (
+                  <p className="text-base text-blue-100 sm:text-lg md:text-xl">{person.title}</p>
+                )}
+                {person.department && (
+                  <p className="mt-1 text-sm text-blue-100/85">{person.department}</p>
+                )}
+                <VisitPeriod
+                  startDate={person.visitStartDate}
+                  endDate={person.visitEndDate}
+                  locale={locale}
+                  label={ui.visitPeriod}
+                  className="mt-2 block text-sm text-blue-100"
+                  showLabel
+                />
+
+                {(person.email || person.phone || extraContactLinks.length > 0) && (
+                  <div className="mt-4 flex flex-wrap justify-center gap-2 md:justify-start">
+                    {person.email &&
+                      renderContactLink(
+                        "email",
+                        `mailto:${person.email}`,
+                        person.email,
+                        FaEnvelope
+                      )}
+                    {person.phone &&
+                      renderContactLink(
+                        "phone",
+                        `tel:${person.phone}`,
+                        person.phone,
+                        FaPhone
+                      )}
+                    {extraContactLinks.map((link, index) =>
+                      renderContactLink(
+                        `contact-${link.href}-${index}`,
+                        link.href,
+                        link.label,
+                        iconMap[link.icon] || FaLink,
+                        link.external
+                      )
+                    )}
+                  </div>
+                )}
+
+                {hasSecondaryLinks && (
+                  <details className="group/links mt-4 text-left">
+                    <summary className="inline-flex min-h-[2.5rem] cursor-pointer list-none items-center gap-2 rounded-full border border-white/25 bg-white/10 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80 [&::-webkit-details-marker]:hidden">
+                      <FaLink className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>{ui.profilesAndLinks}</span>
+                      <span className="rounded-full bg-white/20 px-2 py-0.5 text-xs font-semibold">
+                        {secondaryLinkCount}
+                      </span>
+                      <FaChevronDown
+                        className="h-3 w-3 transition-transform group-open/links:rotate-180"
+                        aria-hidden="true"
+                      />
+                    </summary>
+
+                    <div className="mt-3 space-y-4 rounded-2xl border border-white/15 bg-black/10 p-4">
+                      {groupedLinks.academic.length > 0 && (
+                        <div>
+                          <h2 className="mb-2 text-xs font-semibold uppercase tracking-wider text-blue-100/85">
+                            {ui.academicProfiles}
+                          </h2>
+                          <ul className="flex flex-wrap gap-2">
+                            {groupedLinks.academic.map(renderSecondaryLink)}
+                          </ul>
+                        </div>
+                      )}
+
+                      {groupedLinks.other.length > 0 && (
+                        <div>
+                          <h2 className="mb-2 text-xs font-semibold uppercase tracking-wider text-blue-100/85">
+                            {ui.otherLinks}
+                          </h2>
+                          <ul className="flex flex-wrap gap-2">
+                            {groupedLinks.other.map(renderSecondaryLink)}
+                          </ul>
+                        </div>
+                      )}
+
+                      {laboratories.length > 0 && (
+                        <div>
+                          <h2 className="mb-2 text-xs font-semibold uppercase tracking-wider text-blue-100/85">
+                            {ui.laboratories}
+                          </h2>
+                          <ul className="flex flex-wrap gap-2">
+                            {laboratories.map((lab) => (
+                              <li key={lab.slug}>
+                                <Link
+                                  href={`/research/laboratories/${encodeURIComponent(lab.slug)}`}
+                                  className="inline-flex min-h-[2.25rem] max-w-full items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3.5 py-1.5 text-sm text-white transition-colors hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80"
+                                >
+                                  <FaFlask className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                                  <span className="truncate">
+                                    {lab.title}
+                                    {lab.roomNumber ? ` (${lab.roomNumber})` : ""}
+                                  </span>
+                                </Link>
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
+                    </div>
+                  </details>
                 )}
               </div>
-              {person.socialLinks && person.socialLinks.length > 0 && (
-                <div className="flex flex-wrap justify-center md:justify-start gap-3 mt-4">
-                  {person.socialLinks.map((link, index) => {
-                    const Icon = iconMap[link.icon] || FaLink;
-                      const url = normalizeSocialUrl(link);
-                    if (!url) return null;
-                    const isExternal = /^https?:\/\//i.test(url);
-
-                    return (
-                      <a
-                        key={`${link.label || link.url || index}-${index}`}
-                        href={url}
-                        {...(isExternal
-                          ? { target: "_blank", rel: "noopener noreferrer" }
-                          : {})}
-                        className="inline-flex items-center gap-2 px-4 py-2 bg-white/15 backdrop-blur-sm rounded-full border border-white/20 text-sm hover:bg-white/25 transition-colors"
-                      >
-                        <Icon className="w-4 h-4" />
-                        <span className="truncate max-w-[160px]">{getSocialLabel(link)}</span>
-                      </a>
-                    );
-                  })}
-                </div>
-              )}
-              {laboratories.length > 0 && (
-                <div className="flex flex-wrap justify-center md:justify-start gap-3 mt-4">
-                  {laboratories.map((lab) => (
-                    <Link
-                      key={lab.slug}
-                      href={`/research/laboratories/${encodeURIComponent(lab.slug)}`}
-                      className="inline-flex items-center gap-2 px-4 py-2 bg-white/15 backdrop-blur-sm rounded-full border border-white/20 text-sm hover:bg-white/25 transition-colors"
-                    >
-                      <FaFlask className="w-4 h-4" />
-                      <span className="truncate max-w-[200px]">
-                        {lab.title}
-                        {lab.roomNumber ? ` (${lab.roomNumber})` : ""}
-                      </span>
-                    </Link>
-                  ))}
-                </div>
-              )}
             </div>
           </div>
+        </section>
+
+        <div className="mx-auto max-w-5xl px-4 py-6 sm:px-6 sm:py-8">
+          <StaffDetailClient
+            person={person}
+            publications={publications}
+            teams={teams}
+            news={news}
+            slug={slug}
+            locale={locale}
+          />
         </div>
       </div>
-
-      <div className="max-w-5xl mx-auto px-6 py-8">
-        <StaffDetailClient person={person} publications={publications} teams={teams} news={news} slug={slug} locale={locale} />
-      </div>
-    </div>
     </>
   );
 }

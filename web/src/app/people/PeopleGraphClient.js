@@ -100,8 +100,6 @@ export default function PeopleGraphClient({
   // Persist the parts of the graph view the user intentionally selected.
   const [selectedId, setSelectedId] = usePageState("graphSelectedId", null);
   const [selection, setSelection] = usePageState("graphSelection", null); // {type:'department'|'project', label, memberIds:Set}
-  const [query, setQuery] = usePageState("graphQuery", "");
-  const [searchFocused, setSearchFocused] = useState(false);
   const [showLegend, setShowLegend] = usePageState("graphLegend", false);
 
   const formerIdSet = useMemo(() => {
@@ -187,30 +185,6 @@ export default function PeopleGraphClient({
     return m;
   }, [nodes]);
 
-  const projectsIndex = useMemo(() => {
-    const m = new Map();
-    nodes.forEach((n) => {
-      (n.projects || []).forEach((p) => {
-        if (!m.has(p.id))
-          m.set(p.id, { id: p.id, title: p.title, memberIds: new Set() });
-        m.get(p.id).memberIds.add(n.id);
-      });
-    });
-    return m;
-  }, [nodes]);
-
-  const teamsIndex = useMemo(() => {
-    const m = new Map();
-    nodes.forEach((n) => {
-      (n.teams || []).forEach((t) => {
-        if (!m.has(t.id))
-          m.set(t.id, { id: t.id, title: t.title, memberIds: new Set() });
-        m.get(t.id).memberIds.add(n.id);
-      });
-    });
-    return m;
-  }, [nodes]);
-
   const departmentList = useMemo(
     () =>
       Array.from(departmentsIndex.values())
@@ -225,8 +199,8 @@ export default function PeopleGraphClient({
     return 0.25 + 0.75 * (pub / maxPub);
   };
 
-  // What is currently emphasized. Precedence: link hover > node hover > search
-  // selection (dept/project) > clicked person.
+  // What is currently emphasized. Precedence: link hover > node hover >
+  // department selection > clicked person.
   const highlight = useMemo(() => {
     if (hoverLink) {
       const s = getId(hoverLink.source);
@@ -308,8 +282,6 @@ export default function PeopleGraphClient({
     if (!node) return;
     setSelection(null);
     setSelectedId(node.id);
-    setQuery("");
-    setSearchFocused(false);
     const fg = fgRef.current;
     if (fg && typeof node.x === "number") {
       fg.centerAt(node.x, node.y, 800);
@@ -320,36 +292,11 @@ export default function PeopleGraphClient({
   const applyGroupSelection = (sel) => {
     setSelectedId(null);
     setSelection(sel);
-    setQuery("");
-    setSearchFocused(false);
     const fg = fgRef.current;
     if (fg && sel.memberIds.size) {
       fg.zoomToFit(700, 70, (n) => sel.memberIds.has(n.id));
     }
   };
-
-  const matches = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    if (!q) return { people: [], departments: [], projects: [], teams: [] };
-    return {
-      people: nodes.filter((n) => n.name.toLowerCase().includes(q)).slice(0, 6),
-      departments: Array.from(departmentsIndex.values())
-        .filter((d) => d.name.toLowerCase().includes(q))
-        .slice(0, 4),
-      projects: Array.from(projectsIndex.values())
-        .filter((p) => (p.title || "").toLowerCase().includes(q))
-        .slice(0, 5),
-      teams: Array.from(teamsIndex.values())
-        .filter((t) => (t.title || "").toLowerCase().includes(q))
-        .slice(0, 4),
-    };
-  }, [query, nodes, departmentsIndex, projectsIndex, teamsIndex]);
-
-  const hasMatches =
-    matches.people.length ||
-    matches.departments.length ||
-    matches.projects.length ||
-    matches.teams.length;
 
   const selectedNode = selectedId != null ? nodeById.get(selectedId) : null;
   const selectedNeighbors = useMemo(() => {
@@ -490,8 +437,8 @@ export default function PeopleGraphClient({
       style={{ background: BG_COLOR }}
     >
       {/* Title + hint */}
-      <div className="pointer-events-none absolute left-5 top-4 z-10 hidden max-w-[calc(100vw-23rem)] text-white sm:block">
-        <h1 className="text-lg font-semibold">{ui?.graphTitle || "AIRI People Graph"}</h1>
+      <div className="pointer-events-none absolute left-5 top-4 z-10 hidden max-w-[calc(100vw-2.5rem)] text-white sm:block">
+        <h2 className="text-lg font-semibold">{ui?.graphTitle || "AIRI People Graph"}</h2>
         <p className="text-xs text-white/70">
           {nodes.length === allNodes.length
             ? formatUi(
@@ -507,93 +454,6 @@ export default function PeopleGraphClient({
           {ui?.graphLegendHint ||
             "size = connections, glow = citations, ring = publications"}
         </p>
-      </div>
-
-      {/* Search (people + departments + projects) */}
-      <div className="absolute left-5 right-5 top-4 z-20 sm:left-auto sm:w-80">
-        <input
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          onFocus={() => setSearchFocused(true)}
-          onBlur={() => setTimeout(() => setSearchFocused(false), 150)}
-          placeholder={ui?.graphSearch || "Jump to person, department or project…"}
-          aria-label={ui?.graphSearch || "Jump to person, department or project"}
-          className="w-full rounded-md border border-white/15 bg-[#0e1320]/90 px-3 py-2 text-sm text-white placeholder-white/40 outline-none focus:border-white/40"
-        />
-        {searchFocused && hasMatches > 0 && (
-          <div className="mt-1 max-h-80 overflow-y-auto rounded-md border border-white/10 bg-[#0e1320]/95 py-1 shadow-xl">
-            {matches.people.length > 0 && (
-              <SearchGroup label="People">
-                {matches.people.map((n) => (
-                  <SearchRow
-                    key={`p${n.id}`}
-                    color={n.color}
-                    label={n.name}
-                    hint={n.departmentName}
-                    onSelect={() => focusNode(n)}
-                  />
-                ))}
-              </SearchGroup>
-            )}
-            {matches.departments.length > 0 && (
-              <SearchGroup label="Departments">
-                {matches.departments.map((d) => (
-                  <SearchRow
-                    key={`d${d.name}`}
-                    color={d.color}
-                    label={d.name}
-                    hint={`${d.memberIds.size} people`}
-                    onSelect={() =>
-                      applyGroupSelection({
-                        type: "department",
-                        label: d.name,
-                        memberIds: d.memberIds,
-                      })
-                    }
-                  />
-                ))}
-              </SearchGroup>
-            )}
-            {matches.projects.length > 0 && (
-              <SearchGroup label="Projects">
-                {matches.projects.map((p) => (
-                  <SearchRow
-                    key={`pr${p.id}`}
-                    color="#ffd43b"
-                    label={p.title}
-                    hint={`${p.memberIds.size} people`}
-                    onSelect={() =>
-                      applyGroupSelection({
-                        type: "project",
-                        label: p.title,
-                        memberIds: p.memberIds,
-                      })
-                    }
-                  />
-                ))}
-              </SearchGroup>
-            )}
-            {matches.teams.length > 0 && (
-              <SearchGroup label="Teams">
-                {matches.teams.map((t) => (
-                  <SearchRow
-                    key={`t${t.id}`}
-                    color="#74c0fc"
-                    label={t.title}
-                    hint={`${t.memberIds.size} people`}
-                    onSelect={() =>
-                      applyGroupSelection({
-                        type: "team",
-                        label: t.title,
-                        memberIds: t.memberIds,
-                      })
-                    }
-                  />
-                ))}
-              </SearchGroup>
-            )}
-          </div>
-        )}
       </div>
 
       {/* Active group-selection banner */}
@@ -724,36 +584,5 @@ export default function PeopleGraphClient({
         />
       )}
     </div>
-  );
-}
-
-function SearchGroup({ label, children }) {
-  return (
-    <div className="py-0.5">
-      <div className="px-3 py-1 text-[11px] font-semibold uppercase tracking-wide text-white/70">
-        {label}
-      </div>
-      {children}
-    </div>
-  );
-}
-
-function SearchRow({ color, label, hint, onSelect }) {
-  return (
-    <button
-      onMouseDown={onSelect}
-      className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-sm text-white/80 hover:bg-white/10"
-    >
-      <span
-        className="inline-block h-2 w-2 shrink-0 rounded-full"
-        style={{ backgroundColor: color }}
-      />
-      <span className="truncate">{label}</span>
-      {hint && (
-        <span className="ml-auto shrink-0 truncate pl-2 text-xs text-white/70">
-          {hint}
-        </span>
-      )}
-    </button>
   );
 }

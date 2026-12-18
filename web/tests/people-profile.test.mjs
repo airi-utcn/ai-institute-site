@@ -15,6 +15,7 @@ import {
   normalizeProfileUrl,
 } from "../src/lib/profileLinks.js";
 import { getStaffProfileUi } from "../src/lib/staffProfileUi.js";
+import { getTeamUi } from "../src/lib/teamUi.js";
 import { getPublicationSourceLabel } from "../src/lib/publication.js";
 
 test("pagination bounds handle empty and out-of-range pages", () => {
@@ -90,4 +91,11 @@ test("profile publication source labels are friendly and localized", () => {
   assert.equal(getPublicationSourceLabel("openAlexAutomated", "W123", "en"), "Auto-imported");
   assert.equal(getPublicationSourceLabel("manual", null, "ro"), "Selectate de AIRi");
   assert.equal(getPublicationSourceLabel("openAlexAutomated", "W123", "ro"), "Importate automat");
+});
+
+test("team card labels fall back to localized strings", () => {
+  assert.equal(getTeamUi("en").showMore, "Show more");
+  assert.equal(getTeamUi("ro").showMore, "Arată mai mult");
+  assert.equal(getTeamUi("ro").showLess, "Arată mai puțin");
+  assert.equal(getTeamUi("ro")["members.projects"], "Proiecte");
 });

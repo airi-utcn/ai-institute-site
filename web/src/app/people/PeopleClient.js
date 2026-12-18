@@ -832,7 +832,10 @@ export default function PeopleClient({
           <>
             {deferredQuery && (
               <motion.p className="text-center text-muted text-sm mb-6" initial={false} animate={{ opacity: 1 }}>
-                Found {displayedTeams.length} team{displayedTeams.length !== 1 ? "s" : ""} for &quot;{deferredQuery}&quot;
+                {formatUi(
+                  displayedTeams.length === 1 ? ui.teamFoundOne : ui.teamsFound,
+                  { count: displayedTeams.length, query: deferredQuery }
+                )}
               </motion.p>
             )}
 
@@ -847,8 +850,8 @@ export default function PeopleClient({
                   <EmptyState className="py-16">
                     <p className="text-gray-600 dark:text-gray-400 mb-4">
                       {deferredQuery
-                        ? `No teams found matching "${deferredQuery}"`
-                        : "No teams available."}
+                        ? formatUi(ui.noTeamsMatch, { query: deferredQuery })
+                        : ui.noTeamsAvailable}
                     </p>
                     {deferredQuery && (
                       <button
@@ -863,7 +866,7 @@ export default function PeopleClient({
               ) : (
                 <motion.div
                   key="teams"
-                  className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"
+                  className="grid grid-cols-1 gap-6 lg:grid-cols-2"
                   variants={containerVariants}
                   custom={displayedTeams.length}
                   initial={false}
@@ -876,12 +879,6 @@ export default function PeopleClient({
                       team={team}
                       scrollKey={team.slug || team.id}
                       staffLookup={staffLookup}
-                      t={(k) => {
-                        if (k === 'lead') return 'Team Lead';
-                        if (k === 'members') return 'Members';
-                        if (k === 'projects') return 'Projects';
-                        return k;
-                      }}
                     />
                   ))}
                 </motion.div>

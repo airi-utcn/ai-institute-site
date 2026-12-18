@@ -143,7 +143,6 @@ const PROJECT_DETAIL_DEFAULTS = {
 import BodyContentImage from '@/components/shared/BodyContentImage';
 import RichMarkdown from '@/components/shared/RichMarkdown';
 import DynamicZone from '@/components/shared/DynamicZone';
-import ExpandableMarkdown from '@/components/shared/ExpandableMarkdown';
 import HeroHeader from '@/components/shared/HeroHeader';
 import { getProjectPhase, getPhaseColorClasses } from '@/lib/projectPhase';
 import ProjectTimeline from '@/components/project/ProjectTimeline';

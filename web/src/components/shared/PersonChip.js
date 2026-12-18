@@ -41,14 +41,14 @@ export default function PersonChip({ person, role, isLead, image, imageSrcSet, n
       </div>
       <div className="min-w-0 flex-1">
         <p
-          className={`text-sm font-semibold text-gray-900 dark:text-white truncate ${
+          className={`break-words text-sm font-semibold leading-snug text-gray-900 dark:text-white ${
             slug ? "group-hover:text-primary-600 dark:group-hover:text-accent-400 transition-colors" : ""
           }`}
         >
           {namePrefix ? `${namePrefix} ${name}` : name}
         </p>
         {(role || title) && (
-          <p className="text-xs text-gray-500 dark:text-gray-400 truncate">
+          <p className="break-words text-xs leading-snug text-gray-500 dark:text-gray-400">
             {role || title}
           </p>
         )}

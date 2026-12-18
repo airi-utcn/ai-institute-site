@@ -94,18 +94,23 @@ test("profile publication source labels are friendly and localized", () => {
   assert.equal(getPublicationSourceLabel("openAlexAutomated", "W123", "ro"), "Importate automat");
 });
 
-test("people UI marks citation sorting unavailable and drops graph citation legend", () => {
+test("people UI shows the Scholar rate-limit warning and disabled citation labels", () => {
   const en = getPeopleUi("en");
   const ro = getPeopleUi("ro");
 
   assert.equal(en.citationsDescUnavailable, "Citations: High to Low (unavailable)");
   assert.equal(en.citationsAscUnavailable, "Citations: Low to High (unavailable)");
-  assert.equal(en.citationsSortUnavailable, "Citation sorting is temporarily unavailable.");
+  assert.match(en.citationsRateLimited, /Google Scholar/);
+  assert.match(en.citationsRateLimited, /rate-limiting/);
+  assert.equal(en.citationsSortFallback, "Citation sorting is disabled and people are sorted A–Z.");
   assert.equal(ro.citationsDescUnavailable, "Citări: descrescător (indisponibil)");
   assert.equal(ro.citationsAscUnavailable, "Citări: crescător (indisponibil)");
-  assert.equal(ro.citationsSortUnavailable, "Sortarea după citări este temporar indisponibilă.");
-  assert.equal(en.graphLegendHintNoCitations, "size = connections, ring = publications");
-  assert.equal(ro.graphLegendHintNoCitations, "mărime = conexiuni, inel = publicații");
+  assert.match(ro.citationsRateLimited, /Google Scholar/);
+  assert.match(ro.citationsRateLimited, /limitează temporar/);
+  assert.equal(
+    ro.citationsSortFallback,
+    "Sortarea după citări este dezactivată, iar persoanele sunt sortate A–Z."
+  );
 });
 
 test("team card labels fall back to localized strings", () => {

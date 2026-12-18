@@ -5,7 +5,6 @@
 // bucket, so it drives node color only, not connectivity.
 
 import {
-  SCHOLAR_CITATIONS_ENABLED,
   getSubtypeLabelForType,
   resolvePersonSubtype,
 } from "../../lib/people.js";
@@ -170,9 +169,7 @@ export function buildGraph(people = [], teams = [], projects = []) {
       // Lifetime Google Scholar total (from attachScholarCitationCounts), not the
       // summed cited_by of CMS-linked papers — those undercount people whose work
       // isn't fully indexed in the CMS (e.g. 0 linked pubs but 11k Scholar cites).
-      // Paused while Scholar rate-limits production; the graph falls back to
-      // connectivity and publication rings.
-      citationCount: SCHOLAR_CITATIONS_ENABLED ? p.scholarCitationCount || 0 : 0,
+      citationCount: p.scholarCitationCount || 0,
       projectCount: personProjects.length,
       projects: personProjects,
       teamCount: personTeams.length,

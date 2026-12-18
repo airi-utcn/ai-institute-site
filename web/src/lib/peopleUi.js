@@ -77,7 +77,9 @@ const UI = {
     citationsAsc: "Citations: Low to High",
     citationsDescUnavailable: "Citations: High to Low (unavailable)",
     citationsAscUnavailable: "Citations: Low to High (unavailable)",
-    citationsSortUnavailable: "Citation sorting is temporarily unavailable.",
+    citationsRateLimited:
+      "Google Scholar is temporarily rate-limiting citation requests. Citation data is unavailable right now; please try again later.",
+    citationsSortFallback: "Citation sorting is disabled and people are sorted A–Z.",
     formerResearcher: "Former Researcher",
     visitPeriod: "Visit period",
     graphShowing: "Showing {count} of {total} people",
@@ -85,7 +87,6 @@ const UI = {
     noGraphMatches: "No people match the current filters.",
     graphTitle: "AIRI People Graph",
     graphLegendHint: "size = connections, glow = citations, ring = publications",
-    graphLegendHintNoCitations: "size = connections, ring = publications",
     showDepartments: "Show departments",
     hideDepartments: "Hide departments",
     collaborators: "Collaborators",
@@ -196,7 +197,10 @@ const UI = {
     citationsAsc: "Citări: crescător",
     citationsDescUnavailable: "Citări: descrescător (indisponibil)",
     citationsAscUnavailable: "Citări: crescător (indisponibil)",
-    citationsSortUnavailable: "Sortarea după citări este temporar indisponibilă.",
+    citationsRateLimited:
+      "Google Scholar limitează temporar cererile de citări. Datele despre citări sunt indisponibile acum; vă rugăm să încercați mai târziu.",
+    citationsSortFallback:
+      "Sortarea după citări este dezactivată, iar persoanele sunt sortate A–Z.",
     formerResearcher: "Cercetător fost",
     visitPeriod: "Perioada vizitei",
     graphShowing: "Se afișează {count} din {total} persoane",
@@ -204,7 +208,6 @@ const UI = {
     noGraphMatches: "Nicio persoană nu corespunde filtrelor curente.",
     graphTitle: "Graficul persoanelor AIRI",
     graphLegendHint: "mărime = conexiuni, halou = citări, inel = publicații",
-    graphLegendHintNoCitations: "mărime = conexiuni, inel = publicații",
     showDepartments: "Arată departamentele",
     hideDepartments: "Ascunde departamentele",
     collaborators: "Colaboratori",

@@ -4,6 +4,7 @@ import test from "node:test";
 import {
   attachScholarCitationCounts,
   extractCitationCountFromHtml,
+  getScholarCitationStatus,
   resolveScholarUrl,
 } from "../src/lib/googleScholar.js";
 
@@ -62,6 +63,10 @@ test("fetches the corrected profile despite a cached zero for the old lookup", a
   assert.equal(cached.scholarCitationCount, 1234);
   assert.equal(fetchProfile.mock.callCount(), 1);
   assert.equal(fetchProfile.mock.calls[0].arguments[0], profileUrl);
+  assert.deepEqual(getScholarCitationStatus(), {
+    rateLimited: false,
+    retryAt: null,
+  });
 });
 
 test("keeps the last known count when a stale profile cannot be refreshed", async (t) => {
@@ -125,6 +130,10 @@ test("pauses refreshes after a 429 and keeps the previous count", async (t) => {
   const parsed = JSON.parse(cache);
   assert.equal(parsed.data[profileUrl], 42);
   assert.ok(parsed.nextAttemptAt > Date.now() + 60 * 60 * 1000);
+  assert.ok(parsed.rateLimitedUntil > Date.now() + 60 * 60 * 1000);
+  const status = getScholarCitationStatus();
+  assert.equal(status.rateLimited, true);
+  assert.equal(status.retryAt, parsed.rateLimitedUntil);
   const callsAfter429 = fetchProfile.mock.callCount();
 
   const [second] = await attachScholarCitationCounts([

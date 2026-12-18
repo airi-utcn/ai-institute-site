@@ -11,6 +11,7 @@ import {
 import { motion } from "framer-motion";
 import {
   FaBuilding,
+  FaExclamationTriangle,
   FaSearch,
   FaTimes,
   FaSortAmountDown,
@@ -28,10 +29,7 @@ import PersonRoleBadge from "@/components/PersonRoleBadge";
 import { getPersonRoleConfig } from "@/lib/peopleRoles";
 import { TabButton, TabList } from "@/components/shared/Tabs";
 import { useLocale } from "@/context/LocaleContext";
-import {
-  SCHOLAR_CITATIONS_ENABLED,
-  getPersonSubtypeLabel,
-} from "@/lib/people";
+import { getPersonSubtypeLabel } from "@/lib/people";
 import { getPeopleUi, formatUi } from "@/lib/peopleUi";
 import PeopleGraphClient from "./PeopleGraphClient";
 import { usePageState } from "@/lib/usePageState";
@@ -47,7 +45,7 @@ import {
   getSortValues,
   getSubtypeOptionsForTab,
   isSortAvailable,
-  isSortValid,
+  resolveSort,
   sortPeople,
 } from "./peopleFilters";
 import {
@@ -143,10 +141,7 @@ function PersonCard({ person, basePath = "/people", showRoleBadge = true, locale
       roleConfig.label;
 
   const citationCount = getCitationCount(person);
-  const showCitationBadge =
-    SCHOLAR_CITATIONS_ENABLED &&
-    person.type === "researcher" &&
-    citationCount > 0;
+  const showCitationBadge = person.type === "researcher" && citationCount > 0;
   const departmentName =
     person.departmentInfo?.name ||
     (typeof person.department === "string" ? person.department : person.department?.name);
@@ -236,6 +231,7 @@ export default function PeopleClient({
   pageData,
   graphNodes = [],
   graphLinks = [],
+  scholarCitationStatus = { rateLimited: false, retryAt: null },
   initialFilters = {},
 }) {
   const locale = useLocale();
@@ -504,17 +500,15 @@ export default function PeopleClient({
     subtypeOptions.find((option) => option.value === subtype)?.label || "";
 
   const sortValues = getSortValues(tab);
-  const effectiveSort = isSortValid(tab, sort) ? sort : getDefaultSort(tab);
-  const hasUnavailableCitationSort = sortValues.some(
-    (value) => !isSortAvailable(value)
-  );
+  const citationsAvailable = !scholarCitationStatus?.rateLimited;
+  const effectiveSort = resolveSort(tab, sort, { citationsAvailable });
   const sortLabels = {
     "name-asc": ui.nameAsc,
     "name-desc": ui.nameDesc,
-    "most-citations": isSortAvailable("most-citations")
+    "most-citations": isSortAvailable("most-citations", citationsAvailable)
       ? ui.citationsDesc
       : ui.citationsDescUnavailable,
-    "least-citations": isSortAvailable("least-citations")
+    "least-citations": isSortAvailable("least-citations", citationsAvailable)
       ? ui.citationsAsc
       : ui.citationsAscUnavailable,
   };
@@ -835,6 +829,22 @@ export default function PeopleClient({
           </div>
         </motion.header>
 
+        {section === "people" && !citationsAvailable && (
+          <div
+            role="status"
+            className="mb-5 flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-800/70 dark:bg-amber-950/30 dark:text-amber-200"
+          >
+            <FaExclamationTriangle
+              className="mt-0.5 h-4 w-4 shrink-0"
+              aria-hidden="true"
+            />
+            <p>
+              {ui.citationsRateLimited}
+              {view === "cards" ? ` ${ui.citationsSortFallback}` : ""}
+            </p>
+          </div>
+        )}
+
         {/* Sticky workspace toolbar: primary filters stay reachable on long lists. */}
         {!isGraphMode && (
           <div className="sticky top-16 z-30 -mx-6 mb-5 border-b border-gray-100 bg-white/95 px-6 py-3 backdrop-blur-sm dark:border-gray-800 dark:bg-gray-900/95 sm:-mx-8 sm:px-8 lg:-mx-10 lg:px-10">
@@ -976,7 +986,7 @@ export default function PeopleClient({
                         <option
                           key={value}
                           value={value}
-                          disabled={!isSortAvailable(value)}
+                          disabled={!isSortAvailable(value, citationsAvailable)}
                         >
                           {sortLabels[value]}
                         </option>
@@ -1105,16 +1115,9 @@ export default function PeopleClient({
                 animate={{ opacity: 1 }}
                 transition={{ delay: 0.3 }}
               >
-                <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                  <p className="text-sm text-muted" aria-live="polite">
-                    {resultSummary}
-                  </p>
-                  {hasUnavailableCitationSort && (
-                    <p className="text-xs text-muted">
-                      {ui.citationsSortUnavailable}
-                    </p>
-                  )}
-                </div>
+                <p className="text-sm text-muted" aria-live="polite">
+                  {resultSummary}
+                </p>
                 {hasPeopleFilters && (
                   <button
                     type="button"

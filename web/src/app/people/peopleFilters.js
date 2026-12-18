@@ -7,7 +7,6 @@
 
 import {
   PERSON_SUBTYPE_GROUPS,
-  SCHOLAR_CITATIONS_ENABLED,
   getPersonSubtypeLabel,
   getPersonSubtypeShortLabel,
   resolvePersonSubtype,
@@ -34,9 +33,9 @@ export const SORT_IDS = [
 ];
 
 export const DEFAULT_SORT_BY_TAB = {
-  all: "name-asc",
-  researcher: "name-asc",
-  former: "name-asc",
+  all: "most-citations",
+  researcher: "most-citations",
+  former: "most-citations",
   staff: "name-asc",
   student: "name-asc",
   visiting: "name-asc",
@@ -277,10 +276,7 @@ const getCitationCount = (person) => {
 export function sortPeople(people = [], sort = "name-asc") {
   const list = [...people];
 
-  if (
-    SCHOLAR_CITATIONS_ENABLED &&
-    (sort === "most-citations" || sort === "least-citations")
-  ) {
+  if (sort === "most-citations" || sort === "least-citations") {
     const direction = sort === "most-citations" ? -1 : 1;
     return list.sort((a, b) => {
       const diff = getCitationCount(a) - getCitationCount(b);
@@ -305,12 +301,25 @@ export function getDefaultSort(tab) {
   return DEFAULT_SORT_BY_TAB[tab] || "name-asc";
 }
 
-export function isSortAvailable(sort) {
-  return SCHOLAR_CITATIONS_ENABLED || !citationSortIds.has(sort);
+export function isCitationSort(sort) {
+  return citationSortIds.has(sort);
+}
+
+export function isSortAvailable(sort, citationsAvailable = true) {
+  return citationsAvailable !== false || !isCitationSort(sort);
 }
 
 export function isSortValid(tab, sort) {
-  return getSortValues(tab).includes(sort) && isSortAvailable(sort);
+  return getSortValues(tab).includes(sort);
+}
+
+export function resolveSort(tab, sort, { citationsAvailable = true } = {}) {
+  if (isSortValid(tab, sort) && isSortAvailable(sort, citationsAvailable)) {
+    return sort;
+  }
+
+  const fallback = getDefaultSort(tab);
+  return isSortAvailable(fallback, citationsAvailable) ? fallback : "name-asc";
 }
 
 export { getCitationCount };

@@ -42,30 +42,37 @@ const MAX_RATE_LIMIT_BACKOFF_MS = 24 * 60 * 60 * 1000; // 24 hours
  * @returns {{
  *   updatedAt: number,
  *   nextAttemptAt: number,
+ *   rateLimitedUntil: number,
  *   data: Record<string, number>
  * }}
  */
 function readCache() {
   try {
     if (!fs.existsSync(CACHE_FILE)) {
-      return { updatedAt: 0, nextAttemptAt: 0, data: {} };
+      return { updatedAt: 0, nextAttemptAt: 0, rateLimitedUntil: 0, data: {} };
     }
     const parsed = JSON.parse(fs.readFileSync(CACHE_FILE, "utf-8"));
     return {
       updatedAt: Number(parsed?.updatedAt) || 0,
       nextAttemptAt: Number(parsed?.nextAttemptAt) || 0,
+      rateLimitedUntil: Number(parsed?.rateLimitedUntil) || 0,
       data:
         parsed?.data && typeof parsed.data === "object" && !Array.isArray(parsed.data)
           ? parsed.data
           : {},
     };
   } catch {
-    return { updatedAt: 0, nextAttemptAt: 0, data: {} };
+    return { updatedAt: 0, nextAttemptAt: 0, rateLimitedUntil: 0, data: {} };
   }
 }
 
-/** @param {{ updatedAt?: number, nextAttemptAt?: number, data: Record<string, number> }} cache */
-function writeCache({ updatedAt = Date.now(), nextAttemptAt = 0, data = {} } = {}) {
+/** @param {{ updatedAt?: number, nextAttemptAt?: number, rateLimitedUntil?: number, data: Record<string, number> }} cache */
+function writeCache({
+  updatedAt = Date.now(),
+  nextAttemptAt = 0,
+  rateLimitedUntil = 0,
+  data = {},
+} = {}) {
   try {
     if (!fs.existsSync(CACHE_DIR)) fs.mkdirSync(CACHE_DIR, { recursive: true });
     fs.writeFileSync(
@@ -74,6 +81,7 @@ function writeCache({ updatedAt = Date.now(), nextAttemptAt = 0, data = {} } = {
         {
           updatedAt: Number.isFinite(Number(updatedAt)) ? Number(updatedAt) : Date.now(),
           nextAttemptAt: Number(nextAttemptAt) || 0,
+          rateLimitedUntil: Number(rateLimitedUntil) || 0,
           data,
         },
         null,
@@ -272,7 +280,7 @@ let refreshInFlight = null;
  * cache. Returns nothing; `ensureCitationCache` re-reads the cache afterwards.
  *
  * @param {string[]} toFetch
- * @param {{ updatedAt: number, nextAttemptAt: number, data: Record<string, number> }} cache
+ * @param {{ updatedAt: number, nextAttemptAt: number, rateLimitedUntil: number, data: Record<string, number> }} cache
  */
 async function refreshScholarCounts(toFetch, cache) {
   const freshData = { ...cache.data };
@@ -282,6 +290,7 @@ async function refreshScholarCounts(toFetch, cache) {
   let attempted = 0;
   let stoppedEarly = false;
   let nextAttemptAt = 0;
+  let rateLimitedUntil = 0;
   let rateLimited = false;
   const startedAt = Date.now();
 
@@ -300,10 +309,10 @@ async function refreshScholarCounts(toFetch, cache) {
 
         if (result.status === 429) {
           rateLimited = true;
-          nextAttemptAt = Math.max(
-            nextAttemptAt,
-            Date.now() + (result.retryAfterMs || DEFAULT_RATE_LIMIT_BACKOFF_MS)
-          );
+          const retryUntil =
+            Date.now() + (result.retryAfterMs || DEFAULT_RATE_LIMIT_BACKOFF_MS);
+          nextAttemptAt = Math.max(nextAttemptAt, retryUntil);
+          rateLimitedUntil = Math.max(rateLimitedUntil, retryUntil);
         } else if (nextAttemptAt === 0) {
           nextAttemptAt = Date.now() + FAILURE_RETRY_MS;
         }
@@ -338,6 +347,7 @@ async function refreshScholarCounts(toFetch, cache) {
     // becomes eligible again after `nextAttemptAt`.
     updatedAt: successes > 0 ? Date.now() : cache.updatedAt,
     nextAttemptAt,
+    rateLimitedUntil,
     data: freshData,
   });
 
@@ -397,6 +407,20 @@ async function ensureCitationCache(uniqueUrls) {
   }
 
   return readCache();
+}
+
+/**
+ * Report whether Google Scholar is currently rate-limiting refreshes. Reads
+ * the same file cache used by attachScholarCitationCounts so the frontend can
+ * show a transient error without triggering another Scholar request.
+ *
+ * @returns {{ rateLimited: boolean, retryAt: number | null }}
+ */
+export function getScholarCitationStatus() {
+  const cache = readCache();
+  const now = Date.now();
+  const retryAt = cache.rateLimitedUntil > now ? cache.rateLimitedUntil : null;
+  return { rateLimited: retryAt !== null, retryAt };
 }
 
 /**

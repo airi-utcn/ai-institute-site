@@ -305,3 +305,39 @@ export function isSortValid(tab, sort) {
 }
 
 export { getCitationCount };
+
+
+export const GRAPH_LINK_TYPES = ["projects", "publications", "teams"];
+
+const GRAPH_LINK_FIELDS = {
+  projects: "sharedProjects",
+  publications: "sharedPublications",
+  teams: "sharedTeams",
+};
+
+/**
+ * Keep links that share at least one of the enabled relationship types.
+ * Passing all types returns the original array untouched.
+ */
+export function filterGraphLinksByType(links = [], activeTypes = GRAPH_LINK_TYPES) {
+  const rawTypes = Array.isArray(activeTypes) ? activeTypes : GRAPH_LINK_TYPES;
+  const types = rawTypes.filter((type) => GRAPH_LINK_TYPES.includes(type));
+
+  if (types.length === GRAPH_LINK_TYPES.length) return links;
+  // Treat corrupt/unknown-only saved values as "all", not "none".
+  if (types.length === 0 && rawTypes.length > 0) return links;
+  if (types.length === 0) return [];
+
+  return (links || []).filter((link) =>
+    types.some((type) => (link[GRAPH_LINK_FIELDS[type]] || 0) > 0)
+  );
+}
+
+export function getGraphLinkTypeCounts(links = []) {
+  return Object.fromEntries(
+    GRAPH_LINK_TYPES.map((type) => [
+      type,
+      (links || []).filter((link) => (link[GRAPH_LINK_FIELDS[type]] || 0) > 0).length,
+    ])
+  );
+}

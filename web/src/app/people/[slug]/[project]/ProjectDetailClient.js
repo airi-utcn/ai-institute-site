@@ -115,7 +115,7 @@ export default function ProjectDetailClient({
   const phaseColors = getPhaseColorClasses(projectPhase.status);
 
   return (
-    <div className="min-h-screen bg-gray-50 dark:bg-gray-900 py-10">
+    <div className="page-shell py-10">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         {/* Back Link */}
         <div className="mb-6">
@@ -128,7 +128,7 @@ export default function ProjectDetailClient({
         </div>
 
         {/* Hero Header */}
-        <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-md border border-gray-100 dark:border-gray-700 p-8 mb-8">
+        <div className="bg-white dark:bg-gray-900 rounded-2xl shadow-md border border-gray-100 dark:border-gray-700 p-8 mb-8">
           <div className="flex flex-wrap items-center gap-3 mb-4">
             {projectPhase && (
               <span className={`text-xs px-3 py-1 rounded-full font-semibold ${phaseColors}`}>
@@ -188,14 +188,14 @@ export default function ProjectDetailClient({
           <div className="lg:col-span-2 space-y-8">
             {/* Dynamic Body Content */}
             {hasBody && (
-              <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-md border border-gray-100 dark:border-gray-700 p-8">
+              <div className="bg-white dark:bg-gray-900 rounded-2xl shadow-md border border-gray-100 dark:border-gray-700 p-8">
                 <DynamicZone blocks={bodyBlocks} />
               </div>
             )}
 
             {/* Fallback rich text if no blocks */}
             {!hasBody && project?.content && (
-              <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-md border border-gray-100 dark:border-gray-700 p-8">
+              <div className="bg-white dark:bg-gray-900 rounded-2xl shadow-md border border-gray-100 dark:border-gray-700 p-8">
                 <RichMarkdown
                   content={project.content}
                   className={markdownClassName}
@@ -205,7 +205,7 @@ export default function ProjectDetailClient({
 
             {/* Timeline */}
             {timeline.length > 0 && (
-              <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-md border border-gray-100 dark:border-gray-700 p-8">
+              <div className="bg-white dark:bg-gray-900 rounded-2xl shadow-md border border-gray-100 dark:border-gray-700 p-8">
                 <h2 className="text-xl font-bold text-gray-900 dark:text-white mb-6 flex items-center gap-2">
                   <span className="text-blue-500">📅</span> {t("projectTimeline")}
                 </h2>
@@ -232,7 +232,7 @@ export default function ProjectDetailClient({
 
             {/* Resources */}
             {resourceLinks.length > 0 && (
-              <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-md border border-gray-100 dark:border-gray-700 p-8">
+              <div className="bg-white dark:bg-gray-900 rounded-2xl shadow-md border border-gray-100 dark:border-gray-700 p-8">
                 <h2 className="text-xl font-bold text-gray-900 dark:text-white mb-4 flex items-center gap-2">
                   <span className="text-purple-500">💾</span> {t("resources")}
                 </h2>
@@ -260,7 +260,7 @@ export default function ProjectDetailClient({
 
             {/* Related Publications */}
             {publicationsList.length > 0 && (
-              <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-md border border-gray-100 dark:border-gray-700 p-8">
+              <div className="bg-white dark:bg-gray-900 rounded-2xl shadow-md border border-gray-100 dark:border-gray-700 p-8">
                 <h2 className="text-xl font-bold text-gray-900 dark:text-white mb-4 flex items-center gap-2">
                   <span className="text-green-500">📄</span> {t("relatedPublications")}
                 </h2>
@@ -298,7 +298,7 @@ export default function ProjectDetailClient({
           <div className="space-y-6">
             {/* Quick Links Card */}
             {(officialWebsiteUrl || documentationUrl) && (
-              <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-md border border-gray-100 dark:border-gray-700 p-6">
+              <div className="bg-white dark:bg-gray-900 rounded-2xl shadow-md border border-gray-100 dark:border-gray-700 p-6">
                 <h3 className="text-sm font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400 mb-4">
                   Quick Links
                 </h3>
@@ -331,7 +331,7 @@ export default function ProjectDetailClient({
 
             {/* Team Members */}
             {teamMembers.length > 0 && (
-              <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-md border border-gray-100 dark:border-gray-700 p-6">
+              <div className="bg-white dark:bg-gray-900 rounded-2xl shadow-md border border-gray-100 dark:border-gray-700 p-6">
                 <h3 className="text-lg font-bold text-gray-900 dark:text-white mb-4">{t("projectTeam")}</h3>
 
                 {/* Leads first */}
@@ -397,7 +397,7 @@ export default function ProjectDetailClient({
 
             {/* Partners */}
             {partnersList.length > 0 && (
-              <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-md border border-gray-100 dark:border-gray-700 p-6">
+              <div className="bg-white dark:bg-gray-900 rounded-2xl shadow-md border border-gray-100 dark:border-gray-700 p-6">
                 <h3 className="text-lg font-bold text-gray-900 dark:text-white mb-4">{t("partners")}</h3>
                 <div className="space-y-3">
                   {partnersList.map((partner, idx) => {
@@ -450,7 +450,7 @@ export default function ProjectDetailClient({
 
             {/* Themes & Domains */}
             {(themesList.length > 0 || domainList.length > 0) && (
-              <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-md border border-gray-100 dark:border-gray-700 p-6 space-y-4">
+              <div className="bg-white dark:bg-gray-900 rounded-2xl shadow-md border border-gray-100 dark:border-gray-700 p-6 space-y-4">
                 {themesList.length > 0 && (
                   <div>
                     <h3 className="text-sm font-bold text-gray-900 dark:text-white mb-3">{t("themes")}</h3>

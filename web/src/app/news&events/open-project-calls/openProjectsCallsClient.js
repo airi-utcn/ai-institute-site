@@ -6,7 +6,7 @@ export default function OpenProjectsCallsClient({ pageData }) {
   const comingSoon = pageData?.openCallsComingSoon || "Coming soon — check back for open calls!";
 
   return (
-    <div className="max-w-6xl mx-auto p-6 bg-white dark:bg-gray-950 text-black dark:text-white rounded-lg shadow-lg border border-gray-100 dark:border-gray-800">
+    <div className="max-w-6xl mx-auto p-6 bg-white dark:bg-gray-900 text-black dark:text-white rounded-lg shadow-lg border border-gray-100 dark:border-gray-800">
       <h1 className="text-4xl font-extrabold text-center mb-8 text-primary-600 dark:text-accent-400 animate-slide-down">
         {title}
       </h1>

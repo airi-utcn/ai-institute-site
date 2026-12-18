@@ -241,7 +241,7 @@ export default function LaboratoryDetailClient({
   );
 
   return (
-    <div className="min-h-screen bg-white dark:bg-[#0a0a0a] text-gray-900 dark:text-gray-100">
+    <div className="page-shell">
       <HeroHeader
         image={lab.heroImage || lab.videoPoster?.url}
         srcSet={lab.heroImageSrcSet || lab.videoPoster?.srcSet}
@@ -303,7 +303,7 @@ export default function LaboratoryDetailClient({
       </HeroHeader>
 
       {/* Navigation tabs */}
-      <div className="border-b border-gray-200 dark:border-gray-800 bg-white dark:bg-[#0a0a0a]">
+      <div className="border-b border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
           <TabList
             label="Laboratory sections"
@@ -367,7 +367,6 @@ export default function LaboratoryDetailClient({
                     focalPoint={lab.focalPoint}
                     aspectRatio="aspect-video"
                     className="max-h-[500px]"
-                    priority
                     fallback={<FaFlask className="w-10 h-10 opacity-40" aria-hidden="true" />}
                     fallbackClassName="bg-gradient-to-br from-blue-50 to-indigo-100 dark:from-blue-950/30 dark:to-indigo-900/20 text-blue-400"
                   />

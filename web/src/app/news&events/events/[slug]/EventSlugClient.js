@@ -50,7 +50,7 @@ export default function EventSlugClient({ event, pageData, shareUrl }) {
     "prose prose-lg prose-blue dark:prose-invert max-w-none text-gray-700 dark:text-gray-300";
 
   return (
-    <div className="min-h-screen bg-white dark:bg-gray-950">
+    <div className="page-shell">
       <HeroHeader
         image={event.image}
         srcSet={event.imageSrcSet}

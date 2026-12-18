@@ -5,11 +5,9 @@ import { usePathname, useRouter } from "next/navigation";
 import Link from 'next/link';
 import Image from 'next/image';
 import { FaBars, FaTimes, FaSearch, FaRss } from 'react-icons/fa';
-import LogoLight from '../../public/media/Logos/LogoLight.svg';
-import LogoDark from '../../public/media/Logos/LogoDark.svg';
 import EUT_Logo from '../../public/media/Logos/EUT_WideLogo.png';
 import LanguageSwitcher from "./LanguageSwitcher";
-import { useTheme } from "@/components/ThemeProvider";
+import ThemeLogo from "./ThemeLogo";
 import { useGlobalData } from "@/context/LocaleContext";
 
 import {
@@ -193,7 +191,7 @@ function DesktopDropdown({ link, open, setOpen, items, alignRight = false, activ
         ref={menuRef}
         className={`absolute ${alignRight ? 'right-0' : 'left-0'} top-full z-50 ${open ? 'block' : 'hidden'} max-h-[70vh] overflow-auto min-w-56 pt-1`}
       >
-        <div className="rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-950 shadow-lg overflow-hidden">
+        <div className="rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 shadow-lg overflow-hidden">
           <ul className="py-1">
             {items.map((item, index) => (
               <li key={item.href}>
@@ -218,7 +216,6 @@ function DesktopDropdown({ link, open, setOpen, items, alignRight = false, activ
 export default function Navbar({ navbarData: customNavbarData }) {
   const [isOpen, setIsOpen] = useState(false);
   const router = useRouter();
-  const { isDark } = useTheme();
 
   const globalData = useGlobalData();
   const nav = customNavbarData || globalData?.navbar || {};
@@ -472,7 +469,7 @@ export default function Navbar({ navbarData: customNavbarData }) {
             open ? 'visible max-h-[1000px] opacity-100' : 'invisible max-h-0 opacity-0'
           }`}
         >
-          <ul className="mt-1 rounded-lg border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-950 divide-y divide-gray-100 dark:divide-gray-800 overflow-hidden">
+          <ul className="mt-1 rounded-lg border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 divide-y divide-gray-100 dark:divide-gray-800 overflow-hidden">
             {items.map((item) => (
               <li key={item.href}>
                 <Link
@@ -504,12 +501,11 @@ export default function Navbar({ navbarData: customNavbarData }) {
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 flex justify-between items-center h-16">
         <div className="flex items-center">
           <Link href="/" aria-label="Home" className="flex items-center gap-3 lg:gap-5">
-            <Image
-              src={isDark ? LogoDark : LogoLight}
+            <ThemeLogo
               alt="AIRI Logo"
               width={144}
               height={40}
-              priority
+              eager
               className="h-auto w-36 object-cover md:h-7 md:w-24 lg:h-10 lg:w-36"
             />
           </Link>
@@ -519,7 +515,7 @@ export default function Navbar({ navbarData: customNavbarData }) {
               alt="EUT+ Logo"
               width={130}
               height={26}
-              priority
+              loading="eager"
               className="h-auto w-auto md:h-7 lg:h-8 lg:max-h-9 object-contain"
             />
           </Link>
@@ -647,7 +643,7 @@ export default function Navbar({ navbarData: customNavbarData }) {
         <ul
           id="mobile-navigation-menu"
           ref={mobileMenuRef}
-          className="md:hidden flex max-h-[calc(100vh-4rem)] flex-col overflow-y-auto border-t border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-950 py-2"
+          className="md:hidden flex max-h-[calc(100vh-4rem)] flex-col overflow-y-auto border-t border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 py-2"
         >
           {/* Mobile search bar */}
           <li className="px-4 py-2 mb-2" ref={mobileSearchRef}>

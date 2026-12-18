@@ -85,3 +85,59 @@ export function LoadingState({ message = "Loading…", className = "" }) {
     </div>
   );
 }
+
+export function Skeleton({ className = "" }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={`block animate-pulse rounded-lg bg-gray-200/80 dark:bg-gray-800 ${className}`.trim()}
+    />
+  );
+}
+
+/**
+ * Shared route-level skeleton for catalog and directory pages. Keeping the
+ * silhouette close to the real page avoids a blank viewport during navigation
+ * and prevents the layout from jumping when content arrives.
+ */
+export function CatalogLoading({
+  label = "Loading…",
+  cards = 6,
+  columns = "sm:grid-cols-2 lg:grid-cols-3",
+}) {
+  return (
+    <div className="page-shell" aria-busy="true">
+      <span className="sr-only" role="status">
+        {label}
+      </span>
+      <div className="page-container">
+        <div className="content-wrapper content-padding">
+          <div className="mb-8 space-y-4">
+            <Skeleton className="h-9 w-64 max-w-full" />
+            <Skeleton className="h-5 w-full max-w-2xl" />
+          </div>
+
+          <div className="mb-8 flex flex-col gap-3 sm:flex-row">
+            <Skeleton className="h-11 flex-1" />
+            <Skeleton className="h-11 w-full sm:w-44" />
+            <Skeleton className="h-11 w-full sm:w-28" />
+          </div>
+
+          <div className={`grid grid-cols-1 gap-6 ${columns}`}>
+            {Array.from({ length: cards }).map((_, index) => (
+              <div
+                key={index}
+                className="rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-gray-900"
+              >
+                <Skeleton className="aspect-video w-full rounded-xl" />
+                <Skeleton className="mt-4 h-5 w-4/5" />
+                <Skeleton className="mt-2 h-4 w-3/5" />
+                <Skeleton className="mt-4 h-4 w-full" />
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

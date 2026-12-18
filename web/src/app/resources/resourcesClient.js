@@ -63,7 +63,7 @@ function ResourceCard({ resource }) {
   return (
     <motion.article
       variants={itemVariants}
-      className="group relative flex flex-col h-full min-h-[320px] rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-950 p-7 shadow-sm hover:shadow-lg hover:border-blue-300 dark:hover:border-blue-700 transition-all duration-300 focus-within:ring-2 focus-within:ring-primary-500 focus-within:ring-offset-2 dark:focus-within:ring-offset-gray-950"
+      className="group relative flex flex-col h-full min-h-[320px] rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-7 shadow-sm hover:shadow-lg hover:border-blue-300 dark:hover:border-blue-700 transition-all duration-300 focus-within:ring-2 focus-within:ring-primary-500 focus-within:ring-offset-2 dark:focus-within:ring-offset-gray-950"
     >
       {/* Featured badge */}
       {resource.featured && (
@@ -204,8 +204,8 @@ export default function ResourcesClient({ resources = [], pageData }) {
     .replace("{total}", resources.length);
 
   return (
-    <div className="min-h-screen bg-gray-50 dark:bg-gray-900 py-12">
-      <div className="container max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+    <div className="page-shell py-12">
+      <div className="page-frame">
         {/* Header */}
         <motion.div
           initial={false}
@@ -227,7 +227,7 @@ export default function ResourcesClient({ resources = [], pageData }) {
           initial={false}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.1 }}
-          className="bg-white dark:bg-gray-950 rounded-xl border border-gray-200 dark:border-gray-800 p-5 mb-10 shadow-sm"
+          className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-800 p-5 mb-10 shadow-sm"
         >
           <div className="flex flex-col sm:flex-row gap-4">
             {/* Search */}
@@ -238,7 +238,7 @@ export default function ResourcesClient({ resources = [], pageData }) {
                 onChange={(e) => setSearchQuery(e.target.value)}
                 aria-label={searchPlaceholder || "Search resources"}
                 placeholder={searchPlaceholder}
-                className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 px-4 py-3 text-base focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 px-4 py-3 text-base focus:ring-2 focus:ring-primary-500 focus:border-transparent"
               />
             </div>
 

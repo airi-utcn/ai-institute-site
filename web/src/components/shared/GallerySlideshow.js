@@ -119,7 +119,7 @@ export default function GallerySlideshow({ images = [], alt = 'Gallery image' })
           )}
         </div>
         {items[currentIndex].caption && (
-          <p className="px-3 py-2 text-sm text-center text-gray-500 dark:text-gray-400 bg-white dark:bg-gray-950/50">
+          <p className="px-3 py-2 text-sm text-center text-gray-500 dark:text-gray-400 bg-white dark:bg-gray-900/50">
             {items[currentIndex].caption}
           </p>
         )}

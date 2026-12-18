@@ -175,7 +175,7 @@ export default function DepartmentDetailClient({
   const aboutMarkdown = department.rawDescription || department.description;
 
   return (
-    <div className="min-h-screen bg-white dark:bg-[#0a0a0a] text-gray-900 dark:text-gray-100">
+    <div className="page-shell">
       <HeroHeader
         image={department.heroImage || undefined}
         srcSet={department.heroImageSrcSet || undefined}
@@ -226,7 +226,7 @@ export default function DepartmentDetailClient({
       </HeroHeader>
 
       {/* Navigation tabs */}
-      <div className="border-b border-gray-200 dark:border-gray-800 bg-white dark:bg-[#0a0a0a]">
+      <div className="border-b border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
           <TabList
             label="Department sections"

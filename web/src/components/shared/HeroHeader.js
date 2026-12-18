@@ -28,8 +28,8 @@ export default function HeroHeader({
   className = '',
   contentClassName = 'max-w-6xl mx-auto px-4 sm:px-6 lg:px-8',
   imageClassName = '',
-  backgroundClassName = 'bg-gradient-to-b from-blue-50/50 via-white to-white dark:from-gray-900/40 dark:via-[#0a0a0a] dark:to-[#0a0a0a]',
-  overlayClassName = 'bg-gradient-to-b from-white/30 via-white/75 to-white dark:from-gray-950/40 dark:via-gray-950/80 dark:to-[#0a0a0a]',
+  backgroundClassName = 'bg-gradient-to-b from-primary-50/60 via-gray-50 to-gray-50 dark:from-gray-900/50 dark:via-gray-950 dark:to-gray-950',
+  overlayClassName = 'bg-gradient-to-b from-gray-50/30 via-gray-50/75 to-gray-50 dark:from-gray-950/40 dark:via-gray-950/80 dark:to-gray-950',
   priority = false,
 }) {
   const hasImage = Boolean(image);
@@ -61,7 +61,7 @@ export default function HeroHeader({
                   src={image}
                   srcSet={srcSet || undefined}
                   alt=""
-                  loading={imageLoading}
+                  loading="lazy"
                   fetchPriority="low"
                   decoding="async"
                   className="w-full h-full object-cover blur-2xl scale-110 opacity-40 dark:opacity-30"

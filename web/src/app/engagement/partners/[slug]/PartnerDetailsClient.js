@@ -24,13 +24,13 @@ export default function PartnerDetailsClient({ partner }) {
   const markdownClassName = 'prose prose-lg prose-blue dark:prose-invert max-w-none text-gray-700 dark:text-gray-300';
 
   return (
-    <div className="min-h-screen bg-white dark:bg-[#0a0a0a]">
+    <div className="page-shell">
       {/* Subtle Atmospheric Top Border/Hero */}
       {partner.heroImage && (
         <div className="w-full h-32 md:h-48 xl:h-64 relative overflow-hidden">
           <img src={partner.heroImage} srcSet={partner.heroImageSrcSet || undefined} sizes="100vw" alt={partner.heroImageAlt || partner.name} loading="eager" decoding="async" onError={(event) => { event.currentTarget.style.display = 'none'; }} className="absolute inset-0 w-full h-full object-cover" />
-          <div className="absolute inset-0 bg-white/60 dark:bg-[#0a0a0a]/60 backdrop-blur-md" />
-          <div className="absolute inset-0 bg-gradient-to-b from-transparent to-white dark:to-[#0a0a0a]" />
+          <div className="absolute inset-0 bg-white/60 dark:bg-gray-950/60 backdrop-blur-md" />
+          <div className="absolute inset-0 bg-gradient-to-b from-transparent to-gray-50 dark:to-gray-950" />
         </div>
       )}
 
@@ -52,7 +52,7 @@ export default function PartnerDetailsClient({ partner }) {
           <div className="lg:col-span-4 space-y-8">
             <div className="space-y-6">
               {partner.logo ? (
-                <div className={`w-24 h-24 sm:w-32 sm:h-32 rounded-2xl bg-gray-50 dark:bg-[#141414] border-2 p-4 flex items-center justify-center shadow-sm ${roleConfig.cardBorder}`}>
+                <div className={`w-24 h-24 sm:w-32 sm:h-32 rounded-2xl bg-white dark:bg-gray-900 border-2 p-4 flex items-center justify-center shadow-sm ${roleConfig.cardBorder}`}>
                   <img
                     src={partner.logo}
                     alt={partner.logoAlt || `${partner.name} Logo`}
@@ -240,7 +240,7 @@ export default function PartnerDetailsClient({ partner }) {
                         <Link
                           key={projectSlug || idx}
                           href={`/research/projects/${encodeURIComponent(projectSlug)}`}
-                          className="group p-5 rounded-2xl border border-gray-100 dark:border-gray-800/60 hover:border-gray-400 dark:hover:border-gray-600 transition-all bg-gray-50/50 dark:bg-[#0a0a0a] flex flex-col justify-between"
+                          className="group p-5 rounded-2xl border border-gray-100 dark:border-gray-800/60 hover:border-gray-400 dark:hover:border-gray-600 transition-all bg-gray-50/50 dark:bg-gray-900 flex flex-col justify-between"
                         >
                           <div>
                             <div className="flex items-start justify-between gap-2 mb-2">

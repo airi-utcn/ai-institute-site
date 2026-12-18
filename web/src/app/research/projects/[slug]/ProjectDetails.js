@@ -277,7 +277,7 @@ function InfoCard({ icon: Icon, label, value, href, color = 'blue' }) {
   const textClass = colorClasses[color]?.split(' ').slice(2).join(' ') || colorClasses.blue.split(' ').slice(2).join(' ');
   
   const content = (
-    <div className="h-full bg-white dark:bg-gray-800 rounded-xl shadow-md p-4 flex items-center gap-3">
+    <div className="h-full bg-white dark:bg-gray-900 rounded-xl shadow-md p-4 flex items-center gap-3">
       <div className={`p-2 ${bgClass} rounded-lg`}>
         <Icon className={`w-5 h-5 ${textClass}`} />
       </div>
@@ -327,7 +327,7 @@ function ResourceCard({ resource, t }) {
   return (
     <motion.article
       variants={itemVariants}
-      className="group relative flex flex-col h-full rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-950 p-6 shadow-sm hover:shadow-lg hover:border-blue-300 dark:hover:border-blue-700 transition-all duration-300 focus-within:ring-2 focus-within:ring-primary-500 focus-within:ring-offset-2 dark:focus-within:ring-offset-gray-950"
+      className="group relative flex flex-col h-full rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-6 shadow-sm hover:shadow-lg hover:border-blue-300 dark:hover:border-blue-700 transition-all duration-300 focus-within:ring-2 focus-within:ring-primary-500 focus-within:ring-offset-2 dark:focus-within:ring-offset-gray-950"
     >
       {/* Header with icon and category */}
       <div className="flex items-start justify-between mb-4">
@@ -376,7 +376,7 @@ function NewsCard({ item, t }) {
   return (
     <motion.article
       variants={itemVariants}
-      className="group relative flex flex-col h-full overflow-hidden rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-950 shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-300 focus-within:ring-2 focus-within:ring-primary-500 focus-within:ring-offset-2 dark:focus-within:ring-offset-gray-950"
+      className="group relative flex flex-col h-full overflow-hidden rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-300 focus-within:ring-2 focus-within:ring-primary-500 focus-within:ring-offset-2 dark:focus-within:ring-offset-gray-950"
     >
       <div className="relative h-52 bg-gray-100 dark:bg-gray-800 overflow-hidden">
         {item.image ? (
@@ -458,7 +458,7 @@ function EventCard({ item, t }) {
   return (
     <motion.article
       variants={itemVariants}
-      className="group relative flex flex-col h-full overflow-hidden rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-950 shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-300 focus-within:ring-2 focus-within:ring-primary-500 focus-within:ring-offset-2 dark:focus-within:ring-offset-gray-950"
+      className="group relative flex flex-col h-full overflow-hidden rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-300 focus-within:ring-2 focus-within:ring-primary-500 focus-within:ring-offset-2 dark:focus-within:ring-offset-gray-950"
     >
       <div className="relative h-52 bg-gray-100 dark:bg-gray-800 overflow-hidden">
         {item.image ? (
@@ -624,7 +624,7 @@ export default function ProjectDetails({ project, pageData }) {
       initial={false}
       animate="visible"
       variants={containerVariants}
-      className="min-h-screen bg-gray-50 dark:bg-gray-900"
+      className="page-shell"
     >
       {/* Hero Section */}
       <HeroHeader
@@ -634,8 +634,8 @@ export default function ProjectDetails({ project, pageData }) {
         width={project.heroImageWidth}
         height={project.heroImageHeight}
         priority
-        backgroundClassName="bg-gradient-to-b from-blue-50/50 via-gray-50 to-gray-50 dark:from-gray-900/40 dark:via-gray-900 dark:to-gray-900"
-        overlayClassName="bg-gradient-to-b from-white/30 via-white/80 to-gray-50 dark:from-gray-950/40 dark:via-gray-950/80 dark:to-gray-900"
+        backgroundClassName="bg-gradient-to-b from-primary-50/60 via-gray-50 to-gray-50 dark:from-gray-900/50 dark:via-gray-950 dark:to-gray-950"
+        overlayClassName="bg-gradient-to-b from-gray-50/30 via-gray-50/80 to-gray-50 dark:from-gray-950/40 dark:via-gray-950/80 dark:to-gray-950"
         className="pt-10 pb-12 md:pt-14 md:pb-16"
         contentClassName="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8"
       >
@@ -750,7 +750,7 @@ export default function ProjectDetails({ project, pageData }) {
               {/* Project Phase */}
               <motion.div
                 variants={itemVariants}
-                className="bg-white dark:bg-gray-800 rounded-xl shadow-md p-6"
+                className="bg-white dark:bg-gray-900 rounded-xl shadow-md p-6"
               >
                 <div className="flex flex-wrap items-center justify-between gap-4 mb-5">
                   <h2 className="text-xl font-bold text-gray-900 dark:text-white flex items-center gap-2">
@@ -797,7 +797,7 @@ export default function ProjectDetails({ project, pageData }) {
               {project.abstract && (
                 <motion.div
                   variants={itemVariants}
-                  className="bg-white dark:bg-gray-800 rounded-xl shadow-md p-6"
+                  className="bg-white dark:bg-gray-900 rounded-xl shadow-md p-6"
                 >
                   <h2 className="text-xl font-bold text-gray-900 dark:text-white mb-4 flex items-center gap-2">
                     <FaLightbulb className="text-yellow-500" />
@@ -813,7 +813,7 @@ export default function ProjectDetails({ project, pageData }) {
               {project.body && project.body.length > 0 && (
                 <motion.div
                   variants={itemVariants}
-                  className="bg-white dark:bg-gray-800 rounded-xl shadow-md p-6"
+                  className="bg-white dark:bg-gray-900 rounded-xl shadow-md p-6"
                 >
                   <DynamicZone blocks={project.body} />
                 </motion.div>
@@ -823,7 +823,7 @@ export default function ProjectDetails({ project, pageData }) {
               {project.domains && project.domains.length > 0 && (
                 <motion.div
                   variants={itemVariants}
-                  className="bg-white dark:bg-gray-800 rounded-xl shadow-md p-6"
+                  className="bg-white dark:bg-gray-900 rounded-xl shadow-md p-6"
                 >
                   <h2 className="text-xl font-bold text-gray-900 dark:text-white mb-4">
                     {t("researchDomains")}
@@ -895,7 +895,7 @@ export default function ProjectDetails({ project, pageData }) {
                       <motion.div
                         key={person.slug || person.name}
                         variants={itemVariants}
-                        className="bg-white dark:bg-gray-800 rounded-xl shadow-sm hover:shadow-md transition-all duration-300 p-4"
+                        className="bg-white dark:bg-gray-900 rounded-xl shadow-sm hover:shadow-md transition-all duration-300 p-4"
                       >
                         <Link href={person.slug ? `/people/${encodeURIComponent(person.slug)}` : '/people'} className="block text-center group">
                           <PersonAvatar
@@ -1034,7 +1034,7 @@ export default function ProjectDetails({ project, pageData }) {
                     >
                       <motion.div
                         variants={itemVariants}
-                        className="bg-white dark:bg-gray-800 rounded-xl shadow-md p-6 hover:shadow-lg transition h-full flex flex-col"
+                        className="bg-white dark:bg-gray-900 rounded-xl shadow-md p-6 hover:shadow-lg transition h-full flex flex-col"
                       >
                         <h2 className="text-xl font-bold text-gray-900 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-400 mb-2">
                           {result.title}
@@ -1220,7 +1220,7 @@ export default function ProjectDetails({ project, pageData }) {
                             const Icon = getIcon(entry.type);
                             
                             return (
-                              <div key={index} className="flex items-start gap-3 p-4 rounded-lg bg-white dark:bg-gray-800 shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow">
+                              <div key={index} className="flex items-start gap-3 p-4 rounded-lg bg-white dark:bg-gray-900 shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow">
                                 <div className="mt-1 flex-shrink-0">
                                   <Icon className={`w-5 h-5 ${getIconColor(entry.type)}`} />
                                 </div>
@@ -1248,7 +1248,7 @@ export default function ProjectDetails({ project, pageData }) {
                     {project.contactInfo.generalInfo && (
                       <motion.div
                         variants={itemVariants}
-                        className="bg-white dark:bg-gray-800 rounded-xl shadow-md p-6 border border-gray-200 dark:border-gray-700"
+                        className="bg-white dark:bg-gray-900 rounded-xl shadow-md p-6 border border-gray-200 dark:border-gray-700"
                       >
                         <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">
                           {t('generalSupport')}

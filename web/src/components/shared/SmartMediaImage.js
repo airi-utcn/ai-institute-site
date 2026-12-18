@@ -144,7 +144,8 @@ export default function SmartMediaImage({
             src={srcUrl}
             alt=""
             className="w-full h-full object-cover blur-2xl opacity-50 dark:opacity-40 scale-110"
-            loading={priority ? 'eager' : 'lazy'}
+            loading="lazy"
+            fetchPriority="low"
             decoding="async"
           />
           <div className="absolute inset-0 bg-black/10 dark:bg-black/35 backdrop-blur-[1px]" />

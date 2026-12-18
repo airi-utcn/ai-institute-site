@@ -42,7 +42,7 @@ function FeatureCard({ icon: Icon, title, desc, href }) {
   const content = (
     <motion.div
       variants={itemVariants}
-      className={`bg-white dark:bg-gray-800 rounded-xl shadow-md p-5 ${href ? 'hover:shadow-lg cursor-pointer group' : ''} transition-all duration-300`}
+      className={`bg-white dark:bg-gray-900 rounded-xl shadow-md p-5 ${href ? 'hover:shadow-lg cursor-pointer group' : ''} transition-all duration-300`}
     >
       <div className="flex items-start gap-4">
         {Icon && (
@@ -80,7 +80,7 @@ function FeatureCard({ icon: Icon, title, desc, href }) {
 
 function SectionCard({ title, children }) {
   return (
-    <motion.div variants={itemVariants} className="bg-white dark:bg-gray-800 rounded-xl shadow-md p-6">
+    <motion.div variants={itemVariants} className="bg-white dark:bg-gray-900 rounded-xl shadow-md p-6">
       <h2 className="text-xl font-bold text-gray-900 dark:text-white mb-4">{title}</h2>
       {children}
     </motion.div>
@@ -244,7 +244,7 @@ function IndustryContent({
                     onChange={(e) => setQuery(e.target.value)}
                     aria-label={searchPlaceholder || 'Search industry projects'}
                     placeholder={searchPlaceholder || 'Search industry projects...'}
-                    className="w-full pl-10 pr-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                    className="w-full pl-10 pr-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-white text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                   />
                   {query && (
                     <button
@@ -261,7 +261,7 @@ function IndustryContent({
                   value={domainFilter}
                   onChange={(e) => setDomainFilter(e.target.value)}
                   aria-label={allDomainsLabel || 'Filter projects by domain'}
-                  className="px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white text-sm focus:ring-2 focus:ring-blue-500"
+                  className="px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-white text-sm focus:ring-2 focus:ring-blue-500"
                 >
                   <option value="">{allDomainsLabel || 'All domains'}</option>
                   {domainOptions.map(d => (
@@ -277,7 +277,7 @@ function IndustryContent({
                     <motion.div
                       key={p.slug || i}
                       variants={itemVariants}
-                      className="bg-white dark:bg-gray-800 rounded-xl shadow-md p-5 flex flex-col justify-between hover:shadow-lg transition-shadow"
+                      className="bg-white dark:bg-gray-900 rounded-xl shadow-md p-5 flex flex-col justify-between hover:shadow-lg transition-shadow"
                     >
                       <div>
                         <div className="flex flex-wrap gap-1.5 mb-2">
@@ -324,7 +324,7 @@ function IndustryContent({
                   ))}
                 </div>
               ) : (
-                <div className="text-center py-12 bg-white dark:bg-gray-800 rounded-xl">
+                <div className="text-center py-12 bg-white dark:bg-gray-900 rounded-xl">
                   <p className="text-gray-500 dark:text-gray-400">{noProjectsLabel || 'No industry projects found.'}</p>
                   {(query || domainFilter) && (
                     <button
@@ -418,7 +418,7 @@ function PartnerCard({
   return (
     <motion.article
       variants={itemVariants}
-      className={`group relative flex flex-col overflow-hidden rounded-3xl border-2 ${roleConfig.cardBorder} bg-white p-6 transition-all duration-300 hover:-translate-y-1 hover:shadow-xl focus-within:ring-2 focus-within:ring-primary-500 focus-within:ring-offset-2 dark:bg-[#0a0a0a] dark:focus-within:ring-offset-gray-950 sm:p-8 ${
+      className={`group relative flex flex-col overflow-hidden rounded-3xl border-2 ${roleConfig.cardBorder} bg-white p-6 transition-all duration-300 hover:-translate-y-1 hover:shadow-xl focus-within:ring-2 focus-within:ring-primary-500 focus-within:ring-offset-2 dark:bg-gray-900 dark:focus-within:ring-offset-gray-950 sm:p-8 ${
         isProminent ? 'shadow-md dark:shadow-sky-950/20' : ''
       }`}
     >
@@ -700,7 +700,7 @@ function PartnersContent({
       {/* hero header card */}
       <motion.section
         variants={itemVariants}
-        className="relative overflow-hidden rounded-3xl bg-[#0a0a0a] text-white dark:bg-white dark:text-[#0a0a0a] py-10 px-8 lg:px-12 flex flex-col md:flex-row md:items-center justify-between gap-10"
+        className="relative overflow-hidden rounded-3xl bg-gray-950 text-white dark:bg-white dark:text-gray-950 py-10 px-8 lg:px-12 flex flex-col md:flex-row md:items-center justify-between gap-10"
       >
         <div className="absolute top-0 right-0 w-[30rem] h-[30rem] bg-white/5 dark:bg-black/5 rounded-full blur-3xl -translate-y-1/2 translate-x-1/3" />
 
@@ -745,7 +745,7 @@ function PartnersContent({
       <motion.div variants={itemVariants} className="flex flex-col sm:flex-row items-center justify-between gap-4">
         <TabList
           label="Partner Directory View"
-          className="inline-flex p-1.5 rounded-2xl bg-white dark:bg-[#0a0a0a] border border-gray-200 dark:border-gray-800 shadow-sm"
+          className="inline-flex p-1.5 rounded-2xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 shadow-sm"
         >
           <TabButton
             variant="uppercase"
@@ -783,7 +783,7 @@ function PartnersContent({
               onChange={(event) => setSearchQuery(event.target.value)}
               aria-label={searchPlaceholder || 'Search by partner, country, or project'}
               placeholder={searchPlaceholder || 'Search by partner, country, project'}
-              className="w-full h-12 rounded-xl bg-white pl-11 pr-4 text-sm text-gray-900 border-none shadow-sm focus:ring-2 focus:ring-black dark:focus:ring-white dark:bg-[#0a0a0a] dark:text-white transition-shadow"
+              className="w-full h-12 rounded-xl bg-white pl-11 pr-4 text-sm text-gray-900 border-none shadow-sm focus:ring-2 focus:ring-black dark:focus:ring-white dark:bg-gray-900 dark:text-white transition-shadow"
             />
           </div>
 
@@ -792,7 +792,7 @@ function PartnersContent({
             value={countryFilter}
             onChange={(event) => setCountryFilter(event.target.value)}
             aria-label={allCountries || 'Filter by country'}
-            className="h-12 rounded-xl bg-white px-4 text-sm text-gray-900 border-none shadow-sm focus:ring-2 focus:ring-black dark:focus:ring-white dark:bg-[#0a0a0a] dark:text-white transition-shadow cursor-pointer min-w-[170px]"
+            className="h-12 rounded-xl bg-white px-4 text-sm text-gray-900 border-none shadow-sm focus:ring-2 focus:ring-black dark:focus:ring-white dark:bg-gray-900 dark:text-white transition-shadow cursor-pointer min-w-[170px]"
           >
             <option value="">{allCountries || 'All countries'}</option>
             {countryOptions.map((country) => (
@@ -808,7 +808,7 @@ function PartnersContent({
               value={roleFilter}
               onChange={(event) => setRoleFilter(event.target.value)}
               aria-label={allRoles || 'Filter by role'}
-              className="h-12 rounded-xl bg-white px-4 text-sm text-gray-900 border-none shadow-sm focus:ring-2 focus:ring-black dark:focus:ring-white dark:bg-[#0a0a0a] dark:text-white transition-shadow cursor-pointer min-w-[150px]"
+              className="h-12 rounded-xl bg-white px-4 text-sm text-gray-900 border-none shadow-sm focus:ring-2 focus:ring-black dark:focus:ring-white dark:bg-gray-900 dark:text-white transition-shadow cursor-pointer min-w-[150px]"
             >
               <option value="">{allRoles || 'All tiers'}</option>
               {(PARTNER_ROLES || []).map((r) => (
@@ -905,7 +905,7 @@ function PartnersContent({
         <div className="space-y-6">
           {/* informative banner explaining past collaborations */}
           <div className="p-6 rounded-3xl bg-gray-100 dark:bg-[#121212] border border-gray-200 dark:border-gray-800 flex items-start gap-4">
-            <div className="p-3 rounded-2xl bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-300 shadow-sm shrink-0">
+            <div className="p-3 rounded-2xl bg-white dark:bg-gray-900 text-gray-600 dark:text-gray-300 shadow-sm shrink-0">
               <FaHistory className="w-5 h-5" />
             </div>
             <div>
@@ -1003,15 +1003,15 @@ export default function EngagementClient({ projects = [], partners = [], Collabo
       initial={false}
       animate="visible"
       variants={containerVariants}
-      className="min-h-screen bg-gray-50 dark:bg-gray-900"
+      className="page-shell"
     >
       {/* Hero */}
-      <div className="bg-gradient-to-r from-blue-600 to-blue-800 text-white">
+      <div className="bg-gradient-to-r from-primary-600 to-primary-800 text-white">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
           <motion.h1 variants={itemVariants} className="text-3xl md:text-4xl font-bold mb-2">
             {heroTitle}
           </motion.h1>
-          <motion.p variants={itemVariants} className="text-xl text-blue-100">
+          <motion.p variants={itemVariants} className="text-xl text-primary-100">
             {heroSubtitle}
           </motion.p>
         </div>
@@ -1022,7 +1022,7 @@ export default function EngagementClient({ projects = [], partners = [], Collabo
         {/* Main Tabs */}
         <motion.div
           variants={itemVariants}
-          className="flex flex-wrap gap-2 mb-8 -mt-12 relative z-10 bg-white dark:bg-gray-800 rounded-xl shadow-lg p-4"
+          className="flex flex-wrap gap-2 mb-8 -mt-12 relative z-10 bg-white dark:bg-gray-900 rounded-xl shadow-lg p-4"
         >
           <TabList label="Engagement sections" className="flex flex-wrap gap-2">
             {MAIN_TABS.map(tab => (

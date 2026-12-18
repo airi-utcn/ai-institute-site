@@ -21,7 +21,7 @@ const VARIANTS = {
     countInactive: "bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400",
   },
   segmented: {
-    base: "flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-gray-900",
+    base: "flex shrink-0 items-center gap-1.5 rounded-lg px-2 py-2 text-sm font-semibold transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-gray-900",
     active: "bg-white text-gray-900 shadow-sm dark:bg-gray-800 dark:text-white",
     inactive: "text-gray-600 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white",
     countActive: "bg-primary-50 text-primary-700 dark:bg-primary-900/30 dark:text-primary-300",
@@ -130,7 +130,7 @@ export const TabButton = forwardRef(function TabButton(
       <span>{resolvedLabel}</span>
       {showCount && (
         <span
-          className={`text-xs px-2 py-0.5 rounded-full font-semibold ${
+          className={`text-xs px-1.5 py-0.5 rounded-full font-semibold ${
             active ? styles.countActive : styles.countInactive
           } ${countClassName || ""}`.trim()}
         >

@@ -53,7 +53,7 @@ export function usePeopleUrlState(initialState) {
     if (!PEOPLE_PATH.test(window.location.pathname)) return;
 
     const params = new URLSearchParams(window.location.search);
-    ["section", "tab", "category", "q", "view", "sort"].forEach((key) =>
+    ["section", "tab", "category", "q", "view", "sort", "team", "dept", "teamSort"].forEach((key) =>
       params.delete(key)
     );
     serializePeopleState(next).forEach((value, key) => params.set(key, value));
@@ -118,7 +118,7 @@ export function usePeopleUrlState(initialState) {
 
     const params = new URLSearchParams(window.location.search);
     const current = params.toString();
-    ["section", "tab", "category", "q", "view", "sort"].forEach((key) =>
+    ["section", "tab", "category", "q", "view", "sort", "team", "dept", "teamSort"].forEach((key) =>
       params.delete(key)
     );
     serializePeopleState(stateRef.current).forEach((value, key) =>

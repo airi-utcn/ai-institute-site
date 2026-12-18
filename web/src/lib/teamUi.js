@@ -13,6 +13,8 @@ const UI = {
     "members.projects": "Projects",
     showMore: "Show more",
     showLess: "Show less",
+    noMembers: "No members listed",
+    noProjects: "No projects listed",
     "phases.planned": "Planned",
     "phases.ongoing": "Ongoing",
     "phases.ended": "Ended",
@@ -28,6 +30,8 @@ const UI = {
     "members.projects": "Proiecte",
     showMore: "Arată mai mult",
     showLess: "Arată mai puțin",
+    noMembers: "Nu există membri listați",
+    noProjects: "Nu există proiecte listate",
     "phases.planned": "Planificat",
     "phases.ongoing": "În derulare",
     "phases.ended": "Încheiat",
@@ -39,4 +43,14 @@ const UI = {
 
 export function getTeamUi(locale = "en") {
   return UI[locale === "ro" ? "ro" : "en"];
+}
+
+/**
+ * Repair emphasis blocks whose closing marker has a stray space before it
+ * (e.g. `**Label: **text`), which Markdown otherwise renders as literal
+ * asterisks. Keeps the fix scoped to team descriptions.
+ */
+export function normalizeTeamMarkdown(content = "") {
+  if (typeof content !== "string") return "";
+  return content.replace(/(^|[\s(])\*\*([^*\n]+?)\s+\*\*(?=\S)/g, "$1**$2** ");
 }

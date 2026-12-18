@@ -15,7 +15,7 @@ import {
   normalizeProfileUrl,
 } from "../src/lib/profileLinks.js";
 import { getStaffProfileUi } from "../src/lib/staffProfileUi.js";
-import { getTeamUi } from "../src/lib/teamUi.js";
+import { getTeamUi, normalizeTeamMarkdown } from "../src/lib/teamUi.js";
 import { getPublicationSourceLabel } from "../src/lib/publication.js";
 
 test("pagination bounds handle empty and out-of-range pages", () => {
@@ -98,4 +98,21 @@ test("team card labels fall back to localized strings", () => {
   assert.equal(getTeamUi("ro").showMore, "Arată mai mult");
   assert.equal(getTeamUi("ro").showLess, "Arată mai puțin");
   assert.equal(getTeamUi("ro")["members.projects"], "Proiecte");
+});
+
+test("team markdown normalization fixes mispaced emphasis closers", () => {
+  assert.equal(
+    normalizeTeamMarkdown("**The Scientific Problem, in Brief: **Open models run."),
+    "**The Scientific Problem, in Brief:** Open models run."
+  );
+  assert.equal(
+    normalizeTeamMarkdown(
+      "**The Research Question:** Is it valid?\n\n**The Lasting Contribution: **Value."
+    ),
+    "**The Research Question:** Is it valid?\n\n**The Lasting Contribution:** Value."
+  );
+  assert.equal(
+    normalizeTeamMarkdown("**Already valid** text"),
+    "**Already valid** text"
+  );
 });

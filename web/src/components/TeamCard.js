@@ -6,7 +6,7 @@ import ExpandableMarkdown from "@/components/shared/ExpandableMarkdown";
 import PersonChip from "@/components/shared/PersonChip";
 import { useLocale } from "@/context/LocaleContext";
 import { getPhaseColorClasses } from "@/lib/projectPhase";
-import { getTeamUi } from "@/lib/teamUi";
+import { getTeamUi, normalizeTeamMarkdown } from "@/lib/teamUi";
 
 export default function TeamCard({
   team,
@@ -91,7 +91,7 @@ export default function TeamCard({
         {/* Description */}
         {team.description && (
           <ExpandableMarkdown
-            content={team.description}
+            content={normalizeTeamMarkdown(team.description)}
             previewLength={160}
             expandLabel={getLabel("showMore", "Show more")}
             collapseLabel={getLabel("showLess", "Show less")}

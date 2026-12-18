@@ -27,6 +27,14 @@ import {
   parsePeopleState,
   serializePeopleState,
 } from "../src/app/people/peopleUrlState.js";
+import {
+  filterTeams,
+  getOrderedTeamMembers,
+  getTeamDepartmentFacets,
+  getTeamKey,
+  normalizeTeamSort,
+  sortTeams,
+} from "../src/app/people/teamFilters.js";
 
 const people = [
   {
@@ -268,6 +276,9 @@ test("URL state parses valid values and falls back for invalid ones", () => {
       query: "ana",
       view: "graph",
       sort: "name-asc",
+      team: "",
+      teamDept: "",
+      teamSort: "",
     }
   );
 
@@ -339,6 +350,9 @@ test("URL state omits defaults and round-trips non-default filters", () => {
       query: "ana pop",
       view: "graph",
       sort: "name-desc",
+      team: "",
+      teamDept: "",
+      teamSort: "",
     }
   );
 
@@ -462,4 +476,137 @@ test("graph filters respect tabs, categories, search and link endpoints", () => 
     formerIds: new Set([2]),
   });
   assert.equal(researcher.links.length, 0);
+});
+
+
+test("team URL state round-trips filters, sort and expanded team", () => {
+  const parsed = parsePeopleState(
+    "?section=teams&q=lab&dept=trustworthy-ai&team=5g-ai&teamSort=members-desc"
+  );
+
+  assert.deepEqual(parsed, {
+    ...DEFAULT_PEOPLE_STATE,
+    section: "teams",
+    query: "lab",
+    teamDept: "trustworthy-ai",
+    team: "5g-ai",
+    teamSort: "members-desc",
+  });
+  assert.equal(
+    serializePeopleState(parsed).toString(),
+    "section=teams&q=lab&team=5g-ai&dept=trustworthy-ai&teamSort=members-desc"
+  );
+
+  // Default sort and team-only params are omitted outside the teams section.
+  assert.equal(
+    serializePeopleState({
+      ...DEFAULT_PEOPLE_STATE,
+      section: "teams",
+      teamSort: "name-asc",
+    }).toString(),
+    "section=teams"
+  );
+  assert.deepEqual(parsePeopleState("?team=5g-ai&dept=lab&teamSort=members-desc"), {
+    ...DEFAULT_PEOPLE_STATE,
+  });
+  assert.equal(normalizeTeamSort("name-asc"), "");
+  assert.equal(normalizeTeamSort("bogus"), "");
+});
+
+const sampleTeams = [
+  {
+    id: 1,
+    slug: "vision-lab",
+    name: "Vision Lab",
+    description: "Computer vision research",
+    department: { slug: "ai", name: "Artificial Intelligence" },
+    members: [
+      { role: "Researcher", person: { id: 1, name: "Ana Pop", title: "Professor" } },
+      { role: "Lead", isLead: true, person: { id: 2, name: "Vlad Lead", title: "Professor" } },
+    ],
+    projects: [{ id: 10, title: "Vision Grant" }],
+  },
+  {
+    id: 2,
+    slug: "robotics-lab",
+    name: "Robotics Lab",
+    subtitle: "Robots in the real world",
+    department: { slug: "ai", name: "Artificial Intelligence" },
+    members: [{ role: "Researcher", person: { id: 3, name: "Radu Robot" } }],
+    projects: [
+      { id: 11, title: "Arm Project" },
+      { id: 12, title: "Leg Project" },
+    ],
+  },
+  {
+    id: 3,
+    slug: "security-lab",
+    name: "Security Lab",
+    department: { slug: "cyber", name: "Cybersecurity" },
+    members: [
+      { role: "Researcher", person: { id: 4, name: "Sara Secure" } },
+      { role: "Researcher", person: { id: 5, name: "Dan Defense" } },
+      { role: "Researcher", person: { id: 6, name: "Eva Encryption" } },
+    ],
+    projects: [],
+  },
+];
+
+test("team helpers key teams, order leads first and facet departments", () => {
+  assert.equal(getTeamKey(sampleTeams[0]), "vision-lab");
+  assert.equal(getTeamKey({ id: 9, name: "No Slug" }), "9");
+  assert.deepEqual(
+    getOrderedTeamMembers(sampleTeams[0]).map((member) => member.person.name),
+    ["Vlad Lead", "Ana Pop"]
+  );
+  assert.deepEqual(getTeamDepartmentFacets(sampleTeams), [
+    { value: "ai", label: "Artificial Intelligence", count: 2 },
+    { value: "cyber", label: "Cybersecurity", count: 1 },
+  ]);
+});
+
+test("team filters search name, department and members and apply facets", () => {
+  assert.deepEqual(
+    filterTeams(sampleTeams, { query: "computer vision" }).map((team) => team.slug),
+    ["vision-lab"]
+  );
+  assert.deepEqual(
+    filterTeams(sampleTeams, { query: "vlad" }).map((team) => team.slug),
+    ["vision-lab"]
+  );
+  assert.deepEqual(
+    filterTeams(sampleTeams, { query: "cyber" }).map((team) => team.slug),
+    ["security-lab"]
+  );
+  assert.deepEqual(
+    filterTeams(sampleTeams, { query: "arm project" }).map((team) => team.slug),
+    ["robotics-lab"]
+  );
+  assert.deepEqual(
+    filterTeams(sampleTeams, { department: "ai" }).map((team) => team.slug),
+    ["robotics-lab", "vision-lab"]
+  );
+  assert.deepEqual(
+    filterTeams(sampleTeams, { department: "cyber", query: "vision" }),
+    []
+  );
+});
+
+test("team sorting supports name, member count and project count", () => {
+  assert.deepEqual(
+    sortTeams(sampleTeams, "name-asc").map((team) => team.slug),
+    ["robotics-lab", "security-lab", "vision-lab"]
+  );
+  assert.deepEqual(
+    sortTeams(sampleTeams, "name-desc").map((team) => team.slug),
+    ["vision-lab", "security-lab", "robotics-lab"]
+  );
+  assert.deepEqual(
+    sortTeams(sampleTeams, "members-desc").map((team) => team.slug),
+    ["security-lab", "vision-lab", "robotics-lab"]
+  );
+  assert.deepEqual(
+    sortTeams(sampleTeams, "projects-desc").map((team) => team.slug),
+    ["robotics-lab", "vision-lab", "security-lab"]
+  );
 });

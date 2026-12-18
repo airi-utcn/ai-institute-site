@@ -21,6 +21,7 @@ import {
   FaTrophy,
   FaUsers,
   FaUserClock,
+  FaProjectDiagram,
 } from "react-icons/fa";
 import TeamCard from "@/components/TeamCard";
 import { EmptyState } from "@/components/shared/States";
@@ -372,8 +373,8 @@ export default function PeopleClient({
   const tabExternal = pageData?.tabExternal || ui.external;
   const tabAlumni = pageData?.tabAlumni || ui.alumni;
   const tabTeams = pageData?.tabTeams || pageData?.detailsTeams || ui.teams;
-  const cardsViewLabel = pageData?.cardsView || ui.cardsView;
-  const graphViewLabel = pageData?.graphView || ui.graphView;
+  const mode =
+    section === "teams" ? "teams" : view === "graph" ? "graph" : "people";
 
   const allPeopleFlat = useMemo(() => {
     const merged = [
@@ -409,6 +410,24 @@ export default function PeopleClient({
   );
 
   const tabCounts = useMemo(() => countByTab(allPeopleFlat), [allPeopleFlat]);
+
+  const departmentCount = useMemo(() => {
+    const names = new Set();
+    const addName = (name) => {
+      if (typeof name === "string" && name.trim()) names.add(name.trim());
+    };
+    allPeopleFlat.forEach((person) => {
+      addName(person.departmentInfo?.name);
+      if (typeof person.department === "string") {
+        addName(person.department);
+      } else {
+        addName(person.department?.name);
+      }
+    });
+    teams.forEach((team) => addName(team.department?.name));
+    graphNodes.forEach((node) => addName(node.departmentName));
+    return names.size;
+  }, [allPeopleFlat, teams, graphNodes]);
 
   const tabOptions = useMemo(() => {
     const items = [
@@ -554,6 +573,11 @@ export default function PeopleClient({
   }, [teams, section, deferredQuery]);
 
   const isSearching = deferredQuery.trim().length > 0;
+  const visibleTabOptions = tabOptions.filter((option) => {
+    if (option.id === "all" || option.id === tab) return true;
+    const count = isSearching ? matchesByTab[option.id] || 0 : option.count;
+    return count > 0;
+  });
   const activeTabPlural = tab === "all" ? ui.people : activeTabLabel.toLowerCase();
 
   const resultSummary = isSearching
@@ -603,13 +627,20 @@ export default function PeopleClient({
         ? ui.searchAll
         : formatUi(ui.searchIn, { tab: activeTabLabel });
 
-  const handleSectionChange = (nextSection) => {
-    if (nextSection === section) return;
-    setFilters({ section: nextSection, query: "" }, { push: true });
-  };
-
-  const handleViewMode = (nextView) => {
-    if (nextView === view) return;
+  const handleModeChange = (nextMode) => {
+    if (nextMode === mode) return;
+    if (nextMode === "teams") {
+      setFilters({ section: "teams", query: "" }, { push: true });
+      return;
+    }
+    const nextView = nextMode === "graph" ? "graph" : "cards";
+    if (section === "teams") {
+      setFilters(
+        { section: "people", view: nextView, query: "" },
+        { push: true }
+      );
+      return;
+    }
     setFilters({ view: nextView }, { push: true });
   };
 
@@ -657,112 +688,105 @@ export default function PeopleClient({
   };
 
   return (
-    <div className="page-container py-12">
+    <div className="page-container py-6 sm:py-8">
       <div className="content-wrapper content-padding">
-        <motion.div
-          className="page-header text-center mb-8"
+        <motion.header
+          className="mb-5 flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between"
           initial={false}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5 }}
+          transition={{ duration: 0.3 }}
         >
-          <h1 className="page-header-title">{title}</h1>
-          <p className="page-header-subtitle">{subtitle}</p>
-          <div className="mt-8 flex flex-col sm:flex-row items-center justify-center gap-3">
-            {/* Sub-option switcher: People vs Teams */}
-            <div
-              className="inline-flex rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-100/80 dark:bg-gray-900/60 p-1 shadow-inner"
-              role="group"
-              aria-label={ui.sectionSwitcher}
+          <div className="min-w-0">
+            <h1 className="text-3xl font-bold tracking-tight text-primary-600 dark:text-accent-400 sm:text-4xl">
+              {title}
+            </h1>
+            <p className="mt-2 max-w-3xl text-sm leading-relaxed text-gray-600 dark:text-gray-300 sm:text-base">
+              {subtitle}
+            </p>
+            <ul
+              className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-gray-500 dark:text-gray-400"
+              aria-label={ui.statsLabel}
             >
-              <button
-                onClick={() => handleSectionChange("people")}
-                aria-pressed={section === "people"}
-                className={`flex items-center gap-2 px-5 py-2 text-sm font-semibold rounded-lg transition-all duration-200 ${
-                  section === "people"
-                    ? "bg-white dark:bg-gray-800 text-primary-600 dark:text-primary-400 shadow-sm"
-                    : "text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white"
-                }`}
-              >
-                <FaUserTie className="w-3.5 h-3.5" />
-                <span>{pageData?.detailsPeople || ui.peopleSection}</span>
-                <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${
-                  section === "people"
-                    ? "bg-primary-50 dark:bg-primary-900/30 text-primary-700 dark:text-primary-300"
-                    : "bg-gray-200/70 dark:bg-gray-800 text-gray-700 dark:text-gray-300"
-                }`}>
+              <li>
+                <span className="font-semibold text-gray-800 dark:text-gray-100">
                   {allPeopleFlat.length}
-                </span>
-              </button>
-              <button
-                onClick={() => handleSectionChange("teams")}
-                aria-pressed={section === "teams"}
-                className={`flex items-center gap-2 px-5 py-2 text-sm font-semibold rounded-lg transition-all duration-200 ${
-                  section === "teams"
-                    ? "bg-white dark:bg-gray-800 text-primary-600 dark:text-primary-400 shadow-sm"
-                    : "text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white"
-                }`}
-              >
-                <FaUsers className="w-3.5 h-3.5" />
-                <span>{tabTeams}</span>
-                <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${
-                  section === "teams"
-                    ? "bg-primary-50 dark:bg-primary-900/30 text-primary-700 dark:text-primary-300"
-                    : "bg-gray-200/70 dark:bg-gray-800 text-gray-700 dark:text-gray-300"
-                }`}>
+                </span>{" "}
+                {ui.statPeople}
+              </li>
+              <li>
+                <span className="font-semibold text-gray-800 dark:text-gray-100">
                   {teams.length}
-                </span>
-              </button>
-            </div>
-
-            {/* View Mode switcher: Cards vs Graph (applicable to People section) */}
-            {section === "people" && (
-              <div
-                className="inline-flex rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-900/50 p-1"
-                role="group"
-                aria-label={ui.viewSwitcher}
-              >
-                <button
-                  onClick={() => handleViewMode("cards")}
-                  aria-pressed={view === "cards"}
-                  className={`px-4 py-2 text-sm font-medium rounded-lg transition-colors ${
-                    view === "cards"
-                      ? "bg-white dark:bg-gray-800 text-gray-900 dark:text-white shadow-sm"
-                      : "text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200"
-                  }`}
-                >
-                  {cardsViewLabel}
-                </button>
-                <button
-                  onClick={() => handleViewMode("graph")}
-                  aria-pressed={view === "graph"}
-                  className={`px-4 py-2 text-sm font-medium rounded-lg transition-colors ${
-                    view === "graph"
-                      ? "bg-white dark:bg-gray-800 text-gray-900 dark:text-white shadow-sm"
-                      : "text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200"
-                  }`}
-                >
-                  {graphViewLabel}
-                </button>
-              </div>
-            )}
+                </span>{" "}
+                {ui.statTeams}
+              </li>
+              {departmentCount > 0 && (
+                <li>
+                  <span className="font-semibold text-gray-800 dark:text-gray-100">
+                    {departmentCount}
+                  </span>{" "}
+                  {ui.statDepartments}
+                </li>
+              )}
+            </ul>
           </div>
-        </motion.div>
 
-        {/* Primary role tabs: one filter axis, counts always match the list. */}
-        {section === "people" && (
-          <motion.div
-            className="mb-5"
-            initial={false}
-            animate={{ opacity: 1 }}
-            transition={{ delay: 0.2 }}
+          <div
+            className="inline-flex w-full shrink-0 rounded-xl border border-gray-200 bg-gray-100/80 p-1 shadow-inner dark:border-gray-800 dark:bg-gray-900/60 sm:w-auto"
+            role="group"
+            aria-label={ui.workspaceModes}
           >
+            {[
+              {
+                id: "people",
+                label: pageData?.detailsPeople || ui.peopleSection,
+                icon: FaUserTie,
+                count: allPeopleFlat.length,
+              },
+              { id: "teams", label: tabTeams, icon: FaUsers, count: teams.length },
+              { id: "graph", label: ui.graphMode, icon: FaProjectDiagram },
+            ].map((item) => {
+              const Icon = item.icon;
+              const isActive = mode === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => handleModeChange(item.id)}
+                  aria-pressed={isActive}
+                  className={`flex min-w-0 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-2 text-xs font-semibold transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-gray-900 sm:flex-none sm:gap-2 sm:px-4 sm:text-sm ${
+                    isActive
+                      ? "bg-white text-primary-600 shadow-sm dark:bg-gray-800 dark:text-primary-400"
+                      : "text-gray-600 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white"
+                  }`}
+                >
+                  <Icon className="hidden h-3.5 w-3.5 shrink-0 sm:block" aria-hidden="true" />
+                  <span className="truncate">{item.label}</span>
+                  {item.count !== undefined && (
+                    <span
+                      className={`rounded-full px-1.5 py-0.5 text-[11px] font-medium sm:px-2 sm:text-xs ${
+                        isActive
+                          ? "bg-primary-50 text-primary-700 dark:bg-primary-900/30 dark:text-primary-300"
+                          : "bg-gray-200/70 text-gray-700 dark:bg-gray-800 dark:text-gray-300"
+                      }`}
+                    >
+                      {item.count}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        </motion.header>
+
+        {/* Sticky workspace toolbar: primary filters stay reachable on long lists. */}
+        <div className="sticky top-16 z-30 -mx-6 mb-5 border-b border-gray-100 bg-white/95 px-6 py-3 backdrop-blur-sm dark:border-gray-800 dark:bg-gray-900/95 sm:-mx-8 sm:px-8 lg:-mx-10 lg:px-10">
+          {section === "people" && (
             <TabList
               label={ui.peopleTabs}
-              className="flex w-full flex-wrap items-center justify-center gap-1 rounded-xl border border-gray-200 bg-gray-100/80 p-1 shadow-inner dark:border-gray-800 dark:bg-gray-900/60"
+              className="flex w-full flex-nowrap items-center justify-start gap-1 overflow-x-auto rounded-xl border border-gray-200 bg-gray-100/80 p-1 shadow-inner [scrollbar-width:none] dark:border-gray-800 dark:bg-gray-900/60 sm:flex-wrap sm:overflow-visible [&::-webkit-scrollbar]:hidden"
             >
-              {tabOptions.map((option) => {
+              {visibleTabOptions.map((option) => {
                 const isActive = tab === option.id;
-                const Icon = option.config.icon;
                 const badgeCount = isSearching
                   ? option.id === tab
                     ? displayedPeople.length
@@ -779,7 +803,6 @@ export default function PeopleClient({
                     value={option.id}
                     idPrefix="people"
                     panelId="people-tabpanel"
-                    icon={Icon}
                     label={option.label}
                     count={badgeCount}
                     showCountWhenZero={true}
@@ -787,40 +810,68 @@ export default function PeopleClient({
                 );
               })}
             </TabList>
-          </motion.div>
-        )}
+          )}
 
-        {/* Search bar */}
-        <motion.div
-          className="max-w-2xl mx-auto mb-6"
-          initial={false}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.2 }}
-        >
-          <div className="relative">
-            <FaSearch className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
-            <input
-              type="search"
-              placeholder={searchPlaceholder}
-              value={query}
-              onChange={handleQueryChange}
-              onBlur={(event) =>
-                setFilters({ query: event.target.value }, { push: false })
-              }
-              className="input pl-11 pr-10 text-center md:text-left [&::-webkit-search-cancel-button]:hidden"
-              aria-label={searchAriaLabel}
-            />
-            {query && (
-              <button
-                onClick={() => setFilters({ query: "" }, { push: false })}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 transition-colors"
-                aria-label={ui.clearSearch}
-              >
-                <FaTimes className="w-4 h-4" />
-              </button>
+          <div
+            className={`flex flex-col gap-2 sm:flex-row sm:items-center ${
+              section === "people" ? "mt-2.5" : ""
+            }`}
+          >
+            <div className="relative min-w-0 flex-1">
+              <FaSearch
+                className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-gray-400"
+                aria-hidden="true"
+              />
+              <input
+                type="search"
+                placeholder={searchPlaceholder}
+                value={query}
+                onChange={handleQueryChange}
+                onBlur={(event) =>
+                  setFilters({ query: event.target.value }, { push: false })
+                }
+                className="input py-2.5 pl-11 pr-10 text-left [&::-webkit-search-cancel-button]:hidden"
+                aria-label={searchAriaLabel}
+              />
+              {query && (
+                <button
+                  type="button"
+                  onClick={() => setFilters({ query: "" }, { push: false })}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 transition-colors hover:text-gray-600 dark:hover:text-gray-300"
+                  aria-label={ui.clearSearch}
+                >
+                  <FaTimes className="h-4 w-4" aria-hidden="true" />
+                </button>
+              )}
+            </div>
+
+            {section === "people" && view === "cards" && sortValues.length > 1 && (
+              <div className="flex shrink-0 items-center gap-2 self-end sm:self-auto">
+                <label htmlFor="people-sort" className="sr-only">
+                  {ui.sortBy}
+                </label>
+                <div className="relative">
+                  <FaSortAmountDown
+                    className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-primary-600 dark:text-accent-400"
+                    aria-hidden="true"
+                  />
+                  <select
+                    id="people-sort"
+                    value={effectiveSort}
+                    onChange={handleSortChange}
+                    className="input w-auto cursor-pointer bg-white py-2.5 pl-9 pr-8 text-sm dark:bg-gray-800"
+                  >
+                    {sortValues.map((value) => (
+                      <option key={value} value={value}>
+                        {sortLabels[value]}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
             )}
           </div>
-        </motion.div>
+        </div>
 
         <div
           role="tabpanel"
@@ -892,7 +943,7 @@ export default function PeopleClient({
           <>
             {showSubtypeRow && (
               <motion.div
-                className="mb-6 flex flex-wrap items-center justify-center gap-2 pb-1"
+                className="mb-4 flex flex-wrap items-center justify-start gap-2 pb-1"
                 role="group"
                 aria-label={ui.category}
                 initial={false}
@@ -933,7 +984,7 @@ export default function PeopleClient({
             {view === "cards" && displayedPeople.length > 0 && (
               <motion.div
                 ref={resultsRef}
-                className="mb-6 flex scroll-mt-24 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
+                className="mb-5 flex scroll-mt-44 flex-wrap items-center justify-between gap-2"
                 initial={false}
                 animate={{ opacity: 1 }}
                 transition={{ delay: 0.3 }}
@@ -941,41 +992,15 @@ export default function PeopleClient({
                 <p className="text-sm text-muted" aria-live="polite">
                   {resultSummary}
                 </p>
-
-                <div className="flex flex-wrap items-center gap-3">
-                  {hasPeopleFilters && (
-                    <button
-                      type="button"
-                      onClick={clearFilters}
-                      className="text-xs font-medium text-primary-600 underline hover:text-primary-700 dark:text-primary-400 dark:hover:text-primary-300"
-                    >
-                      {ui.clearAllFilters}
-                    </button>
-                  )}
-
-                  {sortValues.length > 1 && (
-                    <div className="flex items-center gap-2">
-                      <label htmlFor="people-sort" className="text-sm font-medium text-muted">
-                        {ui.sortBy}
-                      </label>
-                      <div className="relative">
-                        <FaSortAmountDown className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-primary-600 dark:text-accent-400" />
-                        <select
-                          id="people-sort"
-                          value={effectiveSort}
-                          onChange={handleSortChange}
-                          className="input w-auto cursor-pointer bg-white py-2 pl-9 pr-8 text-sm dark:bg-gray-800"
-                        >
-                          {sortValues.map((value) => (
-                            <option key={value} value={value}>
-                              {sortLabels[value]}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-                    </div>
-                  )}
-                </div>
+                {hasPeopleFilters && (
+                  <button
+                    type="button"
+                    onClick={clearFilters}
+                    className="text-xs font-medium text-primary-600 underline hover:text-primary-700 dark:text-primary-400 dark:hover:text-primary-300"
+                  >
+                    {ui.clearAllFilters}
+                  </button>
+                )}
               </motion.div>
             )}
 

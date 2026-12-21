@@ -48,7 +48,7 @@ export default async function LoginPage({ searchParams }) {
   const message = ERROR_MESSAGES[error] || "";
 
   return (
-    <main className="page-container">
+    <div className="page-container">
       <section className="card content-padding mx-auto max-w-lg space-y-6">
         <div className="space-y-2">
           <p className="text-subtle text-xs font-semibold uppercase tracking-widest">
@@ -93,7 +93,7 @@ export default async function LoginPage({ searchParams }) {
           never shared with this site.
         </p>
       </section>
-    </main>
+    </div>
   );
 }
 

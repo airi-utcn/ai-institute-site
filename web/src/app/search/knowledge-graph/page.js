@@ -1,22 +1,22 @@
-import { canonical } from "@/lib/metadata";
+import { pageMetadata } from "@/lib/metadata";
 import FallbackDisclaimer from "@/components/FallbackDisclaimer";
-import { cookies } from "next/headers";
 import { getSingleType } from "@/lib/strapi";
 import KnowledgeGraphView from "@/components/knowledge-graph/KnowledgeGraphView";
 import { getGraphUi } from "@/lib/knowledge-graph/ui";
 import { parseGraphQuery } from "@/lib/knowledge-graph/query";
+import { getLocale } from "@/lib/locale";
 
 export async function generateMetadata() {
-  const cookieStore = await cookies();
-  const locale = cookieStore.get("NEXT_LOCALE")?.value || "en";
+  const locale = await getLocale();
   const search = await getSingleType("search-page", locale);
   const ui = getGraphUi(locale);
 
-  return {
+  return pageMetadata({
     title: search?.graphTitle || ui.title,
     description: ui.subtitle,
-    alternates: canonical("/search/knowledge-graph"),
-  };
+    path: "/search/knowledge-graph",
+    locale,
+  });
 }
 
 function toSearchParams(params = {}) {
@@ -34,8 +34,7 @@ function toSearchParams(params = {}) {
 }
 
 export default async function KnowledgeGraphPage({ searchParams }) {
-  const cookieStore = await cookies();
-  const locale = cookieStore.get("NEXT_LOCALE")?.value || "en";
+  const locale = await getLocale();
   const params = await searchParams;
   const options = parseGraphQuery(toSearchParams(params));
 

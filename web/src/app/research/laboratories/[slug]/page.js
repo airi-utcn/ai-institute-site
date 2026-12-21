@@ -1,5 +1,4 @@
-import { canonical } from "@/lib/metadata";
-import { cookies } from "next/headers";
+import { pageMetadata } from "@/lib/metadata";
 import { notFound } from "next/navigation";
 import FallbackDisclaimer from "@/components/FallbackDisclaimer";
 import {
@@ -20,6 +19,7 @@ import {
 } from "@/lib/strapi";
 import LaboratoryDetailClient from "./LaboratoryDetailClient";
 import { JsonLd, laboratoryJsonLd } from "@/lib/jsonld";
+import { getLocale } from "@/lib/locale";
 
 export async function generateStaticParams() {
   try {
@@ -34,26 +34,30 @@ export async function generateStaticParams() {
 
 export async function generateMetadata({ params }) {
   const { slug } = await params;
-  const cookieStore = await cookies();
-  const locale = cookieStore.get("NEXT_LOCALE")?.value || "en";
+  const locale = await getLocale();
   try {
     const labData = await getLaboratoryBySlug(slug, locale);
     if (!labData) return { title: "Laboratory Details" };
     const lab = transformLaboratoryData([labData])[0];
-    return {
+    return pageMetadata({
       title: lab?.title || "Laboratory Details",
       description: lab?.summary?.slice(0, 160) || "Laboratory details and facilities at AIRI.",
-      alternates: canonical(`/research/laboratories/${encodeURIComponent(slug)}`),
-    };
+      path: `/research/laboratories/${encodeURIComponent(slug)}`,
+      image: lab?.heroImage || lab?.image,
+      imageAlt: lab?.heroImageAlt || lab?.title,
+      locale,
+    });
   } catch {
-    return { title: "Laboratory Details", alternates: canonical(`/research/laboratories/${encodeURIComponent(slug)}`) };
+    return pageMetadata({
+      title: "Laboratory Details",
+      path: `/research/laboratories/${encodeURIComponent(slug)}`,
+    });
   }
 }
 
 export default async function LaboratoryPage({ params, searchParams }) {
   const [{ slug }, { tab }] = await Promise.all([params, searchParams]);
-  const cookieStore = await cookies();
-  const locale = cookieStore.get("NEXT_LOCALE")?.value || "en";
+  const locale = await getLocale();
 
   const labDataPromise = getLaboratoryBySlug(slug, locale);
   const [labData, teamsData, publicationsData, resultsData, newsData, eventsData, pageData, searchData] = await Promise.all([

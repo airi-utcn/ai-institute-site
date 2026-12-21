@@ -8,14 +8,20 @@ import {
   countByTab,
   filterPeople,
   filterGraphData,
+  filterGraphLinksByType,
+  getGraphLinkTypeCounts,
+  GRAPH_LINK_TYPES,
   getDefaultSort,
   getMatchesByTab,
   getPersonTab,
   getSortValues,
   getSubtypeOptionsForTab,
+  isSortAvailable,
   isSortValid,
+  resolveSort,
   sortPeople,
 } from "../src/app/people/peopleFilters.js";
+import { buildGraph } from "../src/app/people/graphModel.js";
 import {
   PERSON_SUBTYPE_GROUPS,
   getPersonSubtypeLabel,
@@ -27,6 +33,14 @@ import {
   parsePeopleState,
   serializePeopleState,
 } from "../src/app/people/peopleUrlState.js";
+import {
+  filterTeams,
+  getOrderedTeamMembers,
+  getTeamDepartmentFacets,
+  getTeamKey,
+  normalizeTeamSort,
+  sortTeams,
+} from "../src/app/people/teamFilters.js";
 
 const people = [
   {
@@ -193,37 +207,59 @@ test("subtype options hide empty categories and include unspecified records", ()
   assert.deepEqual(getSubtypeOptionsForTab("staff", countByTab(people), "en"), []);
 });
 
-test("sorting handles names and citation counts deterministically", () => {
+test("sorting keeps citation and name ordering deterministic", () => {
+  const alphabetical = [
+    "Ana Pop",
+    "Bogdan Ionescu",
+    "Carla Former",
+    "Dan Staff",
+    "Elena Visitor",
+    "Florin Fellow",
+    "Gina Student",
+    "Horia Alumni",
+  ];
+
   assert.deepEqual(
     sortPeople(people, "name-asc").map((person) => person.name),
-    [
-      "Ana Pop",
-      "Bogdan Ionescu",
-      "Carla Former",
-      "Dan Staff",
-      "Elena Visitor",
-      "Florin Fellow",
-      "Gina Student",
-      "Horia Alumni",
-    ]
+    alphabetical
   );
 
   assert.deepEqual(
-    sortPeople(filterPeople(people, { tab: "researcher" }), "most-citations").map(
-      (person) => person.id
-    ),
-    [1, 2]
+    sortPeople(people, "name-desc").map((person) => person.name),
+    [...alphabetical].reverse()
   );
 
   assert.deepEqual(
-    sortPeople(filterPeople(people, { tab: "researcher" }), "least-citations").map(
-      (person) => person.id
-    ),
-    [2, 1]
+    sortPeople(people, "most-citations").map((person) => person.id),
+    [1, 3, 2, 4, 5, 6, 7, 8]
+  );
+
+  assert.deepEqual(
+    sortPeople(people, "least-citations").map((person) => person.id),
+    [4, 5, 6, 7, 8, 2, 3, 1]
   );
 });
 
-test("sort options adapt to the active tab", () => {
+test("graph carries Scholar citation totals", () => {
+  const { nodes } = buildGraph(
+    [
+      {
+        id: 1,
+        firstName: "Ana",
+        lastName: "Pop",
+        type: "researcher",
+        scholarCitationCount: 120,
+        publications: [],
+      },
+    ],
+    [],
+    []
+  );
+
+  assert.equal(nodes[0].citationCount, 120);
+});
+
+test("sort options adapt to the active tab and rate-limit availability", () => {
   assert.deepEqual(getSortValues("researcher"), [
     "name-asc",
     "name-desc",
@@ -236,6 +272,40 @@ test("sort options adapt to the active tab", () => {
   assert.equal(getDefaultSort("former"), "most-citations");
   assert.equal(getDefaultSort("staff"), "name-asc");
   assert.equal(isSortValid("staff", "most-citations"), false);
+  assert.equal(isSortValid("researcher", "name-asc"), true);
+  assert.equal(isSortValid("researcher", "most-citations"), true);
+  assert.equal(isSortValid("researcher", "least-citations"), true);
+  assert.equal(isSortAvailable("name-asc"), true);
+  assert.equal(isSortAvailable("name-desc"), true);
+  assert.equal(isSortAvailable("most-citations"), true);
+  assert.equal(isSortAvailable("least-citations"), true);
+  assert.equal(isSortAvailable("most-citations", false), false);
+  assert.equal(isSortAvailable("least-citations", false), false);
+  assert.equal(isSortAvailable("name-desc", false), true);
+  assert.equal(
+    resolveSort("researcher", "", { citationsAvailable: true }),
+    "most-citations"
+  );
+  assert.equal(
+    resolveSort("researcher", "least-citations", { citationsAvailable: true }),
+    "least-citations"
+  );
+  assert.equal(
+    resolveSort("all", "", { citationsAvailable: false }),
+    "name-asc"
+  );
+  assert.equal(
+    resolveSort("researcher", "most-citations", { citationsAvailable: false }),
+    "name-asc"
+  );
+  assert.equal(
+    resolveSort("researcher", "name-desc", { citationsAvailable: false }),
+    "name-desc"
+  );
+  assert.equal(
+    resolveSort("staff", "", { citationsAvailable: false }),
+    "name-asc"
+  );
 });
 
 test("subtype metadata covers every enum and resolves raw Strapi records", () => {
@@ -268,6 +338,9 @@ test("URL state parses valid values and falls back for invalid ones", () => {
       query: "ana",
       view: "graph",
       sort: "name-asc",
+      team: "",
+      teamDept: "",
+      teamSort: "",
     }
   );
 
@@ -312,6 +385,10 @@ test("URL state parses valid values and falls back for invalid ones", () => {
     tab: "researcher",
     sort: "most-citations",
   });
+  assert.deepEqual(parsePeopleState("?tab=all&sort=least-citations"), {
+    ...DEFAULT_PEOPLE_STATE,
+    sort: "least-citations",
+  });
 });
 
 test("URL state omits defaults and round-trips non-default filters", () => {
@@ -339,13 +416,20 @@ test("URL state omits defaults and round-trips non-default filters", () => {
       query: "ana pop",
       view: "graph",
       sort: "name-desc",
+      team: "",
+      teamDept: "",
+      teamSort: "",
     }
   );
 
-  // The tab's default sort is omitted.
+  // Default and explicit non-default sorts serialize accordingly.
   assert.equal(
     serializePeopleState({ ...DEFAULT_PEOPLE_STATE, tab: "researcher", sort: "most-citations" }).toString(),
     "tab=researcher"
+  );
+  assert.equal(
+    serializePeopleState({ ...DEFAULT_PEOPLE_STATE, tab: "researcher", sort: "name-asc" }).toString(),
+    "tab=researcher&sort=name-asc"
   );
 });
 
@@ -462,4 +546,164 @@ test("graph filters respect tabs, categories, search and link endpoints", () => 
     formerIds: new Set([2]),
   });
   assert.equal(researcher.links.length, 0);
+});
+
+
+test("team URL state round-trips filters, sort and expanded team", () => {
+  const parsed = parsePeopleState(
+    "?section=teams&q=lab&dept=trustworthy-ai&team=5g-ai&teamSort=members-desc"
+  );
+
+  assert.deepEqual(parsed, {
+    ...DEFAULT_PEOPLE_STATE,
+    section: "teams",
+    query: "lab",
+    teamDept: "trustworthy-ai",
+    team: "5g-ai",
+    teamSort: "members-desc",
+  });
+  assert.equal(
+    serializePeopleState(parsed).toString(),
+    "section=teams&q=lab&team=5g-ai&dept=trustworthy-ai&teamSort=members-desc"
+  );
+
+  // Default sort and team-only params are omitted outside the teams section.
+  assert.equal(
+    serializePeopleState({
+      ...DEFAULT_PEOPLE_STATE,
+      section: "teams",
+      teamSort: "name-asc",
+    }).toString(),
+    "section=teams"
+  );
+  assert.deepEqual(parsePeopleState("?team=5g-ai&dept=lab&teamSort=members-desc"), {
+    ...DEFAULT_PEOPLE_STATE,
+  });
+  assert.equal(normalizeTeamSort("name-asc"), "");
+  assert.equal(normalizeTeamSort("bogus"), "");
+});
+
+const sampleTeams = [
+  {
+    id: 1,
+    slug: "vision-lab",
+    name: "Vision Lab",
+    description: "Computer vision research",
+    department: { slug: "ai", name: "Artificial Intelligence" },
+    members: [
+      { role: "Researcher", person: { id: 1, name: "Ana Pop", title: "Professor" } },
+      { role: "Lead", isLead: true, person: { id: 2, name: "Vlad Lead", title: "Professor" } },
+    ],
+    projects: [{ id: 10, title: "Vision Grant" }],
+  },
+  {
+    id: 2,
+    slug: "robotics-lab",
+    name: "Robotics Lab",
+    subtitle: "Robots in the real world",
+    department: { slug: "ai", name: "Artificial Intelligence" },
+    members: [{ role: "Researcher", person: { id: 3, name: "Radu Robot" } }],
+    projects: [
+      { id: 11, title: "Arm Project" },
+      { id: 12, title: "Leg Project" },
+    ],
+  },
+  {
+    id: 3,
+    slug: "security-lab",
+    name: "Security Lab",
+    department: { slug: "cyber", name: "Cybersecurity" },
+    members: [
+      { role: "Researcher", person: { id: 4, name: "Sara Secure" } },
+      { role: "Researcher", person: { id: 5, name: "Dan Defense" } },
+      { role: "Researcher", person: { id: 6, name: "Eva Encryption" } },
+    ],
+    projects: [],
+  },
+];
+
+test("team helpers key teams, order leads first and facet departments", () => {
+  assert.equal(getTeamKey(sampleTeams[0]), "vision-lab");
+  assert.equal(getTeamKey({ id: 9, name: "No Slug" }), "9");
+  assert.deepEqual(
+    getOrderedTeamMembers(sampleTeams[0]).map((member) => member.person.name),
+    ["Vlad Lead", "Ana Pop"]
+  );
+  assert.deepEqual(getTeamDepartmentFacets(sampleTeams), [
+    { value: "ai", label: "Artificial Intelligence", count: 2 },
+    { value: "cyber", label: "Cybersecurity", count: 1 },
+  ]);
+});
+
+test("team filters search name, department and members and apply facets", () => {
+  assert.deepEqual(
+    filterTeams(sampleTeams, { query: "computer vision" }).map((team) => team.slug),
+    ["vision-lab"]
+  );
+  assert.deepEqual(
+    filterTeams(sampleTeams, { query: "vlad" }).map((team) => team.slug),
+    ["vision-lab"]
+  );
+  assert.deepEqual(
+    filterTeams(sampleTeams, { query: "cyber" }).map((team) => team.slug),
+    ["security-lab"]
+  );
+  assert.deepEqual(
+    filterTeams(sampleTeams, { query: "arm project" }).map((team) => team.slug),
+    ["robotics-lab"]
+  );
+  assert.deepEqual(
+    filterTeams(sampleTeams, { department: "ai" }).map((team) => team.slug),
+    ["robotics-lab", "vision-lab"]
+  );
+  assert.deepEqual(
+    filterTeams(sampleTeams, { department: "cyber", query: "vision" }),
+    []
+  );
+});
+
+test("team sorting supports name, member count and project count", () => {
+  assert.deepEqual(
+    sortTeams(sampleTeams, "name-asc").map((team) => team.slug),
+    ["robotics-lab", "security-lab", "vision-lab"]
+  );
+  assert.deepEqual(
+    sortTeams(sampleTeams, "name-desc").map((team) => team.slug),
+    ["vision-lab", "security-lab", "robotics-lab"]
+  );
+  assert.deepEqual(
+    sortTeams(sampleTeams, "members-desc").map((team) => team.slug),
+    ["security-lab", "vision-lab", "robotics-lab"]
+  );
+  assert.deepEqual(
+    sortTeams(sampleTeams, "projects-desc").map((team) => team.slug),
+    ["robotics-lab", "vision-lab", "security-lab"]
+  );
+});
+
+
+test("graph link type filters keep links with any enabled relationship type", () => {
+  const links = [
+    { source: 1, target: 2, sharedProjects: 2, sharedPublications: 0, sharedTeams: 0 },
+    { source: 1, target: 3, sharedProjects: 0, sharedPublications: 1, sharedTeams: 0 },
+    { source: 2, target: 3, sharedProjects: 1, sharedPublications: 2, sharedTeams: 1 },
+  ];
+
+  assert.equal(GRAPH_LINK_TYPES.length, 3);
+  assert.equal(filterGraphLinksByType(links, GRAPH_LINK_TYPES), links);
+  assert.deepEqual(
+    filterGraphLinksByType(links, ["projects"]).map((link) => [link.source, link.target]),
+    [[1, 2], [2, 3]]
+  );
+  assert.deepEqual(
+    filterGraphLinksByType(links, ["publications", "teams"]).map((link) => [link.source, link.target]),
+    [[1, 3], [2, 3]]
+  );
+  assert.deepEqual(filterGraphLinksByType(links, []), []);
+  assert.deepEqual(filterGraphLinksByType(links, ["bogus"]), links);
+  assert.deepEqual(getGraphLinkTypeCounts(links), {
+    projects: 2,
+    publications: 2,
+    teams: 1,
+  });
 });

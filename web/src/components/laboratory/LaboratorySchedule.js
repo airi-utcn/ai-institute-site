@@ -7,6 +7,7 @@ import {
   FaExternalLinkAlt,
   FaMapMarkerAlt,
 } from "react-icons/fa";
+import { EmptyState, ErrorState, LoadingState } from "@/components/shared/States";
 import {
   MAX_ROOM_SCHEDULE_DAYS,
   addIsoDays,
@@ -30,13 +31,6 @@ const itemVariants = {
   hidden: { opacity: 0, y: 8 },
   show: { opacity: 1, y: 0 },
 };
-
-const EmptyState = ({ children }) => (
-  <div className="rounded-2xl border border-dashed border-gray-200 p-10 text-center text-sm text-gray-500 dark:border-gray-800 dark:text-gray-400">
-    <FaCalendarAlt className="mx-auto mb-3 h-8 w-8 opacity-40" aria-hidden="true" />
-    {children}
-  </div>
-);
 
 function clock(minutes) {
   if (!Number.isFinite(minutes)) return "";
@@ -173,19 +167,19 @@ export default function LaboratorySchedule({ roomNumber }) {
   const verified = schedule?.calendar?.verified === true;
 
   if (!roomNumber) {
-    return <EmptyState>This laboratory has no room assigned yet.</EmptyState>;
-  }
-
-  if (loading) {
     return (
-      <p className="py-8 text-center text-sm text-gray-500 dark:text-gray-400">
-        Loading the room schedule…
-      </p>
+      <EmptyState icon={FaCalendarAlt}>
+        This laboratory has no room assigned yet.
+      </EmptyState>
     );
   }
 
+  if (loading) {
+    return <LoadingState message="Loading the room schedule…" />;
+  }
+
   if (error) {
-    return <div className="notice notice-warning text-sm">{error}</div>;
+    return <ErrorState title="Room schedule unavailable" message={error} />;
   }
 
   return (
@@ -271,7 +265,7 @@ export default function LaboratorySchedule({ roomNumber }) {
       )}
 
       {days.length === 0 ? (
-        <EmptyState>
+        <EmptyState icon={FaCalendarAlt}>
           {verified
             ? `No room bookings in the next ${MAX_ROOM_SCHEDULE_DAYS} days.`
             : "No confirmed bookings in the next few days. Availability may be incomplete."}
@@ -280,7 +274,7 @@ export default function LaboratorySchedule({ roomNumber }) {
         <motion.div
           className="space-y-5"
           variants={containerVariants}
-          initial="hidden"
+          initial={false}
           animate="show"
         >
           {days.map((day) => (

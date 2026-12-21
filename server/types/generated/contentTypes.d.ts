@@ -6382,7 +6382,6 @@ export interface ApiTeamTeam extends Struct.CollectionTypeSchema {
     >;
     description: Schema.Attribute.RichText;
     displayOrder: Schema.Attribute.Integer & Schema.Attribute.DefaultTo<0>;
-    image: Schema.Attribute.Media<'images'>;
     laboratory: Schema.Attribute.Relation<
       'manyToOne',
       'api::laboratory.laboratory'

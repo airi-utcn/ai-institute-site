@@ -1,23 +1,22 @@
-import { canonical } from "@/lib/metadata";
-import { cookies } from "next/headers";
+import { pageMetadata } from "@/lib/metadata";
 import { getSingleType } from "@/lib/strapi";
 import TimelineClient from "./TimelineClient";
+import { getLocale } from "@/lib/locale";
 
 export async function generateMetadata() {
-  const cookieStore = await cookies();
-  const locale = cookieStore.get("NEXT_LOCALE")?.value || "en";
+  const locale = await getLocale();
   const timeline = await getSingleType("timeline-page", locale, "events");
 
-  return {
+  return pageMetadata({
     title: timeline?.title?.replace(/[^\w\s-]/g, "").trim() || "Timeline",
     description: "Explore the history and milestones of the Artificial Intelligence Research Institute at UTCN.",
-    alternates: canonical('/timeline'),
-  };
+    path: '/timeline',
+    locale,
+  });
 }
 
 export default async function TimelinePage() {
-  const cookieStore = await cookies();
-  const locale = cookieStore.get("NEXT_LOCALE")?.value || "en";
+  const locale = await getLocale();
   const timeline = await getSingleType("timeline-page", locale, "events");
 
   return <TimelineClient timelineData={timeline} />;

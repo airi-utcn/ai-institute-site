@@ -1,16 +1,15 @@
 import { canonical, SITE_ORIGIN, socialMetadata } from "@/lib/metadata";
 import { getEventBySlug, transformEventData, getEvents, getSingleType } from "@/lib/strapi";
 import { notFound } from "next/navigation";
-import { cookies } from "next/headers";
 import EventSlugClient from "./EventSlugClient";
 import FallbackDisclaimer from "@/components/FallbackDisclaimer";
+import { getLocale } from "@/lib/locale";
 
 const eventPath = (slug) => `/news&events/events/${encodeURIComponent(slug)}`;
 
 export async function generateMetadata({ params }, parent) {
   const { slug } = await params;
-  const cookieStore = await cookies();
-  const locale = cookieStore.get("NEXT_LOCALE")?.value || "en";
+  const locale = await getLocale();
 
   const data = await getEventBySlug(slug, locale);
   if (!data) return {};
@@ -50,8 +49,7 @@ export async function generateStaticParams() {
 
 export default async function EventSlugPage({ params }) {
   const resolvedParams = await params;
-  const cookieStore = await cookies();
-  const locale = cookieStore.get("NEXT_LOCALE")?.value || "en";
+  const locale = await getLocale();
 
   const [data, pageData] = await Promise.all([
     getEventBySlug(resolvedParams.slug, locale),

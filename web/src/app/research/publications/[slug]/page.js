@@ -1,10 +1,10 @@
-import { canonical } from "@/lib/metadata";
+import { pageMetadata } from "@/lib/metadata";
 import FallbackDisclaimer from "@/components/FallbackDisclaimer";
-import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
 import { getCollectionSlugs, getPublicationBySlug, transformPublicationData } from "@/lib/strapi";
 import PublicationDetailClient from "./PublicationDetailClient";
 import { JsonLd, publicationJsonLd } from "@/lib/jsonld";
+import { getLocale } from "@/lib/locale";
 
 export async function generateStaticParams() {
   try {
@@ -19,9 +19,7 @@ export async function generateMetadata({ params }) {
   const { slug } = await params;
   if (!slug) return { title: "Publication Not Found" };
   const canonicalUrl = `/research/publications/${encodeURIComponent(slug)}`;
-
-  const cookieStore = await cookies();
-  const locale = cookieStore.get("NEXT_LOCALE")?.value || "en";
+  const locale = await getLocale();
   try {
     const pubEntry = await getPublicationBySlug(slug, locale);
     if (!pubEntry) return { title: "Publication Not Found" };
@@ -37,32 +35,13 @@ export async function generateMetadata({ params }) {
       ? (contentDescription || authorsDescription).slice(0, 160)
       : (contentDescription || publication.title || "").slice(0, 160);
 
-    return {
+    return pageMetadata({
       title: publication.title || "Publication",
       description,
-      alternates: canonical(canonicalUrl),
-      openGraph: {
-        title: `${publication.title} | AIRi @ UTCN`,
-        description,
-        type: "article",
-        url: canonicalUrl,
-        siteName: "AIRi @ UTCN",
-        images: [
-          {
-            url: "/homepage/hero5-og.jpg",
-            width: 1200,
-            height: 630,
-            alt: `${publication.title} | AIRi @ UTCN`,
-          },
-        ],
-      },
-      twitter: {
-        card: "summary_large_image",
-        title: `${publication.title} | AIRi @ UTCN`,
-        description,
-        images: ["/homepage/hero5-og.jpg"],
-      },
-    };
+      path: canonicalUrl,
+      type: "article",
+      locale,
+    });
   } catch {
     return { title: "Publication" };
   }
@@ -71,9 +50,7 @@ export async function generateMetadata({ params }) {
 export default async function PublicationDetailPage({ params }) {
   const { slug } = await params;
   if (!slug) notFound();
-
-  const cookieStore = await cookies();
-  const locale = cookieStore.get("NEXT_LOCALE")?.value || "en";
+  const locale = await getLocale();
   const pubEntry = await getPublicationBySlug(slug, locale);
   if (!pubEntry) notFound();
 

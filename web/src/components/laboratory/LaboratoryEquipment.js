@@ -5,6 +5,7 @@ import { motion } from 'framer-motion';
 import { FaBoxOpen } from 'react-icons/fa';
 import EquipmentCard from '@/components/equipment/EquipmentCard';
 import { normalizeRoomNumber } from '@/lib/rooms';
+import { EmptyState, ErrorState, LoadingState } from '@/components/shared/States';
 
 const containerVariants = {
   hidden: { opacity: 0 },
@@ -18,13 +19,6 @@ const itemVariants = {
   hidden: { opacity: 0, y: 10 },
   show: { opacity: 1, y: 0 },
 };
-
-const EmptyState = ({ children }) => (
-  <div className="rounded-2xl border border-dashed border-gray-200 dark:border-gray-800 p-10 text-center text-sm text-gray-500 dark:text-gray-400">
-    <FaBoxOpen className="w-8 h-8 mx-auto mb-3 opacity-40" aria-hidden="true" />
-    {children}
-  </div>
-);
 
 export default function LaboratoryEquipment({ roomNumber, emptyMessage }) {
   const targetRoom = normalizeRoomNumber(roomNumber);
@@ -69,34 +63,31 @@ export default function LaboratoryEquipment({ roomNumber, emptyMessage }) {
   }, [targetRoom]);
 
   if (!targetRoom) {
-    return <EmptyState>{emptyMessage}</EmptyState>;
+    return <EmptyState icon={FaBoxOpen}>{emptyMessage}</EmptyState>;
   }
 
   if (error) {
     return (
-      <div className="notice notice-warning text-sm">
-        Equipment information is currently unavailable. Please try again later.
-      </div>
+      <ErrorState
+        title="Equipment unavailable"
+        message="Equipment information is currently unavailable. Please try again later."
+      />
     );
   }
 
   if (!assets) {
-    return (
-      <p className="text-sm text-gray-500 dark:text-gray-400 py-8 text-center">
-        Loading equipment…
-      </p>
-    );
+    return <LoadingState message="Loading equipment…" />;
   }
 
   if (assets.length === 0) {
-    return <EmptyState>{emptyMessage}</EmptyState>;
+    return <EmptyState icon={FaBoxOpen}>{emptyMessage}</EmptyState>;
   }
 
   return (
     <motion.div
       className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 items-stretch"
       variants={containerVariants}
-      initial="hidden"
+      initial={false}
       animate="show"
     >
       {assets.map((asset) => (

@@ -1,24 +1,23 @@
-import { canonical } from "@/lib/metadata";
-import { cookies } from "next/headers";
+import { pageMetadata } from "@/lib/metadata";
 import EventsClient from "./eventsClient";
 import { getEvents, transformEventData, getSingleType } from "@/lib/strapi";
 import FallbackDisclaimer from "@/components/FallbackDisclaimer";
+import { getLocale } from "@/lib/locale";
 
 export async function generateMetadata() {
-  const cookieStore = await cookies();
-  const locale = cookieStore.get("NEXT_LOCALE")?.value || "en";
+  const locale = await getLocale();
   const eventsPage = await getSingleType("events-page", locale);
 
-  return {
+  return pageMetadata({
     title: eventsPage?.eventsTitle || "Events",
     description: eventsPage?.eventsSubtitle || "Upcoming and past events organized by the Artificial Intelligence Research Institute at UTCN.",
-    alternates: canonical('/news&events/events'),
-  };
+    path: '/news&events/events',
+    locale,
+  });
 }
 
 export default async function EventsPage() {
-  const cookieStore = await cookies();
-  const locale = cookieStore.get("NEXT_LOCALE")?.value || "en";
+  const locale = await getLocale();
 
   const [eventsData, pageData] = await Promise.all([
     getEvents({ locale }),

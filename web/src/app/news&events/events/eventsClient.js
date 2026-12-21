@@ -4,9 +4,12 @@ import CatalogNotice from "@/components/CatalogNotice";
 import { motion } from "framer-motion";
 import PageHeader from "@/components/PageHeader";
 import Link from "next/link";
+import { StretchedLink } from "@/components/shared/StretchedLink";
 import { FaMapMarkerAlt, FaVideo, FaCalendar } from "react-icons/fa";
 import SmartMediaImage from "@/components/shared/SmartMediaImage";
 import { gridSizes } from "@/lib/media";
+import { useLocale } from "@/context/LocaleContext";
+import { formatShortDate } from "@/lib/formatDate";
 
 const motionCard = {
   hidden: { y: 10, opacity: 0 },
@@ -23,18 +26,9 @@ export default function EventsClient({ events = [], pageData }) {
   const title = pageData?.eventsTitle || "Events";
   const subtitle = pageData?.eventsSubtitle || "Upcoming and past events organized by the Artificial Intelligence Research Institute at UTCN.";
   const noEvents = pageData?.eventsNoEvents || "No events available at the moment.";
-  const viewDetailsLabel = pageData?.eventsViewDetails || "View Details";
 
-  const formatDate = (dateStr) => {
-    if (!dateStr) return null;
-    const d = new Date(dateStr);
-    return isNaN(d.getTime()) ? null : d.toLocaleDateString("en-US", {
-      month: "short",
-      day: "numeric",
-      year: "numeric",
-      timeZone: "UTC"
-    });
-  };
+  const locale = useLocale();
+  const formatDate = (dateStr) => formatShortDate(dateStr, { locale, fallback: null });
 
   const getFormatIcon = (format) => {
     switch (format) {
@@ -45,7 +39,8 @@ export default function EventsClient({ events = [], pageData }) {
   };
 
   return (
-    <div className="page-container relative bg-gray-50 dark:bg-gray-950 min-h-screen">
+    <div className="page-shell relative py-8 sm:py-12">
+      <div className="page-container relative">
       <div className="content-wrapper content-padding py-12 md:py-16">
         <PageHeader
           title={title}
@@ -60,14 +55,14 @@ export default function EventsClient({ events = [], pageData }) {
           <motion.div
             className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"
             variants={containerVariants}
-            initial="hidden"
+            initial={false}
             animate="visible"
           >
             {items.map((ev, idx) => (
               <motion.article
                 key={ev.id ?? ev.slug ?? idx}
                 variants={motionCard}
-                className="card card-hover overflow-hidden flex flex-col bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-2xl shadow-sm"
+                className="card card-hover group relative overflow-hidden flex flex-col bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-2xl shadow-sm focus-within:ring-2 focus-within:ring-primary-500 focus-within:ring-offset-2 dark:focus-within:ring-offset-gray-950"
               >
                 <div className="relative">
                   {ev.image ? (
@@ -102,11 +97,14 @@ export default function EventsClient({ events = [], pageData }) {
                     )}
                   </div>
                   
-                  <h3 className="text-xl font-bold leading-snug line-clamp-2 text-gray-900 dark:text-white">
-                    <Link href={`/news&events/events/${ev.slug}`} className="hover:text-blue-600 dark:hover:text-blue-400 transition-colors">
+                  <h2 className="text-xl font-bold leading-snug line-clamp-2 text-gray-900 dark:text-white">
+                    <StretchedLink
+                      href={`/news&events/events/${ev.slug}`}
+                      className="transition-colors hover:text-blue-600 dark:hover:text-blue-400"
+                    >
                       {ev.title}
-                    </Link>
-                  </h3>
+                    </StretchedLink>
+                  </h2>
                   
                   {ev.description && (
                     <p className="text-sm text-gray-600 dark:text-gray-400 leading-relaxed line-clamp-3">
@@ -115,26 +113,15 @@ export default function EventsClient({ events = [], pageData }) {
                   )}
                 </div>
 
-                <div className="px-5 pb-5 pt-2 flex flex-col gap-3 mt-auto">
-                  <div className="flex items-center gap-2 text-xs text-gray-500 dark:text-gray-400 capitalize">
-                    {getFormatIcon(ev.format)}
-                    <span className="truncate">{ev.locationType || ev.format || "Location TBA"}</span>
-                  </div>
-                  
-                  <Link
-                    href={`/news&events/events/${ev.slug}`}
-                    className="inline-flex items-center justify-center gap-2 w-full py-2 bg-gray-100 hover:bg-blue-50 dark:bg-gray-800 dark:hover:bg-gray-700 text-gray-900 dark:text-white text-sm font-semibold rounded-lg transition-colors"
-                  >
-                    {viewDetailsLabel}
-                    <svg viewBox="0 0 24 24" className="w-4 h-4" aria-hidden="true">
-                      <path fill="currentColor" d="M12 4l-1.41 1.41L16.17 11H4v2h12.17l-5.58 5.59L12 20l8-8z" />
-                    </svg>
-                  </Link>
+                <div className="px-5 pb-5 pt-2 mt-auto flex items-center gap-2 text-xs text-gray-500 dark:text-gray-400 capitalize">
+                  {getFormatIcon(ev.format)}
+                  <span className="truncate">{ev.locationType || ev.format || "Location TBA"}</span>
                 </div>
               </motion.article>
             ))}
           </motion.div>
         )}
+      </div>
       </div>
     </div>
   );

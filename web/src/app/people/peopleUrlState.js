@@ -12,6 +12,7 @@ import {
   getDefaultSort,
   getSortValues,
 } from "./peopleFilters.js";
+import { normalizeTeamSort } from "./teamFilters.js";
 
 export const DEFAULT_PEOPLE_STATE = {
   section: "people",
@@ -20,6 +21,9 @@ export const DEFAULT_PEOPLE_STATE = {
   query: "",
   view: "cards",
   sort: "",
+  team: "",
+  teamDept: "",
+  teamSort: "",
 };
 
 const SECTION_IDS = ["people", "teams"];
@@ -54,14 +58,20 @@ function isValidSubtype(tab, subtype) {
 export function normalizePeopleState(state = {}) {
   const merged = { ...DEFAULT_PEOPLE_STATE, ...state };
   const tab = TAB_IDS.includes(merged.tab) ? merged.tab : "all";
+  const section = SECTION_IDS.includes(merged.section) ? merged.section : "people";
+  const isTeams = section === "teams";
 
   return {
-    section: SECTION_IDS.includes(merged.section) ? merged.section : "people",
+    section,
     tab,
     subtype: isValidSubtype(tab, merged.subtype) ? merged.subtype : "",
-    query: merged.query || "",
+    query: typeof merged.query === "string" ? merged.query : "",
     view: VIEW_IDS.includes(merged.view) ? merged.view : "cards",
     sort: getSortValues(tab).includes(merged.sort) ? merged.sort : "",
+    team: isTeams && typeof merged.team === "string" ? merged.team : "",
+    teamDept:
+      isTeams && typeof merged.teamDept === "string" ? merged.teamDept : "",
+    teamSort: isTeams ? normalizeTeamSort(merged.teamSort) : "",
   };
 }
 
@@ -75,6 +85,9 @@ export function parsePeopleState(input) {
     query: params.get("q") || "",
     view: params.get("view"),
     sort: params.get("sort"),
+    team: params.get("team") || "",
+    teamDept: params.get("dept") || "",
+    teamSort: params.get("teamSort") || "",
   });
 }
 
@@ -104,6 +117,18 @@ export function serializePeopleState(state = {}) {
 
   if (merged.sort && merged.sort !== getDefaultSort(merged.tab)) {
     params.set("sort", merged.sort);
+  }
+
+  if (merged.team) {
+    params.set("team", merged.team);
+  }
+
+  if (merged.teamDept) {
+    params.set("dept", merged.teamDept);
+  }
+
+  if (merged.teamSort) {
+    params.set("teamSort", merged.teamSort);
   }
 
   return params;

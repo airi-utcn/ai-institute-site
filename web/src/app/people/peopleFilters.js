@@ -44,18 +44,11 @@ export const DEFAULT_SORT_BY_TAB = {
 };
 
 const citationSortTabs = new Set(["all", "researcher", "former"]);
+const citationSortIds = new Set(["most-citations", "least-citations"]);
 
-export const normalizeSearchText = (value) =>
-  (value || "")
-    .toString()
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "");
+import { normalizeSearchText, parseSearchTerms } from "../../lib/searchText.js";
 
-export const parseSearchTerms = (query) =>
-  normalizeSearchText(query)
-    .split(/\s+/)
-    .filter(Boolean);
+export { normalizeSearchText, parseSearchTerms };
 
 const normalizeSortName = (name) =>
   (name || "")
@@ -308,8 +301,61 @@ export function getDefaultSort(tab) {
   return DEFAULT_SORT_BY_TAB[tab] || "name-asc";
 }
 
+export function isCitationSort(sort) {
+  return citationSortIds.has(sort);
+}
+
+export function isSortAvailable(sort, citationsAvailable = true) {
+  return citationsAvailable !== false || !isCitationSort(sort);
+}
+
 export function isSortValid(tab, sort) {
   return getSortValues(tab).includes(sort);
 }
 
+export function resolveSort(tab, sort, { citationsAvailable = true } = {}) {
+  if (isSortValid(tab, sort) && isSortAvailable(sort, citationsAvailable)) {
+    return sort;
+  }
+
+  const fallback = getDefaultSort(tab);
+  return isSortAvailable(fallback, citationsAvailable) ? fallback : "name-asc";
+}
+
 export { getCitationCount };
+
+
+export const GRAPH_LINK_TYPES = ["projects", "publications", "teams"];
+
+const GRAPH_LINK_FIELDS = {
+  projects: "sharedProjects",
+  publications: "sharedPublications",
+  teams: "sharedTeams",
+};
+
+/**
+ * Keep links that share at least one of the enabled relationship types.
+ * Passing all types returns the original array untouched.
+ */
+export function filterGraphLinksByType(links = [], activeTypes = GRAPH_LINK_TYPES) {
+  const rawTypes = Array.isArray(activeTypes) ? activeTypes : GRAPH_LINK_TYPES;
+  const types = rawTypes.filter((type) => GRAPH_LINK_TYPES.includes(type));
+
+  if (types.length === GRAPH_LINK_TYPES.length) return links;
+  // Treat corrupt/unknown-only saved values as "all", not "none".
+  if (types.length === 0 && rawTypes.length > 0) return links;
+  if (types.length === 0) return [];
+
+  return (links || []).filter((link) =>
+    types.some((type) => (link[GRAPH_LINK_FIELDS[type]] || 0) > 0)
+  );
+}
+
+export function getGraphLinkTypeCounts(links = []) {
+  return Object.fromEntries(
+    GRAPH_LINK_TYPES.map((type) => [
+      type,
+      (links || []).filter((link) => (link[GRAPH_LINK_FIELDS[type]] || 0) > 0).length,
+    ])
+  );
+}

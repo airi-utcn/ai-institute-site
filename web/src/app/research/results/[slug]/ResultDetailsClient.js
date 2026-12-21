@@ -8,6 +8,7 @@ import BackLink from '@/components/BackLink';
 import { getResultCategoryLabel } from '@/lib/result';
 
 import { useLocale } from '@/context/LocaleContext';
+import { formatLongDate } from '@/lib/formatDate';
 
 export default function ResultDetailsClient({ result }) {
   const locale = useLocale();
@@ -35,7 +36,7 @@ export default function ResultDetailsClient({ result }) {
   ));
 
   return (
-    <div className="min-h-screen bg-white dark:bg-[#0a0a0a]">
+    <div className="page-shell">
       <div className="max-w-7xl mx-auto px-6 lg:px-8 pt-16 pb-20">
         
         {/* Breadcrumb */}
@@ -65,10 +66,7 @@ export default function ResultDetailsClient({ result }) {
                   <div className="flex items-center gap-2 text-gray-500 dark:text-gray-400 font-medium">
                     <FaCalendarAlt aria-hidden="true" className="w-4 h-4" />
                     <time dateTime={date.slice(0, 10)}>
-                      {new Date(date).toLocaleDateString(locale === 'ro' ? 'ro-RO' : 'en-US', {
-                        dateStyle: 'long',
-                        timeZone: 'UTC',
-                      })}
+                      {formatLongDate(date, { locale })}
                     </time>
                   </div>
                 )}
@@ -76,8 +74,8 @@ export default function ResultDetailsClient({ result }) {
 
               {/* Related Project */}
               {projects.length > 0 && (
-                <div className="p-6 rounded-2xl bg-gray-50 dark:bg-[#141414] border border-gray-100 dark:border-gray-800 space-y-3 mb-8">
-                  <span className="text-xs font-semibold tracking-wider text-gray-400 dark:text-gray-500 uppercase">
+                <div className="p-6 rounded-2xl bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 space-y-3 mb-8">
+                  <span className="text-xs font-semibold tracking-wider text-gray-500 dark:text-gray-400 uppercase">
                     Part of Project
                   </span>
                   <div className="space-y-2">
@@ -120,7 +118,7 @@ export default function ResultDetailsClient({ result }) {
           </aside>
 
           {/* RIGHT COLUMN: MAIN CONTENT */}
-          <main className="lg:col-span-8 flex flex-col gap-12">
+          <section className="lg:col-span-8 flex flex-col gap-12">
             
             {/* Description/Abstract */}
             {result.description && (
@@ -149,7 +147,7 @@ export default function ResultDetailsClient({ result }) {
               </div>
             )}
 
-          </main>
+          </section>
 
         </div>
       </div>

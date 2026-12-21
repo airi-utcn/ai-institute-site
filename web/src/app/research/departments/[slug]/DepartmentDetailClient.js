@@ -25,6 +25,9 @@ import PersonChip from "@/components/shared/PersonChip";
 import PeopleTeamsSection from "@/components/shared/PeopleTeamsSection";
 import { getPeopleCount } from "@/lib/people";
 import { usePageState } from "@/lib/usePageState";
+import { TabButton, TabList } from "@/components/shared/Tabs";
+import { EmptyState } from "@/components/shared/States";
+import PublicationCard from "@/components/publication/PublicationCard";
 import BackLink from "@/components/BackLink";
 
 const DEFAULT_TEXTS = {
@@ -88,12 +91,6 @@ const itemVariants = {
   hidden: { opacity: 0, y: 12 },
   show: { opacity: 1, y: 0 },
 };
-
-const EmptyState = ({ children }) => (
-  <div className="rounded-2xl border border-dashed border-gray-200 dark:border-gray-800 p-10 text-center text-sm text-gray-500 dark:text-gray-400">
-    {children}
-  </div>
-);
 
 const resolveContactHref = (value) => {
   const raw = String(value || "").trim();
@@ -178,7 +175,7 @@ export default function DepartmentDetailClient({
   const aboutMarkdown = department.rawDescription || department.description;
 
   return (
-    <div className="min-h-screen bg-white dark:bg-[#0a0a0a] text-gray-900 dark:text-gray-100">
+    <div className="page-shell">
       <HeroHeader
         image={department.heroImage || undefined}
         srcSet={department.heroImageSrcSet || undefined}
@@ -229,56 +226,50 @@ export default function DepartmentDetailClient({
       </HeroHeader>
 
       {/* Navigation tabs */}
-      <div className="border-b border-gray-200 dark:border-gray-800 bg-white dark:bg-[#0a0a0a]">
+      <div className="border-b border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex -mb-px overflow-x-auto">
+          <TabList
+            label="Department sections"
+            className="flex -mb-px overflow-x-auto"
+          >
             {TABS.map((tab) => {
-              const Icon = tab.icon;
-              const isActive = activeTab === tab.id;
               let count = null;
               if (tab.id === "members") count = peopleCount;
               if (tab.id === "projects") count = projects.length;
               if (tab.id === "publications") count = publications.length;
 
               return (
-                <button
+                <TabButton
                   key={tab.id}
-                  type="button"
-                  onClick={() => setActiveTab(tab.id)}
-                  className={`flex items-center gap-2 px-5 py-3 text-sm font-medium border-b-2 whitespace-nowrap transition-colors ${
-                    isActive
-                      ? "border-primary-600 text-primary-600 dark:border-accent-400 dark:text-accent-400"
-                      : "border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300 hover:border-gray-300 dark:hover:border-gray-600"
-                  }`}
-                >
-                  <Icon className="w-4 h-4" />
-                  <span>{tab.label}</span>
-                  {count !== null && count > 0 && (
-                    <span
-                      className={`text-xs px-2 py-0.5 rounded-full font-semibold ${
-                        isActive
-                          ? "bg-primary-100 dark:bg-primary-900/40 text-primary-700 dark:text-primary-300"
-                          : "bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400"
-                      }`}
-                    >
-                      {count}
-                    </span>
-                  )}
-                </button>
+                  variant="underline"
+                  active={activeTab === tab.id}
+                  onSelect={setActiveTab}
+                  value={tab.id}
+                  idPrefix="dept"
+                  panelId="dept-tabpanel"
+                  icon={tab.icon}
+                  label={tab.label}
+                  count={count}
+                />
               );
             })}
-          </div>
+          </TabList>
         </div>
       </div>
 
       {/* Main tab content */}
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-10 md:py-12">
+      <div
+        className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-10 md:py-12"
+        role="tabpanel"
+        id="dept-tabpanel"
+        aria-labelledby={`dept-tab-${activeTab}`}
+      >
         <AnimatePresence mode="wait">
           {activeTab === "overview" && (
             <motion.div
               key="overview"
               variants={containerVariants}
-              initial="hidden"
+              initial={false}
               animate="show"
               exit={{ opacity: 0 }}
               className="space-y-10"
@@ -445,7 +436,7 @@ export default function DepartmentDetailClient({
             <motion.div
               key="members"
               variants={containerVariants}
-              initial="hidden"
+              initial={false}
               animate="show"
               exit={{ opacity: 0 }}
               className="space-y-8"
@@ -466,7 +457,7 @@ export default function DepartmentDetailClient({
             <motion.div
               key="projects"
               variants={containerVariants}
-              initial="hidden"
+              initial={false}
               animate="show"
               exit={{ opacity: 0 }}
               className="space-y-4"
@@ -526,7 +517,7 @@ export default function DepartmentDetailClient({
             <motion.div
               key="publications"
               variants={containerVariants}
-              initial="hidden"
+              initial={false}
               animate="show"
               exit={{ opacity: 0 }}
               className="space-y-4"
@@ -534,41 +525,14 @@ export default function DepartmentDetailClient({
               {publications.length > 0 ? (
                 <div className="space-y-3">
                   {publications.map((pub, i) => (
-                    <motion.div
+                    <PublicationCard
                       key={pub.slug || i}
-                      variants={itemVariants}
-                      className="rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-4 shadow-sm hover:shadow-md transition-shadow"
-                    >
-                      <h3 className="font-semibold text-gray-900 dark:text-white text-sm mb-1">
-                        {pub.slug ? (
-                          <Link
-                            href={`/research/publications/${encodeURIComponent(pub.slug)}`}
-                            className="hover:text-primary-600 dark:hover:text-accent-400 transition-colors"
-                          >
-                            {pub.title}
-                          </Link>
-                        ) : (
-                          pub.title
-                        )}
-                      </h3>
-                      <div className="flex flex-wrap items-center gap-3 text-xs text-gray-500 dark:text-gray-400">
-                        {pub.authors && (
-                          <span>
-                            {Array.isArray(pub.authors)
-                              ? pub.authors.map((a) => (typeof a === "object" ? a?.name : a)).filter(Boolean).join(", ")
-                              : typeof pub.authors === "string"
-                              ? pub.authors
-                              : ""}
-                          </span>
-                        )}
-                        {pub.year && <span>• {pub.year}</span>}
-                        {pub.type && (
-                          <span className="px-2 py-0.5 bg-gray-100 dark:bg-gray-800 rounded">
-                            {pub.type}
-                          </span>
-                        )}
-                      </div>
-                    </motion.div>
+                      publication={pub}
+                      variant="compact"
+                      headingLevel="h3"
+                      showDescription={false}
+                      showSource={false}
+                    />
                   ))}
                 </div>
               ) : (

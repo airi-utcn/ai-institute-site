@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { FaStar } from "react-icons/fa";
+import PersonAvatar from "@/components/shared/PersonAvatar";
 
 /**
  * Reusable PersonChip component for displaying a team member or person
@@ -20,14 +21,14 @@ export default function PersonChip({ person, role, isLead, image, imageSrcSet, n
       }`}
     >
       <div className="relative shrink-0">
-        <img
+        <PersonAvatar
           src={avatarUrl}
           srcSet={imageSrcSet || (!image ? person?.imageSrcSet : '') || undefined}
+          name={name}
+          size={40}
           sizes="40px"
-          alt={person?.imageAlt || name || "Avatar"}
-          loading="lazy"
-          decoding="async"
-          className="w-10 h-10 rounded-full object-cover ring-2 ring-white dark:ring-gray-800 shadow-sm"
+          fallbackImage="/people/Basic_avatar_image.png"
+          className="rounded-full ring-2 ring-white dark:ring-gray-800 shadow-sm"
         />
         {isLead && (
           <span
@@ -40,14 +41,14 @@ export default function PersonChip({ person, role, isLead, image, imageSrcSet, n
       </div>
       <div className="min-w-0 flex-1">
         <p
-          className={`text-sm font-semibold text-gray-900 dark:text-white truncate ${
+          className={`break-words text-sm font-semibold leading-snug text-gray-900 dark:text-white ${
             slug ? "group-hover:text-primary-600 dark:group-hover:text-accent-400 transition-colors" : ""
           }`}
         >
           {namePrefix ? `${namePrefix} ${name}` : name}
         </p>
         {(role || title) && (
-          <p className="text-xs text-gray-500 dark:text-gray-400 truncate">
+          <p className="break-words text-xs leading-snug text-gray-500 dark:text-gray-400">
             {role || title}
           </p>
         )}

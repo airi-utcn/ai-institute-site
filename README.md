@@ -108,6 +108,7 @@ The platform includes an automated equipment reservation system. The equipment c
 ## Documentation
 
 - [Development Setup](./SETUP.md) - Detailed setup and troubleshooting
+- [Traffic Analytics](./docs/analytics.md) - Privacy-friendly pageview collection
 - [Contributing Guide](./CONTRIBUTING.md) - How to contribute to the project
 - [Strapi Author Manual](./docs/StrapiAuthorDocs/) - Guides on using Strapi for content management
 - [Strapi Documentation](https://docs.strapi.io/) - Official CMS docs

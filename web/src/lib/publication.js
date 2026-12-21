@@ -80,8 +80,21 @@ export function normalizePublicationSourceKind(sourceKind, openAlexId) {
   return openAlexId ? PUBLICATION_SOURCE_KIND.OPENALEX_AUTOMATED : PUBLICATION_SOURCE_KIND.MANUAL;
 }
 
-export function getPublicationSourceLabel(sourceKind, openAlexId) {
-  return normalizePublicationSourceKind(sourceKind, openAlexId) === PUBLICATION_SOURCE_KIND.OPENALEX_AUTOMATED
-    ? 'OpenAlex automated'
-    : 'Manual';
+export const PUBLICATION_SOURCE_DISPLAY_LABELS = {
+  [PUBLICATION_SOURCE_KIND.MANUAL]: {
+    en: 'Curated by AIRi',
+    ro: 'Selectate de AIRi',
+  },
+  [PUBLICATION_SOURCE_KIND.OPENALEX_AUTOMATED]: {
+    en: 'Auto-imported',
+    ro: 'Importate automat',
+  },
+};
+
+export function getPublicationSourceLabel(sourceKind, openAlexId, locale = 'en') {
+  const normalized = normalizePublicationSourceKind(sourceKind, openAlexId);
+  const labels =
+    PUBLICATION_SOURCE_DISPLAY_LABELS[normalized] ||
+    PUBLICATION_SOURCE_DISPLAY_LABELS[PUBLICATION_SOURCE_KIND.MANUAL];
+  return String(locale || 'en').toLowerCase().startsWith('ro') ? labels.ro : labels.en;
 }

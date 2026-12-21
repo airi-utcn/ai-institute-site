@@ -39,8 +39,18 @@ import ContentCard from '@/components/ContentCard';
 import PeopleTeamsSection from '@/components/shared/PeopleTeamsSection';
 import { getPeopleCount } from '@/lib/people';
 import { usePageState } from '@/lib/usePageState';
+import { TabButton, TabList } from '@/components/shared/Tabs';
+import { EmptyState, LoadingState } from '@/components/shared/States';
+import PublicationCard from '@/components/publication/PublicationCard';
 import BackLink from '@/components/BackLink';
 import { useLocale } from '@/context/LocaleContext';
+import {
+  DATE_ONLY_TIME_ZONE,
+  SITE_TIME_ZONE,
+  formatDate,
+  formatMediumDate,
+  formatMonthYear,
+} from '@/lib/formatDate';
 
 const DEFAULT_TEXTS = {
   backToLaboratories: 'Back to Laboratories',
@@ -83,14 +93,12 @@ const DEFAULT_TEXTS = {
 
 const formatEventDate = (value, locale) => {
   if (!value) return '';
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return '';
-
   const hasExplicitTime = typeof value === 'string' && /T\d{2}:\d{2}/.test(value);
-  return date.toLocaleString(locale === 'ro' ? 'ro-RO' : 'en-US', {
+  return formatDate(value, {
+    locale,
     dateStyle: 'medium',
     ...(hasExplicitTime ? { timeStyle: 'short' } : {}),
-    timeZone: 'UTC',
+    timeZone: hasExplicitTime ? SITE_TIME_ZONE : DATE_ONLY_TIME_ZONE,
   });
 };
 
@@ -120,20 +128,17 @@ const itemVariants = {
   show: { opacity: 1, y: 0 },
 };
 
-const EmptyState = ({ children }) => (
-  <div className="rounded-2xl border border-dashed border-gray-200 dark:border-gray-800 p-10 text-center text-sm text-gray-500 dark:text-gray-400">
-    {children}
-  </div>
-);
-
 function GraphLoading() {
   const locale = useLocale();
   return (
-    <div className="flex min-h-[560px] items-center justify-center rounded-2xl border border-gray-200 bg-gray-50 text-sm text-gray-500 dark:border-gray-800 dark:bg-slate-900 dark:text-gray-400">
-      {locale === 'ro'
-        ? 'Se încarcă graful laboratorului…'
-        : 'Loading the laboratory graph…'}
-    </div>
+    <LoadingState
+      className="min-h-[560px] rounded-2xl border border-gray-200 bg-gray-50 dark:border-gray-800 dark:bg-slate-900"
+      message={
+        locale === 'ro'
+          ? 'Se încarcă graful laboratorului…'
+          : 'Loading the laboratory graph…'
+      }
+    />
   );
 }
 
@@ -269,7 +274,7 @@ export default function LaboratoryDetailClient({
   );
 
   return (
-    <div className="min-h-screen bg-white dark:bg-[#0a0a0a] text-gray-900 dark:text-gray-100">
+    <div className="page-shell">
       <HeroHeader
         image={lab.heroImage || lab.videoPoster?.url}
         srcSet={lab.heroImageSrcSet || lab.videoPoster?.srcSet}
@@ -331,51 +336,42 @@ export default function LaboratoryDetailClient({
       </HeroHeader>
 
       {/* Navigation tabs */}
-      <div className="border-b border-gray-200 dark:border-gray-800 bg-white dark:bg-[#0a0a0a]">
+      <div className="border-b border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex -mb-px overflow-x-auto">
-            {TABS.map((tab) => {
-              const Icon = tab.icon;
-              const isActive = activeTab === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  aria-pressed={isActive}
-                  onClick={() => setActiveTab(tab.id)}
-                  className={`flex items-center gap-2 px-5 py-3 text-sm font-medium border-b-2 whitespace-nowrap transition-colors ${
-                    isActive
-                      ? 'border-primary-600 text-primary-600 dark:border-accent-400 dark:text-accent-400'
-                      : 'border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300 hover:border-gray-300 dark:hover:border-gray-600'
-                  }`}
-                >
-                  <Icon className="w-4 h-4" />
-                  <span>{tab.label}</span>
-                  {typeof tab.count === 'number' && tab.count > 0 && (
-                    <span
-                      className={`text-xs px-2 py-0.5 rounded-full font-semibold ${
-                        isActive
-                          ? 'bg-primary-100 dark:bg-primary-900/40 text-primary-700 dark:text-primary-300'
-                          : 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400'
-                      }`}
-                    >
-                      {tab.count}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-          </div>
+          <TabList
+            label="Laboratory sections"
+            className="flex -mb-px overflow-x-auto"
+          >
+            {TABS.map((tab) => (
+              <TabButton
+                key={tab.id}
+                variant="underline"
+                active={activeTab === tab.id}
+                onSelect={setActiveTab}
+                value={tab.id}
+                idPrefix="lab"
+                panelId="lab-tabpanel"
+                icon={tab.icon}
+                label={tab.label}
+                count={tab.count}
+              />
+            ))}
+          </TabList>
         </div>
       </div>
 
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 md:py-12">
+      <div
+        className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 md:py-12"
+        role="tabpanel"
+        id="lab-tabpanel"
+        aria-labelledby={`lab-tab-${activeTab}`}
+      >
         <AnimatePresence mode="wait">
           {activeTab === 'overview' && (
             <motion.div
               key="overview"
               variants={containerVariants}
-              initial="hidden"
+              initial={false}
               animate="show"
               exit={{ opacity: 0 }}
               className="space-y-10"
@@ -404,7 +400,6 @@ export default function LaboratoryDetailClient({
                     focalPoint={lab.focalPoint}
                     aspectRatio="aspect-video"
                     className="max-h-[500px]"
-                    priority
                     fallback={<FaFlask className="w-10 h-10 opacity-40" aria-hidden="true" />}
                     fallbackClassName="bg-gradient-to-br from-blue-50 to-indigo-100 dark:from-blue-950/30 dark:to-indigo-900/20 text-blue-400"
                   />
@@ -591,7 +586,7 @@ export default function LaboratoryDetailClient({
             <motion.div
               key="people"
               variants={containerVariants}
-              initial="hidden"
+              initial={false}
               animate="show"
               exit={{ opacity: 0 }}
               className="space-y-10"
@@ -613,7 +608,7 @@ export default function LaboratoryDetailClient({
             <motion.div
               key="projects"
               variants={containerVariants}
-              initial="hidden"
+              initial={false}
               animate="show"
               exit={{ opacity: 0 }}
             >
@@ -662,65 +657,22 @@ export default function LaboratoryDetailClient({
             <motion.div
               key="publications"
               variants={containerVariants}
-              initial="hidden"
+              initial={false}
               animate="show"
               exit={{ opacity: 0 }}
               className="space-y-3"
             >
               {publications.length > 0 ? (
-                publications.map((pub, index) => {
-                  const authors = Array.isArray(pub.authors)
-                    ? pub.authors
-                        .map((author) => (typeof author === 'object' ? author?.name : author))
-                        .filter(Boolean)
-                        .join(', ')
-                    : typeof pub.authors === 'string'
-                    ? pub.authors
-                    : '';
-
-                  return (
-                    <motion.div
-                      key={pub.slug || index}
-                      variants={itemVariants}
-                      className="rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-4 shadow-sm hover:shadow-md transition-shadow"
-                    >
-                      <div className="flex items-start justify-between gap-4">
-                        <h3 className="font-semibold text-gray-900 dark:text-white text-sm mb-1">
-                          {pub.slug ? (
-                            <Link
-                              href={`/research/publications/${encodeURIComponent(pub.slug)}`}
-                              className="hover:text-primary-600 dark:hover:text-accent-400 transition-colors"
-                            >
-                              {pub.title}
-                            </Link>
-                          ) : (
-                            pub.title
-                          )}
-                        </h3>
-                        {pub.pdfFile?.url && (
-                          <a
-                            href={pub.pdfFile.url}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1 text-xs font-semibold text-red-600 dark:text-red-400 hover:underline shrink-0"
-                          >
-                            <FaFilePdf className="w-3 h-3" />
-                            <span>PDF</span>
-                          </a>
-                        )}
-                      </div>
-                      <div className="flex flex-wrap items-center gap-3 text-xs text-gray-500 dark:text-gray-400">
-                        {authors && <span>{authors}</span>}
-                        {pub.year && <span>• {pub.year}</span>}
-                        {pub.kind && (
-                          <span className="px-2 py-0.5 bg-gray-100 dark:bg-gray-800 rounded">
-                            {pub.kind}
-                          </span>
-                        )}
-                      </div>
-                    </motion.div>
-                  );
-                })
+                publications.map((pub, index) => (
+                  <PublicationCard
+                    key={pub.slug || index}
+                    publication={pub}
+                    variant="compact"
+                    headingLevel="h3"
+                    showDescription={false}
+                    showSource={false}
+                  />
+                ))
               ) : (
                 <EmptyState>{t('publications.noPublications')}</EmptyState>
               )}
@@ -731,7 +683,7 @@ export default function LaboratoryDetailClient({
             <motion.div
               key="graph"
               variants={containerVariants}
-              initial="hidden"
+              initial={false}
               animate="show"
               exit={{ opacity: 0 }}
             >
@@ -761,7 +713,7 @@ export default function LaboratoryDetailClient({
             <motion.div
               key="results"
               variants={containerVariants}
-              initial="hidden"
+              initial={false}
               animate="show"
               exit={{ opacity: 0 }}
             >
@@ -784,11 +736,7 @@ export default function LaboratoryDetailClient({
                           <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted">
                             {result.publishedDate && (
                               <time dateTime={result.publishedDate.slice(0, 10)}>
-                                {new Date(result.publishedDate).toLocaleDateString(locale === 'ro' ? 'ro-RO' : 'en-US', {
-                                  year: 'numeric',
-                                  month: 'long',
-                                  timeZone: 'UTC',
-                                })}
+                                {formatMonthYear(result.publishedDate, { locale })}
                               </time>
                             )}
                             {attachmentCount > 0 && (
@@ -813,7 +761,7 @@ export default function LaboratoryDetailClient({
             <motion.div
               key="news"
               variants={containerVariants}
-              initial="hidden"
+              initial={false}
               animate="show"
               exit={{ opacity: 0 }}
             >
@@ -906,10 +854,7 @@ export default function LaboratoryDetailClient({
                             >
                               {article.date && (
                                 <time dateTime={article.date.slice(0, 10)} className="mt-3 block text-sm text-muted">
-                                  {new Date(article.date).toLocaleDateString(locale === 'ro' ? 'ro-RO' : 'en-US', {
-                                    dateStyle: 'medium',
-                                    timeZone: 'UTC',
-                                  })}
+                                  {formatMediumDate(article.date, { locale })}
                                 </time>
                               )}
                             </ContentCard>
@@ -929,7 +874,7 @@ export default function LaboratoryDetailClient({
             <motion.div
               key="schedule"
               variants={containerVariants}
-              initial="hidden"
+              initial={false}
               animate="show"
               exit={{ opacity: 0 }}
             >
@@ -944,7 +889,7 @@ export default function LaboratoryDetailClient({
             <motion.div
               key="equipment"
               variants={containerVariants}
-              initial="hidden"
+              initial={false}
               animate="show"
               exit={{ opacity: 0 }}
             >

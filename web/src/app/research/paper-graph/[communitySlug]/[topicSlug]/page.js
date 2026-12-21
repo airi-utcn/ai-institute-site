@@ -1,4 +1,4 @@
-import { canonical } from "@/lib/metadata";
+import { pageMetadata } from "@/lib/metadata";
 import { notFound } from "next/navigation";
 import {
   getGraphMacros,
@@ -27,7 +27,11 @@ const sortMacros = (a, b) => {
 
 export async function generateMetadata({ params }) {
   const { communitySlug, topicSlug } = await params;
-  return { title: `ICIA – ${topicSlug} · ${communitySlug}`, alternates: canonical(`/research/paper-graph/${encodeURIComponent(communitySlug)}/${encodeURIComponent(topicSlug)}`) };
+  return pageMetadata({
+    title: `ICIA – ${topicSlug} · ${communitySlug}`,
+    description: "Explore AIRi publications and citation connections for this research topic.",
+    path: `/research/paper-graph/${encodeURIComponent(communitySlug)}/${encodeURIComponent(topicSlug)}`,
+  });
 }
 
 export default async function TopicPublicationsPage({ params, searchParams }) {
@@ -74,7 +78,7 @@ export default async function TopicPublicationsPage({ params, searchParams }) {
   const topicPath = `/research/paper-graph/${macroSlug}/${selectedTopic.slug}`;
 
   return (
-    <main className="overflow-hidden" style={{ background: "#03070f" }}>
+    <div className="overflow-hidden" style={{ background: "#03070f" }}>
       <PaperGraphClient
         publications={publications}
         links={links}
@@ -92,6 +96,6 @@ export default async function TopicPublicationsPage({ params, searchParams }) {
           tagged: selectedTopic.taggedCount,
         }}
       />
-    </main>
+    </div>
   );
 }

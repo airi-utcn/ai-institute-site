@@ -1,26 +1,25 @@
-import { canonical } from "@/lib/metadata";
+import { pageMetadata } from "@/lib/metadata";
 import FallbackDisclaimer from "@/components/FallbackDisclaimer";
-import { cookies } from "next/headers";
 import { getSingleType } from "@/lib/strapi";
 import { FaRegCalendarAlt } from "react-icons/fa";
 import HistorySection from "./HistorySection";
 import MissionClient from "./MissionClient";
+import { getLocale } from "@/lib/locale";
 
 export async function generateMetadata() {
-  const cookieStore = await cookies();
-  const locale = cookieStore.get("NEXT_LOCALE")?.value || "en";
+  const locale = await getLocale();
   const about = await getSingleType("about-page", locale);
 
-  return {
+  return pageMetadata({
     title: about?.metaTitle || "About – Mission & History",
     description: about?.metaDescription || "Learn about AIRi's mission, history, and role in advancing AI research at the Technical University of Cluj-Napoca.",
-    alternates: canonical('/about'),
-  };
+    path: '/about',
+    locale,
+  });
 }
 
 export default async function AboutPage() {
-  const cookieStore = await cookies();
-  const locale = cookieStore.get("NEXT_LOCALE")?.value || "en";
+  const locale = await getLocale();
   const about = await getSingleType("about-page", locale);
   // Fetch timeline separately now that they are decoupled
   const timeline = await getSingleType("timeline-page", locale, "events");

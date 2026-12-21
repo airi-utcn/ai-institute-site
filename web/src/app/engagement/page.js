@@ -1,10 +1,10 @@
-import { canonical } from "@/lib/metadata";
+import { pageMetadata } from "@/lib/metadata";
 import FallbackDisclaimer from "@/components/FallbackDisclaimer";
-import { cookies } from "next/headers";
 import { Suspense } from "react";
 import EngagementClient from "./EngagementClient";
 import CollaboratorsClient from "../collaborators/CollaboratorsClient";
 import { getPartners, getProjects, transformPartnerData, transformProjectData, getSingleType } from "@/lib/strapi";
+import { getLocale } from "@/lib/locale";
 
 const DYNAMIC_ZONE_POPULATE = {
   on: {
@@ -52,24 +52,23 @@ const ENGAGEMENT_PAGE_POPULATE = {
   highSchoolContent: DYNAMIC_ZONE_POPULATE,
 };
 export async function generateMetadata() {
-  const cookieStore = await cookies();
-  const locale = cookieStore.get("NEXT_LOCALE")?.value || "en";
+  const locale = await getLocale();
   const engagement = await getSingleType(
     "engagement-page",
     locale,
     ENGAGEMENT_PAGE_POPULATE,
   );
 
-  return {
+  return pageMetadata({
     title: engagement?.heroTitle || "Engagement",
     description: engagement?.heroSubtitle || "Discover how AIRi engages with industry, academia, high-school students, and the public through partnerships and programs.",
-    alternates: canonical('/engagement'),
-  };
+    path: '/engagement',
+    locale,
+  });
 }
 
 export default async function EngagementPage() {
-  const cookieStore = await cookies();
-  const locale = cookieStore.get("NEXT_LOCALE")?.value || "en";
+  const locale = await getLocale();
 
   const [strapiProjects, partnerRows, pageData] = await Promise.all([
     getProjects({ locale }),

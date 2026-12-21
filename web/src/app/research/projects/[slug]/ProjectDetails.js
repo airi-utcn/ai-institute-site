@@ -34,6 +34,20 @@ import PartnerRoleBadge, { getPartnerRoleConfig } from '@/components/PartnerRole
 import SmartMediaImage from '@/components/shared/SmartMediaImage';
 import BackLink from '@/components/BackLink';
 import { gridSizes } from '@/lib/media';
+import { StretchedLink } from '@/components/shared/StretchedLink';
+import { hasNewsLink } from '@/lib/articles';
+import { getResourceCategoryStyle } from '@/lib/badgeStyles';
+import { EmptyState } from '@/components/shared/States';
+import { TabButton, TabList } from '@/components/shared/Tabs';
+import PublicationCard from '@/components/publication/PublicationCard';
+import PersonAvatar from '@/components/shared/PersonAvatar';
+import { useLocale } from '@/context/LocaleContext';
+import {
+  DATE_ONLY_TIME_ZONE,
+  SITE_TIME_ZONE,
+  formatDate,
+  formatMonthYear,
+} from '@/lib/formatDate';
 const PROJECT_DETAIL_DEFAULTS = {
   notFound: "Project not found",
   backToProjects: "Back to Projects",
@@ -129,7 +143,6 @@ const PROJECT_DETAIL_DEFAULTS = {
 import BodyContentImage from '@/components/shared/BodyContentImage';
 import RichMarkdown from '@/components/shared/RichMarkdown';
 import DynamicZone from '@/components/shared/DynamicZone';
-import ExpandableMarkdown from '@/components/shared/ExpandableMarkdown';
 import HeroHeader from '@/components/shared/HeroHeader';
 import { getProjectPhase, getPhaseColorClasses } from '@/lib/projectPhase';
 import ProjectTimeline from '@/components/project/ProjectTimeline';
@@ -148,28 +161,20 @@ function parseProjectDate(value) {
   return Number.isNaN(parsed.getTime()) ? null : parsed;
 }
 
-function formatProjectDate(value) {
+function formatProjectDate(value, locale = 'en') {
   const date = parseProjectDate(value);
   if (!date) return null;
 
   const hasExplicitTime = typeof value === 'string' && /T\d{2}:\d{2}/.test(value);
-  const options = hasExplicitTime
-    ? {
-        day: '2-digit',
-        month: 'short',
-        year: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit',
-      }
-    : {
-        day: '2-digit',
-        month: 'short',
-        year: 'numeric',
-      };
-
-  return new Intl.DateTimeFormat(undefined, {
-    ...options,
-  }).format(date);
+  return formatDate(date, {
+    locale,
+    timeZone: hasExplicitTime ? SITE_TIME_ZONE : DATE_ONLY_TIME_ZONE,
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    ...(hasExplicitTime ? { hour: '2-digit', minute: '2-digit' } : {}),
+    fallback: null,
+  });
 }
 
 function truncateText(value, maxLength = 180) {
@@ -179,40 +184,12 @@ function truncateText(value, maxLength = 180) {
   return `${raw.slice(0, maxLength).trimEnd()}...`;
 }
 
-function hasNewsLink(value) {
-  return typeof value === 'string' && value.trim().length > 0;
-}
-
 function getNewsCategoryLabel(category, t) {
   const normalized = typeof category === 'string' ? category.trim().toLowerCase() : 'other';
   const key = normalized || 'other';
   if (t.has(`newsCategories.${key}`)) return t(`newsCategories.${key}`);
   if (t.has('newsCategories.other')) return t('newsCategories.other');
   return key.replace(/[-_]/g, ' ').replace(/\b\w/g, (char) => char.toUpperCase());
-}
-
-// Tab Button Component
-function TabButton({ active, onClick, icon: Icon, label, count }) {
-  return (
-    <button
-      onClick={onClick}
-      className={`flex items-center gap-2 px-4 py-2 rounded-lg font-medium transition-all duration-200 ${
-        active
-          ? 'bg-blue-600 text-white shadow-lg'
-          : 'bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600'
-      }`}
-    >
-      <Icon className="w-4 h-4" />
-      <span>{label}</span>
-      {count !== undefined && count > 0 && (
-        <span className={`text-xs px-2 py-0.5 rounded-full ${
-          active ? 'bg-white/20' : 'bg-gray-300 dark:bg-gray-600'
-        }`}>
-          {count}
-        </span>
-      )}
-    </button>
-  );
 }
 
 // Partner Card Component
@@ -225,7 +202,7 @@ function PartnerCard({ partner }) {
   return (
     <motion.div variants={itemVariants} className="h-full">
       <div
-        className={`group relative flex flex-col justify-between h-full bg-gray-50 dark:bg-gray-900 border-2 rounded-2xl p-5 transition-all duration-300 ${roleConfig.cardBorder} ${partnerProfileHref ? 'hover:-translate-y-1 hover:shadow-xl' : ''}`}
+        className={`group relative flex flex-col justify-between h-full bg-gray-50 dark:bg-gray-900 border-2 rounded-2xl p-5 transition-all duration-300 focus-within:ring-2 focus-within:ring-primary-500 focus-within:ring-offset-2 dark:focus-within:ring-offset-gray-950 ${roleConfig.cardBorder} ${partnerProfileHref ? 'hover:-translate-y-1 hover:shadow-xl' : ''}`}
       >
         <div className="flex items-center justify-end mb-3 relative z-20">
           <PartnerRoleBadge role={partner?.role} size="xs" />
@@ -236,49 +213,51 @@ function PartnerCard({ partner }) {
             <>
               <img
                 src={logoUrl}
-                alt={partner.name}
+                alt=""
                 loading="lazy"
                 decoding="async"
                 className={`object-contain max-h-16 max-w-[140px] mix-blend-multiply dark:mix-blend-normal transition-transform duration-300 ${partnerProfileHref ? 'group-hover:scale-105' : ''}`}
               />
-              <span className="mt-3 text-gray-900 dark:text-white font-semibold text-sm text-center leading-tight">
-                {partner.name}
-              </span>
+              {partnerProfileHref ? (
+                <StretchedLink
+                  href={partnerProfileHref}
+                  className="mt-3 rounded-sm text-center text-sm font-semibold leading-tight text-gray-900 transition-colors group-hover:text-blue-600 dark:text-white dark:group-hover:text-blue-400"
+                >
+                  {partner.name}
+                </StretchedLink>
+              ) : (
+                <span className="mt-3 text-center text-sm font-semibold leading-tight text-gray-900 dark:text-white">
+                  {partner.name}
+                </span>
+              )}
             </>
+          ) : partnerProfileHref ? (
+            <StretchedLink
+              href={partnerProfileHref}
+              className="rounded-sm text-center text-lg font-bold leading-tight text-gray-900 transition-colors group-hover:text-blue-600 dark:text-white dark:group-hover:text-blue-400"
+            >
+              {partner.name}
+            </StretchedLink>
           ) : (
-            <span className="text-gray-900 dark:text-white font-bold text-lg text-center leading-tight">
+            <span className="text-center text-lg font-bold leading-tight text-gray-900 dark:text-white">
               {partner.name}
             </span>
           )}
         </div>
 
-        <div className="flex flex-wrap items-center justify-center gap-4 pt-4 border-t border-gray-100 dark:border-gray-800/60 mt-auto relative z-20">
-          {partnerProfileHref ? (
-            <>
-              {/* Invisible overlay linking the whole card to the profile */}
-              <Link href={partnerProfileHref} className="absolute inset-0 z-10" aria-label={`View ${partner.name} profile`} />
-              <span 
-                className="text-xs font-bold text-black dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors inline-flex items-center gap-1.5"
-                aria-hidden="true"
-              >
-                Profile
-                <svg className="w-3 h-3 group-hover:translate-x-0.5 transition-transform" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-                </svg>
-              </span>
-            </>
-          ) : null}
-          {websiteHref ? (
-            <a 
-              href={websiteHref} 
-              target="_blank" 
-              rel="noopener noreferrer" 
-              className="relative z-30 text-xs font-semibold text-gray-500 dark:text-gray-400 hover:text-black dark:hover:text-white transition-colors"
+        {websiteHref ? (
+          <div className="mt-auto flex items-center justify-end border-t border-gray-100 pt-4 dark:border-gray-800/60">
+            <a
+              href={websiteHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label={`${partner.name} website`}
+              className="relative z-20 text-xs font-semibold text-gray-500 transition-colors hover:text-black dark:text-gray-400 dark:hover:text-white"
             >
               Website
             </a>
-          ) : null}
-        </div>
+          </div>
+        ) : null}
       </div>
     </motion.div>
   );
@@ -297,7 +276,7 @@ function InfoCard({ icon: Icon, label, value, href, color = 'blue' }) {
   const textClass = colorClasses[color]?.split(' ').slice(2).join(' ') || colorClasses.blue.split(' ').slice(2).join(' ');
   
   const content = (
-    <div className="h-full bg-white dark:bg-gray-800 rounded-xl shadow-md p-4 flex items-center gap-3">
+    <div className="h-full bg-white dark:bg-gray-900 rounded-xl shadow-md p-4 flex items-center gap-3">
       <div className={`p-2 ${bgClass} rounded-lg`}>
         <Icon className={`w-5 h-5 ${textClass}`} />
       </div>
@@ -338,36 +317,21 @@ function ResourceCard({ resource, t }) {
     link: FaExternalLinkAlt,
   };
   
-  const categoryColors = {
-    resource: "bg-purple-100 text-purple-800 dark:bg-purple-900/30 dark:text-purple-300",
-    tool: "bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-300",
-    software: "bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-300",
-    documentation: "bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-300",
-    api: "bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-300",
-    library: "bg-indigo-100 text-indigo-800 dark:bg-indigo-900/30 dark:text-indigo-300",
-    framework: "bg-pink-100 text-pink-800 dark:bg-pink-900/30 dark:text-pink-300",
-    learning: "bg-teal-100 text-teal-800 dark:bg-teal-900/30 dark:text-teal-300",
-    other: "bg-gray-100 text-gray-800 dark:bg-gray-800/50 dark:text-gray-300",
-  };
-  
   const IconComponent = iconMap[resource.icon] || FaLink;
-  const categoryColor = categoryColors[resource.category] || categoryColors.other;
+  const categoryColor = getResourceCategoryStyle(resource.category);
   const categoryLabel = t.has(`categories.${resource.category}`) 
     ? t(`categories.${resource.category}`) 
     : resource.category || 'Other';
 
   return (
-    <motion.a
-      href={resource.url}
-      target="_blank"
-      rel="noopener noreferrer"
+    <motion.article
       variants={itemVariants}
-      className="group relative flex flex-col h-full rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-950 p-6 shadow-sm hover:shadow-lg hover:border-blue-300 dark:hover:border-blue-700 transition-all duration-300"
+      className="group relative flex flex-col h-full rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-6 shadow-sm hover:shadow-lg hover:border-blue-300 dark:hover:border-blue-700 transition-all duration-300 focus-within:ring-2 focus-within:ring-primary-500 focus-within:ring-offset-2 dark:focus-within:ring-offset-gray-950"
     >
       {/* Header with icon and category */}
       <div className="flex items-start justify-between mb-4">
         <div className="flex items-center justify-center w-12 h-12 rounded-lg bg-blue-100 dark:bg-blue-900/40 text-blue-600 dark:text-blue-400 group-hover:scale-110 transition-transform shadow-sm">
-          <IconComponent className="w-6 h-6" />
+          <IconComponent className="w-6 h-6" aria-hidden="true" />
         </div>
         <span className={`px-2.5 py-1 rounded-full text-xs font-semibold uppercase tracking-wide ${categoryColor}`}>
           {categoryLabel}
@@ -375,9 +339,15 @@ function ResourceCard({ resource, t }) {
       </div>
 
       {/* Title */}
-      <h3 className="text-lg font-bold text-gray-900 dark:text-white mb-3 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">
-        {resource.title}
-      </h3>
+      <h2 className="text-lg font-bold text-gray-900 dark:text-white mb-3 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">
+        {resource.url ? (
+          <StretchedLink href={resource.url} className="rounded-sm">
+            {resource.title}
+          </StretchedLink>
+        ) : (
+          resource.title
+        )}
+      </h2>
 
       {/* Description */}
       {resource.description && (
@@ -386,119 +356,26 @@ function ResourceCard({ resource, t }) {
         </div>
       )}
 
-      {/* Footer with link indicator */}
       <div className="flex items-center justify-end pt-3 border-t border-gray-100 dark:border-gray-800 mt-auto">
-        <span className="flex items-center gap-1.5 text-sm text-blue-600 dark:text-blue-400 font-semibold group-hover:translate-x-1 transition-transform">
-          {t("visitResource")} <FaExternalLinkAlt className="w-3 h-3" />
-        </span>
+        <FaExternalLinkAlt className="w-3 h-3 text-blue-600 dark:text-blue-400" aria-hidden="true" />
       </div>
-    </motion.a>
-  );
-}
-
-// Publication Card Component
-function PublicationCard({ publication, t }) {
-  const slug = publication.slug ? encodeURIComponent(publication.slug) : '';
-
-  return (
-    <motion.div
-      variants={itemVariants}
-      className="bg-white dark:bg-gray-800 rounded-xl shadow-md hover:shadow-lg transition-all duration-300 p-5 group"
-    >
-      <div className="flex items-start gap-4">
-        {/* Icon */}
-        <div className="p-2.5 bg-purple-100 dark:bg-purple-900/30 rounded-lg flex-shrink-0 mt-0.5">
-          <FaBookOpen className="w-5 h-5 text-purple-600 dark:text-purple-400" />
-        </div>
-
-        {/* Content */}
-        <div className="flex-1 min-w-0">
-          {/* Title */}
-          <h4 className="font-semibold text-gray-900 dark:text-white leading-snug">
-            {slug ? (
-              <Link
-                href={`/research/publications/${slug}`}
-                className="hover:text-purple-600 dark:hover:text-purple-400 transition-colors"
-              >
-                {publication.title}
-              </Link>
-            ) : (
-              publication.title
-            )}
-          </h4>
-
-          {/* Badges */}
-          <div className="flex flex-wrap items-center gap-2 mt-2">
-            {publication.year && (
-              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-purple-100 dark:bg-purple-900/40 text-purple-700 dark:text-purple-300">
-                {publication.year}
-              </span>
-            )}
-            {publication.kind && (
-              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300">
-                {publication.kind}
-              </span>
-            )}
-            {publication.domain && (
-              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400">
-                {publication.domain}
-              </span>
-            )}
-          </div>
-
-          {/* Authors */}
-          {publication.authors && publication.authors.length > 0 && (
-            <p className="text-sm text-gray-500 dark:text-gray-400 mt-2.5 leading-relaxed">
-              <span className="font-medium text-gray-600 dark:text-gray-300">{t("authors")}</span>{' '}
-              {publication.authors.join(', ')}
-            </p>
-          )}
-
-          {/* Description */}
-          {publication.description && (
-            <p className="text-sm text-gray-500 dark:text-gray-400 mt-2 line-clamp-2 leading-relaxed">
-              {publication.description}
-            </p>
-          )}
-
-          {/* Action buttons */}
-          <div className="flex flex-wrap gap-2 mt-3">
-            {slug && (
-              <Link
-                href={`/research/publications/${slug}`}
-                className="inline-flex items-center gap-1.5 text-sm font-medium text-purple-600 dark:text-purple-400 hover:text-purple-700 dark:hover:text-purple-300 transition-colors"
-              >
-                {t("viewDetails")}
-                <FaExternalLinkAlt className="w-3 h-3" />
-              </Link>
-            )}
-            {publication.pdfFile?.url && (
-              <a
-                href={publication.pdfFile.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 text-sm font-medium text-red-600 dark:text-red-400 hover:text-red-700 dark:hover:text-red-300 transition-colors"
-              >
-                <FaFilePdf className="w-3.5 h-3.5" />
-                {t("pdf")}
-              </a>
-            )}
-          </div>
-        </div>
-      </div>
-    </motion.div>
+    </motion.article>
   );
 }
 
 function NewsCard({ item, t }) {
   const categoryLabel = getNewsCategoryLabel(item.category, t);
   const articleSlug = item?.slug ? encodeURIComponent(item.slug) : '';
-  const viewArticleLabel = t.has('viewArticle') ? t('viewArticle') : t('viewDetails');
+  const articleHref = articleSlug
+    ? `/news&events/news/${articleSlug}`
+    : hasNewsLink(item.linkUrl)
+      ? item.linkUrl
+      : '';
 
   return (
     <motion.article
       variants={itemVariants}
-      className="group flex flex-col h-full overflow-hidden rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-950 shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-300"
+      className="group relative flex flex-col h-full overflow-hidden rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-300 focus-within:ring-2 focus-within:ring-primary-500 focus-within:ring-offset-2 dark:focus-within:ring-offset-gray-950"
     >
       <div className="relative h-52 bg-gray-100 dark:bg-gray-800 overflow-hidden">
         {item.image ? (
@@ -525,9 +402,15 @@ function NewsCard({ item, t }) {
       </div>
 
       <div className="p-5 flex-1 flex flex-col gap-3">
-        <h3 className="text-lg font-semibold text-gray-900 dark:text-white leading-snug line-clamp-2">
-          {item.title || t('tabs.news')}
-        </h3>
+        <h2 className="text-lg font-semibold text-gray-900 dark:text-white leading-snug line-clamp-2 transition-colors group-hover:text-primary-600 dark:group-hover:text-accent-400">
+          {articleHref ? (
+            <StretchedLink href={articleHref} className="rounded-sm">
+              {item.title || t('tabs.news')}
+            </StretchedLink>
+          ) : (
+            item.title || t('tabs.news')
+          )}
+        </h2>
         {item.summary && (
           <p className="text-sm text-gray-600 dark:text-gray-300 leading-relaxed line-clamp-3 flex-1">
             {item.summary}
@@ -547,38 +430,16 @@ function NewsCard({ item, t }) {
         )}
       </div>
 
-      <div className="px-5 pb-5 pt-1 mt-auto flex flex-wrap items-center gap-4">
-        {articleSlug && (
-          <Link
-            href={`/news&events/news/${articleSlug}`}
-            className="inline-flex items-center gap-2 text-sm font-semibold text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 transition-colors"
-          >
-            {viewArticleLabel}
-            <FaExternalLinkAlt className="w-3 h-3" />
-          </Link>
-        )}
-        {hasNewsLink(item.linkUrl) && (
-          <a
-            href={item.linkUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-2 text-sm font-semibold text-gray-600 dark:text-gray-400 hover:text-blue-700 dark:hover:text-blue-300 transition-colors"
-          >
-            {t('openArticle')}
-            <FaExternalLinkAlt className="w-3 h-3" />
-          </a>
-        )}
-      </div>
     </motion.article>
   );
 }
 
 function EventCard({ item, t }) {
+  const locale = useLocale();
   const eventSlug = item?.slug ? encodeURIComponent(item.slug) : '';
-  const startFormatted = formatProjectDate(item.startDate);
-  const endFormatted = item.endDate && item.endDate !== item.startDate ? formatProjectDate(item.endDate) : null;
+  const startFormatted = formatProjectDate(item.startDate, locale);
+  const endFormatted = item.endDate && item.endDate !== item.startDate ? formatProjectDate(item.endDate, locale) : null;
   const dateLabel = endFormatted ? `${startFormatted} – ${endFormatted}` : startFormatted;
-  const viewDetailsLabel = t.has('viewDetails') ? t('viewDetails') : 'View Details';
 
   const getFormatIcon = (format) => {
     switch (format) {
@@ -596,7 +457,7 @@ function EventCard({ item, t }) {
   return (
     <motion.article
       variants={itemVariants}
-      className="group flex flex-col h-full overflow-hidden rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-950 shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-300"
+      className="group relative flex flex-col h-full overflow-hidden rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-300 focus-within:ring-2 focus-within:ring-primary-500 focus-within:ring-offset-2 dark:focus-within:ring-offset-gray-950"
     >
       <div className="relative h-52 bg-gray-100 dark:bg-gray-800 overflow-hidden">
         {item.image ? (
@@ -636,15 +497,15 @@ function EventCard({ item, t }) {
           </div>
         )}
 
-        <h3 className="text-lg font-bold text-gray-900 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors line-clamp-2 mb-3">
+        <h2 className="text-lg font-bold text-gray-900 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors line-clamp-2 mb-3">
           {item.slug ? (
-            <Link href={`/news&events/events/${eventSlug}`}>
+            <StretchedLink href={`/news&events/events/${eventSlug}`}>
               {item.title || 'Event'}
-            </Link>
+            </StretchedLink>
           ) : (
             item.title || 'Event'
           )}
-        </h3>
+        </h2>
 
         {item.description && (
           <p className="text-sm text-gray-600 dark:text-gray-400 line-clamp-3 mb-4 leading-relaxed">
@@ -652,33 +513,20 @@ function EventCard({ item, t }) {
           </p>
         )}
 
-        <div className="mt-auto pt-4 border-t border-gray-100 dark:border-gray-800 flex items-center justify-between gap-3 text-xs">
-          {item.location ? (
-            <span className="text-gray-500 dark:text-gray-400 truncate max-w-[60%]">
+        {item.location ? (
+          <div className="mt-auto pt-4 border-t border-gray-100 dark:border-gray-800 text-xs">
+            <span className="text-gray-500 dark:text-gray-400 truncate max-w-full">
               {item.location}
             </span>
-          ) : (
-            <span />
-          )}
-
-          {item.slug ? (
-            <Link
-              href={`/news&events/events/${eventSlug}`}
-              className="inline-flex items-center gap-1.5 font-semibold text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 ml-auto"
-            >
-              <span>{viewDetailsLabel}</span>
-              <FaExternalLinkAlt className="w-3 h-3" />
-            </Link>
-          ) : (
-            <span />
-          )}
-        </div>
+          </div>
+        ) : null}
       </div>
     </motion.article>
   );
 }
 
 export default function ProjectDetails({ project, pageData }) {
+  const locale = useLocale();
   const [activeTab, setActiveTab] = usePageState('tab', 'about');
   const t = (key, params) => {
     let val = PROJECT_DETAIL_DEFAULTS[key] ?? key;
@@ -741,8 +589,8 @@ export default function ProjectDetails({ project, pageData }) {
     ? (t.has('phases.ended') ? 'phases.ended' : 'phases.completed')
     : `phases.${phase.status}`;
   const phaseLabel = t.has(phaseLabelKey) ? t(phaseLabelKey) : t('phase');
-  const startLabel = formatProjectDate(phase.start);
-  const endLabel = formatProjectDate(phase.end);
+  const startLabel = formatProjectDate(phase.start, locale);
+  const endLabel = formatProjectDate(phase.end, locale);
   const markdownClassName = 'prose dark:prose-invert max-w-none text-gray-700 dark:text-gray-300';
   const resolveMediaSource = (media) => {
     if (!media) return '';
@@ -772,10 +620,10 @@ export default function ProjectDetails({ project, pageData }) {
 
   return (
     <motion.div
-      initial="hidden"
+      initial={false}
       animate="visible"
       variants={containerVariants}
-      className="min-h-screen bg-gray-50 dark:bg-gray-900"
+      className="page-shell"
     >
       {/* Hero Section */}
       <HeroHeader
@@ -785,8 +633,8 @@ export default function ProjectDetails({ project, pageData }) {
         width={project.heroImageWidth}
         height={project.heroImageHeight}
         priority
-        backgroundClassName="bg-gradient-to-b from-blue-50/50 via-gray-50 to-gray-50 dark:from-gray-900/40 dark:via-gray-900 dark:to-gray-900"
-        overlayClassName="bg-gradient-to-b from-white/30 via-white/80 to-gray-50 dark:from-gray-950/40 dark:via-gray-950/80 dark:to-gray-900"
+        backgroundClassName="bg-gradient-to-b from-primary-50/60 via-gray-50 to-gray-50 dark:from-gray-900/50 dark:via-gray-950 dark:to-gray-950"
+        overlayClassName="bg-gradient-to-b from-gray-50/30 via-gray-50/80 to-gray-50 dark:from-gray-950/40 dark:via-gray-950/80 dark:to-gray-950"
         className="pt-10 pb-12 md:pt-14 md:pb-16"
         contentClassName="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8"
       >
@@ -860,29 +708,40 @@ export default function ProjectDetails({ project, pageData }) {
         </motion.div>
 
         {/* Tabs */}
-        <motion.div variants={itemVariants} className="flex flex-wrap gap-2 mb-8">
-          {tabs.map(tab => (
-            <TabButton
-              key={tab.id}
-              active={activeTab === tab.id}
-              onClick={() => setActiveTab(tab.id)}
-              icon={tab.icon}
-              label={tab.label}
-              count={tab.count}
-            />
-          ))}
+        <motion.div variants={itemVariants}>
+          <TabList
+            label="Project sections"
+            className="flex flex-wrap gap-2 mb-8"
+          >
+            {tabs.map((tab) => (
+              <TabButton
+                key={tab.id}
+                active={activeTab === tab.id}
+                onSelect={setActiveTab}
+                value={tab.id}
+                idPrefix="project"
+                panelId="project-tabpanel"
+                icon={tab.icon}
+                label={tab.label}
+                count={tab.count}
+              />
+            ))}
+          </TabList>
         </motion.div>
 
         {/* Tab Content */}
         <motion.div
           key={activeTab}
-          initial={{ opacity: 0, y: 20 }}
+          initial={false}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.3 }}
+          role="tabpanel"
+          id="project-tabpanel"
+          aria-labelledby={`project-tab-${activeTab}`}
         >
           {activeTab === 'about' && (
             <motion.div
-              initial="hidden"
+              initial={false}
               animate="visible"
               variants={containerVariants}
               className="space-y-8"
@@ -890,7 +749,7 @@ export default function ProjectDetails({ project, pageData }) {
               {/* Project Phase */}
               <motion.div
                 variants={itemVariants}
-                className="bg-white dark:bg-gray-800 rounded-xl shadow-md p-6"
+                className="bg-white dark:bg-gray-900 rounded-xl shadow-md p-6"
               >
                 <div className="flex flex-wrap items-center justify-between gap-4 mb-5">
                   <h2 className="text-xl font-bold text-gray-900 dark:text-white flex items-center gap-2">
@@ -928,6 +787,7 @@ export default function ProjectDetails({ project, pageData }) {
                     endDate={project.endDate}
                     timeline={project.timeline}
                     t={t}
+                    locale={locale}
                   />
                 </div>
               </motion.div>
@@ -936,7 +796,7 @@ export default function ProjectDetails({ project, pageData }) {
               {project.abstract && (
                 <motion.div
                   variants={itemVariants}
-                  className="bg-white dark:bg-gray-800 rounded-xl shadow-md p-6"
+                  className="bg-white dark:bg-gray-900 rounded-xl shadow-md p-6"
                 >
                   <h2 className="text-xl font-bold text-gray-900 dark:text-white mb-4 flex items-center gap-2">
                     <FaLightbulb className="text-yellow-500" />
@@ -952,7 +812,7 @@ export default function ProjectDetails({ project, pageData }) {
               {project.body && project.body.length > 0 && (
                 <motion.div
                   variants={itemVariants}
-                  className="bg-white dark:bg-gray-800 rounded-xl shadow-md p-6"
+                  className="bg-white dark:bg-gray-900 rounded-xl shadow-md p-6"
                 >
                   <DynamicZone blocks={project.body} />
                 </motion.div>
@@ -962,7 +822,7 @@ export default function ProjectDetails({ project, pageData }) {
               {project.domains && project.domains.length > 0 && (
                 <motion.div
                   variants={itemVariants}
-                  className="bg-white dark:bg-gray-800 rounded-xl shadow-md p-6"
+                  className="bg-white dark:bg-gray-900 rounded-xl shadow-md p-6"
                 >
                   <h2 className="text-xl font-bold text-gray-900 dark:text-white mb-4">
                     {t("researchDomains")}
@@ -1025,7 +885,7 @@ export default function ProjectDetails({ project, pageData }) {
                     </span>
                   </div>
                   <motion.div
-                    initial="hidden"
+                    initial={false}
                     animate="visible"
                     variants={containerVariants}
                     className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4"
@@ -1034,20 +894,16 @@ export default function ProjectDetails({ project, pageData }) {
                       <motion.div
                         key={person.slug || person.name}
                         variants={itemVariants}
-                        className="bg-white dark:bg-gray-800 rounded-xl shadow-sm hover:shadow-md transition-all duration-300 p-4"
+                        className="bg-white dark:bg-gray-900 rounded-xl shadow-sm hover:shadow-md transition-all duration-300 p-4"
                       >
                         <Link href={person.slug ? `/people/${encodeURIComponent(person.slug)}` : '/people'} className="block text-center group">
-                          <div className="relative w-20 h-20 mx-auto mb-3">
-                            <img
-                              src={person.image || '/people/Basic_avatar_image.png'}
-                              srcSet={person.imageSrcSet || undefined}
-                              sizes="80px"
-                              alt={person.name}
-                              loading="lazy"
-                              decoding="async"
-                              className="w-full h-full rounded-full object-cover ring-2 ring-gray-100 dark:ring-gray-800"
-                            />
-                          </div>
+                          <PersonAvatar
+                            person={person}
+                            size={80}
+                            sizes="80px"
+                            className="relative mx-auto mb-3 rounded-full ring-2 ring-gray-100 dark:ring-gray-800"
+                            initialsClassName="text-xl"
+                          />
                           <h3 className="text-sm font-semibold text-gray-900 dark:text-white line-clamp-2 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">
                             {person.name}
                           </h3>
@@ -1065,12 +921,9 @@ export default function ProjectDetails({ project, pageData }) {
 
               {/* ── Empty state ── */}
               {teams.length === 0 && contributors.length === 0 && (
-                <div className="text-center py-12">
-                  <FaUsers className="w-16 h-16 text-gray-300 dark:text-gray-600 mx-auto mb-4" />
-                  <p className="text-gray-500 dark:text-gray-400">
-                    {t("noPeople")}
-                  </p>
-                </div>
+                <EmptyState icon={FaUsers}>
+                  {t("noPeople")}
+                </EmptyState>
               )}
             </div>
           )}
@@ -1079,7 +932,7 @@ export default function ProjectDetails({ project, pageData }) {
             <div className="space-y-6">
               {project.resources && project.resources.length > 0 ? (
                 <motion.div
-                  initial="hidden"
+                  initial={false}
                   animate="visible"
                   variants={containerVariants}
                   className="grid gap-4 md:grid-cols-2"
@@ -1089,12 +942,9 @@ export default function ProjectDetails({ project, pageData }) {
                   ))}
                 </motion.div>
               ) : (
-                <div className="text-center py-12">
-                  <FaDatabase className="w-16 h-16 text-gray-300 dark:text-gray-600 mx-auto mb-4" />
-                  <p className="text-gray-500 dark:text-gray-400">
-                    {t("noResources")}
-                  </p>
-                </div>
+                <EmptyState icon={FaDatabase}>
+                  {t("noResources")}
+                </EmptyState>
               )}
             </div>
           )}
@@ -1116,9 +966,9 @@ export default function ProjectDetails({ project, pageData }) {
                     return Object.entries(grouped).map(([year, pubs]) => (
                       <div key={year}>
                         <div className="flex items-center gap-3 mb-4">
-                          <h3 className="text-lg font-bold text-gray-900 dark:text-white">
+                          <h2 className="text-lg font-bold text-gray-900 dark:text-white">
                             {year}
-                          </h3>
+                          </h2>
                           <div className="flex-1 h-px bg-gray-200 dark:bg-gray-700" />
                           <span className="text-sm text-gray-500 dark:text-gray-400 font-medium">
                             {pubs.length === 1 
@@ -1128,13 +978,13 @@ export default function ProjectDetails({ project, pageData }) {
                           </span>
                         </div>
                         <motion.div
-                          initial="hidden"
+                          initial={false}
                           animate="visible"
                           variants={containerVariants}
                           className="grid gap-4"
                         >
                           {pubs.map((pub, index) => (
-                            <PublicationCard key={pub.slug || pub.id || index} publication={pub} t={t} />
+                            <PublicationCard key={pub.slug || pub.id || index} publication={pub} t={t} headingLevel="h3" />
                           ))}
                         </motion.div>
                       </div>
@@ -1142,12 +992,7 @@ export default function ProjectDetails({ project, pageData }) {
                   })()}
                 </>
               ) : (
-                <div className="text-center py-12">
-                  <FaBookOpen className="w-16 h-16 text-gray-300 dark:text-gray-600 mx-auto mb-4" />
-                  <p className="text-gray-500 dark:text-gray-400">
-                    {t("noPublications")}
-                  </p>
-                </div>
+                <EmptyState icon={FaBookOpen}>{t("noPublications")}</EmptyState>
               )}
             </div>
           )}
@@ -1157,7 +1002,7 @@ export default function ProjectDetails({ project, pageData }) {
             <div className="space-y-6">
               {project.researchContent && project.researchContent.length > 0 ? (
                 <motion.div
-                  initial="hidden"
+                  initial={false}
                   animate="visible"
                   variants={containerVariants}
                   className="space-y-8"
@@ -1165,12 +1010,7 @@ export default function ProjectDetails({ project, pageData }) {
                   <DynamicZone blocks={project.researchContent} />
                 </motion.div>
               ) : (
-                <div className="text-center py-12">
-                  <FaFlask className="w-16 h-16 text-gray-300 dark:text-gray-600 mx-auto mb-4" />
-                  <p className="text-gray-500 dark:text-gray-400">
-                    {t('noResearch')}
-                  </p>
-                </div>
+                <EmptyState icon={FaFlask}>{t('noResearch')}</EmptyState>
               )}
             </div>
           )}
@@ -1180,7 +1020,7 @@ export default function ProjectDetails({ project, pageData }) {
             <div className="space-y-6">
               {project.results && project.results.length > 0 ? (
                 <motion.div
-                  initial="hidden"
+                  initial={false}
                   animate="visible"
                   variants={containerVariants}
                   className="grid gap-4 md:grid-cols-2"
@@ -1193,11 +1033,11 @@ export default function ProjectDetails({ project, pageData }) {
                     >
                       <motion.div
                         variants={itemVariants}
-                        className="bg-white dark:bg-gray-800 rounded-xl shadow-md p-6 hover:shadow-lg transition h-full flex flex-col"
+                        className="bg-white dark:bg-gray-900 rounded-xl shadow-md p-6 hover:shadow-lg transition h-full flex flex-col"
                       >
-                        <h3 className="text-xl font-bold text-gray-900 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-400 mb-2">
+                        <h2 className="text-xl font-bold text-gray-900 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-400 mb-2">
                           {result.title}
-                        </h3>
+                        </h2>
                         {result.description && (
                           <p className="text-gray-600 dark:text-gray-300 line-clamp-3 mb-3 flex-1">
                             {result.description}
@@ -1206,10 +1046,7 @@ export default function ProjectDetails({ project, pageData }) {
                         <div className="flex items-center justify-between text-sm text-gray-500 dark:text-gray-400 mt-auto">
                           {result.publishedDate && (
                             <span>
-                              {new Date(result.publishedDate).toLocaleDateString('en-US', { 
-                                year: 'numeric', 
-                                month: 'long' 
-                              })}
+                              {formatMonthYear(result.publishedDate, { locale })}
                             </span>
                           )}
                           {result.attachments?.length > 0 && (
@@ -1223,12 +1060,7 @@ export default function ProjectDetails({ project, pageData }) {
                   ))}
                 </motion.div>
               ) : (
-                <div className="text-center py-12">
-                  <FaCog className="w-16 h-16 text-gray-300 dark:text-gray-600 mx-auto mb-4" />
-                  <p className="text-gray-500 dark:text-gray-400">
-                    {t('noResults')}
-                  </p>
-                </div>
+                <EmptyState icon={FaCog}>{t('noResults')}</EmptyState>
               )}
             </div>
           )}
@@ -1240,16 +1072,16 @@ export default function ProjectDetails({ project, pageData }) {
               {projectEvents.length > 0 && (
                 <div className="space-y-6">
                   <div className="flex items-center justify-between border-b border-gray-200 dark:border-gray-800 pb-3">
-                    <h3 className="text-xl font-bold text-gray-900 dark:text-white flex items-center gap-2.5">
+                    <h2 className="text-xl font-bold text-gray-900 dark:text-white flex items-center gap-2.5">
                       <FaCalendar className="text-blue-600 dark:text-blue-400 w-5 h-5" />
                       <span>{t('events')}</span>
-                    </h3>
+                    </h2>
                     <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-blue-100 text-blue-800 dark:bg-blue-900/50 dark:text-blue-300">
                       {projectEvents.length}
                     </span>
                   </div>
                   <motion.div
-                    initial="hidden"
+                    initial={false}
                     animate="visible"
                     variants={containerVariants}
                     className="grid gap-6 md:grid-cols-2 xl:grid-cols-3"
@@ -1270,17 +1102,17 @@ export default function ProjectDetails({ project, pageData }) {
                 <div className="space-y-6">
                   {projectEvents.length > 0 && (
                     <div className="flex items-center justify-between border-b border-gray-200 dark:border-gray-800 pb-3">
-                      <h3 className="text-xl font-bold text-gray-900 dark:text-white flex items-center gap-2.5">
+                      <h2 className="text-xl font-bold text-gray-900 dark:text-white flex items-center gap-2.5">
                         <FaNewspaper className="text-blue-600 dark:text-blue-400 w-5 h-5" />
                         <span>{t('news')}</span>
-                      </h3>
+                      </h2>
                       <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-blue-100 text-blue-800 dark:bg-blue-900/50 dark:text-blue-300">
                         {projectNews.length}
                       </span>
                     </div>
                   )}
                   <motion.div
-                    initial="hidden"
+                    initial={false}
                     animate="visible"
                     variants={containerVariants}
                     className="grid gap-6 md:grid-cols-2 xl:grid-cols-3"
@@ -1298,12 +1130,9 @@ export default function ProjectDetails({ project, pageData }) {
 
               {/* Empty state when neither events nor news exist */}
               {projectEvents.length === 0 && projectNews.length === 0 && (
-                <div className="text-center py-12">
-                  <FaNewspaper className="w-16 h-16 text-gray-300 dark:text-gray-600 mx-auto mb-4" />
-                  <p className="text-gray-500 dark:text-gray-400">
-                    {t('noNewsOrEvents')}
-                  </p>
-                </div>
+                <EmptyState icon={FaNewspaper}>
+                  {t('noNewsOrEvents')}
+                </EmptyState>
               )}
             </div>
           )}
@@ -1313,7 +1142,7 @@ export default function ProjectDetails({ project, pageData }) {
             <div className="space-y-6">
               {partners && partners.length > 0 ? (
                 <motion.div
-                  initial="hidden"
+                  initial={false}
                   animate="visible"
                   variants={containerVariants}
                   className="grid gap-6 md:grid-cols-2 lg:grid-cols-3"
@@ -1323,12 +1152,9 @@ export default function ProjectDetails({ project, pageData }) {
                   ))}
                 </motion.div>
               ) : (
-                <div className="text-center py-12">
-                  <FaHandshake className="w-16 h-16 text-gray-300 dark:text-gray-600 mx-auto mb-4" />
-                  <p className="text-gray-500 dark:text-gray-400">
-                    {t('noPartners')}
-                  </p>
-                </div>
+                <EmptyState icon={FaHandshake}>
+                  {t('noPartners')}
+                </EmptyState>
               )}
             </div>
           )}
@@ -1338,7 +1164,7 @@ export default function ProjectDetails({ project, pageData }) {
             <div className="space-y-6">
               {project.contactInfo ? (
                 <motion.div
-                  initial="hidden"
+                  initial={false}
                   animate="visible"
                   variants={containerVariants}
                 >
@@ -1393,7 +1219,7 @@ export default function ProjectDetails({ project, pageData }) {
                             const Icon = getIcon(entry.type);
                             
                             return (
-                              <div key={index} className="flex items-start gap-3 p-4 rounded-lg bg-white dark:bg-gray-800 shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow">
+                              <div key={index} className="flex items-start gap-3 p-4 rounded-lg bg-white dark:bg-gray-900 shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow">
                                 <div className="mt-1 flex-shrink-0">
                                   <Icon className={`w-5 h-5 ${getIconColor(entry.type)}`} />
                                 </div>
@@ -1421,7 +1247,7 @@ export default function ProjectDetails({ project, pageData }) {
                     {project.contactInfo.generalInfo && (
                       <motion.div
                         variants={itemVariants}
-                        className="bg-white dark:bg-gray-800 rounded-xl shadow-md p-6 border border-gray-200 dark:border-gray-700"
+                        className="bg-white dark:bg-gray-900 rounded-xl shadow-md p-6 border border-gray-200 dark:border-gray-700"
                       >
                         <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">
                           {t('generalSupport')}
@@ -1434,12 +1260,9 @@ export default function ProjectDetails({ project, pageData }) {
                   </div>
                 </motion.div>
               ) : (
-                <div className="text-center py-12">
-                  <FaPhone className="w-16 h-16 text-gray-300 dark:text-gray-600 mx-auto mb-4" />
-                  <p className="text-gray-500 dark:text-gray-400">
-                    {t('noContact')}
-                  </p>
-                </div>
+                <EmptyState icon={FaPhone}>
+                  {t('noContact')}
+                </EmptyState>
               )}
             </div>
           )}

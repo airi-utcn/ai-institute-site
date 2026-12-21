@@ -16,8 +16,9 @@ Open **Content Manager → Project**. Each project has a page at `/research/proj
 - **Is Industry Engagement** ticked: the project is shown under **Engagement → Industry → Projects**
   and not on the research projects page.
 - Otherwise, the project is on `/research/projects` while it's running. Once its **End Date** has
-  passed, it moves to the projects archive on its own. Leave **End Date** empty for a project with
-  no planned end.
+  passed, it moves to the projects archive on its own. The end date is inclusive: the project is
+  still considered running on its end date and archives the next day. Leave **End Date** empty for a
+  project with no planned end.
 
 ### Fields
 

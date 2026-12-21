@@ -30,47 +30,19 @@ import { PARTNER_ROLES, PARTNER_ROLE_ORDER } from '@/lib/partnerRoles';
 import { containerVariants, itemVariants } from '@/lib/animations';
 import DynamicZone from '@/components/shared/DynamicZone';
 import { usePageState } from '@/lib/usePageState';
+import { TabButton, TabList } from '@/components/shared/Tabs';
+import { EmptyState } from '@/components/shared/States';
+import { StretchedLink } from '@/components/shared/StretchedLink';
 
 // ============================================================================
 // SHARED COMPONENTS
 // ============================================================================
 
-function TabButton({ active, onClick, icon: Icon, label }) {
-  return (
-    <button
-      onClick={onClick}
-      className={`flex items-center gap-2 px-4 py-2 rounded-lg font-medium transition-all duration-200 whitespace-nowrap ${
-        active
-          ? 'bg-blue-600 text-white shadow-lg'
-          : 'bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600'
-      }`}
-    >
-      <Icon className="w-4 h-4" />
-      <span>{label}</span>
-    </button>
-  );
-}
-
-function SubTab({ active, onClick, label }) {
-  return (
-    <button
-      onClick={onClick}
-      className={`px-3 py-1.5 text-sm rounded-full transition-all ${
-        active
-          ? 'bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 font-medium'
-          : 'text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800'
-      }`}
-    >
-      {label}
-    </button>
-  );
-}
-
 function FeatureCard({ icon: Icon, title, desc, href }) {
   const content = (
     <motion.div
       variants={itemVariants}
-      className={`bg-white dark:bg-gray-800 rounded-xl shadow-md p-5 ${href ? 'hover:shadow-lg cursor-pointer group' : ''} transition-all duration-300`}
+      className={`bg-white dark:bg-gray-900 rounded-xl shadow-md p-5 ${href ? 'hover:shadow-lg cursor-pointer group' : ''} transition-all duration-300`}
     >
       <div className="flex items-start gap-4">
         {Icon && (
@@ -108,7 +80,7 @@ function FeatureCard({ icon: Icon, title, desc, href }) {
 
 function SectionCard({ title, children }) {
   return (
-    <motion.div variants={itemVariants} className="bg-white dark:bg-gray-800 rounded-xl shadow-md p-6">
+    <motion.div variants={itemVariants} className="bg-white dark:bg-gray-900 rounded-xl shadow-md p-6">
       <h2 className="text-xl font-bold text-gray-900 dark:text-white mb-4">{title}</h2>
       {children}
     </motion.div>
@@ -227,25 +199,35 @@ function IndustryContent({
   return (
     <div className="space-y-6">
       {/* Subtabs */}
-      <div className="flex flex-wrap gap-2 mb-6">
+      <TabList
+        label="Industry sections"
+        className="flex flex-wrap gap-2 mb-6"
+      >
         {INDUSTRY_SUBTABS.map(tab => (
-          <SubTab
+          <TabButton
             key={tab.id}
+            variant="subtle"
             active={subTab === tab.id}
-            onClick={() => setSubTab(tab.id)}
+            onSelect={setSubTab}
+            value={tab.id}
+            idPrefix="industry-subtab"
+            panelId="industry-subtabpanel"
             label={tab.label}
           />
         ))}
-      </div>
+      </TabList>
 
       <AnimatePresence mode="wait">
         <motion.div
           key={subTab}
           variants={containerVariants}
-          initial="hidden"
+          initial={false}
           animate="visible"
           exit={{ opacity: 0, y: -10, transition: { duration: 0.15 } }}
           className="space-y-6"
+          role="tabpanel"
+          id="industry-subtabpanel"
+          aria-labelledby={`industry-subtab-${subTab}`}
         >
           {subTab === 'info' && (
             <DynamicZone blocks={infoBlocks} />
@@ -260,22 +242,26 @@ function IndustryContent({
                     type="text"
                     value={query}
                     onChange={(e) => setQuery(e.target.value)}
+                    aria-label={searchPlaceholder || 'Search industry projects'}
                     placeholder={searchPlaceholder || 'Search industry projects...'}
-                    className="w-full pl-10 pr-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                    className="w-full pl-10 pr-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-white text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                   />
                   {query && (
                     <button
+                      type="button"
                       onClick={() => setQuery('')}
+                      aria-label="Clear search"
                       className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
                     >
-                      <FaTimes className="w-4 h-4" />
+                      <FaTimes className="w-4 h-4" aria-hidden="true" />
                     </button>
                   )}
                 </div>
                 <select
                   value={domainFilter}
                   onChange={(e) => setDomainFilter(e.target.value)}
-                  className="px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white text-sm focus:ring-2 focus:ring-blue-500"
+                  aria-label={allDomainsLabel || 'Filter projects by domain'}
+                  className="px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-white text-sm focus:ring-2 focus:ring-blue-500"
                 >
                   <option value="">{allDomainsLabel || 'All domains'}</option>
                   {domainOptions.map(d => (
@@ -291,7 +277,7 @@ function IndustryContent({
                     <motion.div
                       key={p.slug || i}
                       variants={itemVariants}
-                      className="bg-white dark:bg-gray-800 rounded-xl shadow-md p-5 flex flex-col justify-between hover:shadow-lg transition-shadow"
+                      className="bg-white dark:bg-gray-900 rounded-xl shadow-md p-5 flex flex-col justify-between hover:shadow-lg transition-shadow"
                     >
                       <div>
                         <div className="flex flex-wrap gap-1.5 mb-2">
@@ -321,7 +307,7 @@ function IndustryContent({
                       </div>
                       <div className="flex items-center justify-between pt-3 border-t border-gray-100 dark:border-gray-700 text-xs">
                         {p.lead && (
-                          <span className="text-gray-500">
+                          <span className="text-gray-500 dark:text-gray-400">
                         {leadLabel || 'Lead:'} {p.lead}
                           </span>
                         )}
@@ -338,7 +324,7 @@ function IndustryContent({
                   ))}
                 </div>
               ) : (
-                <div className="text-center py-12 bg-white dark:bg-gray-800 rounded-xl">
+                <div className="text-center py-12 bg-white dark:bg-gray-900 rounded-xl">
                   <p className="text-gray-500 dark:text-gray-400">{noProjectsLabel || 'No industry projects found.'}</p>
                   {(query || domainFilter) && (
                     <button
@@ -414,7 +400,6 @@ function PartnerCard({
   partner,
   isProminent = false,
   activeProjectsLabel,
-  exploreProfileLabel,
   visitWebsiteLabel,
   statusCurrentLabel,
   statusFormerLabel,
@@ -433,7 +418,7 @@ function PartnerCard({
   return (
     <motion.article
       variants={itemVariants}
-      className={`group flex flex-col rounded-3xl border-2 ${roleConfig.cardBorder} bg-white p-6 sm:p-8 transition-all duration-300 hover:-translate-y-1 hover:shadow-xl dark:bg-[#0a0a0a] relative overflow-hidden ${
+      className={`group relative flex flex-col overflow-hidden rounded-3xl border-2 ${roleConfig.cardBorder} bg-white p-6 transition-all duration-300 hover:-translate-y-1 hover:shadow-xl focus-within:ring-2 focus-within:ring-primary-500 focus-within:ring-offset-2 dark:bg-gray-900 dark:focus-within:ring-offset-gray-950 sm:p-8 ${
         isProminent ? 'shadow-md dark:shadow-sky-950/20' : ''
       }`}
     >
@@ -467,18 +452,18 @@ function PartnerCard({
           {/* partner title and badges */}
           <div className="flex justify-between items-start gap-4 mb-3">
             <div className="min-w-0">
-              {partner.slug ? (
-                <Link
-                  href={`/engagement/partners/${encodeURIComponent(partner.slug)}`}
-                  className="text-xl sm:text-2xl font-bold tracking-tight text-gray-900 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors line-clamp-2"
-                >
-                  {partner.name}
-                </Link>
-              ) : (
-                <h3 className="text-xl sm:text-2xl font-bold tracking-tight text-gray-900 dark:text-white line-clamp-2">
-                  {partner.name}
-                </h3>
-              )}
+              <h3 className="text-xl font-bold tracking-tight text-gray-900 transition-colors group-hover:text-blue-600 line-clamp-2 dark:text-white dark:group-hover:text-blue-400 sm:text-2xl">
+                {partner.slug ? (
+                  <StretchedLink
+                    href={`/engagement/partners/${encodeURIComponent(partner.slug)}`}
+                    className="rounded-sm"
+                  >
+                    {partner.name}
+                  </StretchedLink>
+                ) : (
+                  partner.name
+                )}
+              </h3>
 
               <div className="flex flex-wrap items-center gap-2 mt-2">
                 <PartnerRoleBadge role={partner.role} size="xs" />
@@ -531,7 +516,7 @@ function PartnerCard({
                     </Link>
                   ))}
                   {activeProjs.length > 3 && (
-                    <span className="inline-flex items-center px-2 py-1 text-xs font-medium text-gray-500">
+                    <span className="inline-flex items-center px-2 py-1 text-xs font-medium text-gray-500 dark:text-gray-400">
                       +{activeProjs.length - 3} more
                     </span>
                   )}
@@ -557,7 +542,7 @@ function PartnerCard({
                     </Link>
                   ))}
                   {pastProjs.length > 2 && (
-                    <span className="inline-flex items-center px-2 py-1 text-xs font-medium text-gray-500">
+                    <span className="inline-flex items-center px-2 py-1 text-xs font-medium text-gray-500 dark:text-gray-400">
                       +{pastProjs.length - 2} more
                     </span>
                   )}
@@ -567,29 +552,20 @@ function PartnerCard({
           </div>
 
           {/* actions */}
-          <div className="mt-6 pt-4 border-t border-gray-100 dark:border-gray-800 flex items-center justify-between gap-4">
-            {partner.slug ? (
-              <Link
-                href={`/engagement/partners/${encodeURIComponent(partner.slug)}`}
-                className="inline-flex items-center gap-2 text-sm font-bold text-black dark:text-white hover:text-blue-600 dark:hover:text-blue-400 transition-all group/btn"
-              >
-                {exploreProfileLabel || 'Explore Profile'}
-                <FaArrowRight className="w-3.5 h-3.5 group-hover/btn:translate-x-1 transition-transform" />
-              </Link>
-            ) : <span />}
-
-            {partner.url ? (
+          {partner.url ? (
+            <div className="relative z-20 mt-6 flex items-center justify-end gap-4 border-t border-gray-100 pt-4 dark:border-gray-800">
               <a
                 href={partner.url}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 w-10 h-10 justify-center rounded-full bg-gray-50 dark:bg-gray-900 border border-gray-100 dark:border-gray-800 text-gray-500 hover:text-black dark:hover:text-white hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
+                aria-label={`${visitWebsiteLabel || 'Visit website'}: ${partner.name}`}
+                className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-gray-100 bg-gray-50 text-gray-500 transition-colors hover:bg-gray-100 hover:text-black dark:border-gray-800 dark:bg-gray-900 dark:hover:bg-gray-800 dark:hover:text-white"
                 title={visitWebsiteLabel || 'Visit website'}
               >
-                <FaExternalLinkAlt className="w-3.5 h-3.5" />
+                <FaExternalLinkAlt className="h-3.5 w-3.5" aria-hidden="true" />
               </a>
-            ) : null}
-          </div>
+            </div>
+          ) : null}
         </div>
       </div>
     </motion.article>
@@ -720,16 +696,16 @@ function PartnersContent({
   }, [partnerList]);
 
   return (
-    <motion.div key="partners" variants={containerVariants} initial="hidden" animate="visible" className="space-y-8">
+    <motion.div key="partners" variants={containerVariants} initial={false} animate="visible" className="space-y-8">
       {/* hero header card */}
       <motion.section
         variants={itemVariants}
-        className="relative overflow-hidden rounded-3xl bg-[#0a0a0a] text-white dark:bg-white dark:text-[#0a0a0a] py-10 px-8 lg:px-12 flex flex-col md:flex-row md:items-center justify-between gap-10"
+        className="relative overflow-hidden rounded-3xl bg-gray-950 text-white dark:bg-white dark:text-gray-950 py-10 px-8 lg:px-12 flex flex-col md:flex-row md:items-center justify-between gap-10"
       >
         <div className="absolute top-0 right-0 w-[30rem] h-[30rem] bg-white/5 dark:bg-black/5 rounded-full blur-3xl -translate-y-1/2 translate-x-1/3" />
 
         <div className="relative z-10 max-w-2xl">
-          <p className="text-xs font-bold tracking-[0.2em] uppercase mb-4 text-gray-400 dark:text-gray-500">
+          <p className="text-xs font-bold tracking-[0.2em] uppercase mb-4 text-gray-300 dark:text-gray-600">
             {eyebrow || 'Strategic Network'}
           </p>
           <h2 className="text-3xl md:text-5xl font-extrabold tracking-tight mb-4 leading-tight">
@@ -743,21 +719,21 @@ function PartnersContent({
         <div className="relative z-10 flex flex-wrap items-center gap-8 md:gap-12">
           <div className="flex flex-col">
             <span className="text-4xl md:text-5xl font-bold tracking-tighter">{partnerList.length}</span>
-            <span className="text-xs font-semibold text-gray-400 dark:text-gray-500 uppercase tracking-widest mt-2">
+            <span className="text-xs font-semibold text-gray-300 dark:text-gray-600 uppercase tracking-widest mt-2">
               {statsPartners || 'Partners'}
             </span>
           </div>
           <div className="w-px h-16 bg-white/10 dark:bg-black/10 hidden sm:block" />
           <div className="flex flex-col">
             <span className="text-4xl md:text-5xl font-bold tracking-tighter">{countryOptions.length}</span>
-            <span className="text-xs font-semibold text-gray-400 dark:text-gray-500 uppercase tracking-widest mt-2">
+            <span className="text-xs font-semibold text-gray-300 dark:text-gray-600 uppercase tracking-widest mt-2">
               {statsCountries || 'Countries'}
             </span>
           </div>
           <div className="w-px h-16 bg-white/10 dark:bg-black/10 hidden sm:block" />
           <div className="flex flex-col">
             <span className="text-4xl md:text-5xl font-bold tracking-tighter">{totalProjects}</span>
-            <span className="text-xs font-semibold text-gray-400 dark:text-gray-500 uppercase tracking-widest mt-2">
+            <span className="text-xs font-semibold text-gray-300 dark:text-gray-600 uppercase tracking-widest mt-2">
               {statsProjects || 'Projects'}
             </span>
           </div>
@@ -767,43 +743,34 @@ function PartnersContent({
       {/* view switcher: current partners vs previous partners */}
       {/* mirrors the clear tab navigation seen on formula student partners page */}
       <motion.div variants={itemVariants} className="flex flex-col sm:flex-row items-center justify-between gap-4">
-        <div
-          className="inline-flex p-1.5 rounded-2xl bg-white dark:bg-[#0a0a0a] border border-gray-200 dark:border-gray-800 shadow-sm"
-          role="tablist"
-          aria-label="Partner Directory View"
+        <TabList
+          label="Partner Directory View"
+          className="inline-flex p-1.5 rounded-2xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 shadow-sm"
         >
-          <button
-            type="button"
-            role="tab"
-            aria-selected={view === 'current'}
-            onClick={() => handleViewChange('current')}
-            className={`px-5 sm:px-6 py-2.5 rounded-xl font-bold text-xs sm:text-sm uppercase tracking-wider transition-all duration-200 flex items-center gap-2 cursor-pointer ${
-              view === 'current'
-                ? 'bg-blue-600 text-white shadow-md'
-                : 'text-gray-600 dark:text-gray-300 hover:text-black dark:hover:text-white hover:bg-gray-100 dark:hover:bg-gray-800'
-            }`}
-          >
-            <FaUsers className="w-4 h-4" />
-            <span>{currentPartners || 'Current Partners'} ({currentPartnersList.length})</span>
-          </button>
-
-          <button
-            type="button"
-            role="tab"
-            aria-selected={view === 'previous'}
-            onClick={() => handleViewChange('previous')}
-            className={`px-5 sm:px-6 py-2.5 rounded-xl font-bold text-xs sm:text-sm uppercase tracking-wider transition-all duration-200 flex items-center gap-2 cursor-pointer ${
-              view === 'previous'
-                ? 'bg-blue-600 text-white shadow-md'
-                : 'text-gray-600 dark:text-gray-300 hover:text-black dark:hover:text-white hover:bg-gray-100 dark:hover:bg-gray-800'
-            }`}
-          >
-            <FaHistory className="w-4 h-4" />
-            <span>{formerPartners || 'Previous Partners'} ({formerPartnersList.length})</span>
-          </button>
-        </div>
+          <TabButton
+            variant="uppercase"
+            active={view === 'current'}
+            onSelect={handleViewChange}
+            value="current"
+            idPrefix="partners-view"
+            panelId="partners-view-panel"
+            icon={FaUsers}
+            label={`${currentPartners || 'Current Partners'} (${currentPartnersList.length})`}
+          />
+          <TabButton
+            variant="uppercase"
+            active={view === 'previous'}
+            onSelect={handleViewChange}
+            value="previous"
+            idPrefix="partners-view"
+            panelId="partners-view-panel"
+            icon={FaHistory}
+            label={`${formerPartners || 'Previous Partners'} (${formerPartnersList.length})`}
+          />
+        </TabList>
       </motion.div>
 
+      <div id="partners-view-panel" role="tabpanel" aria-labelledby={`partners-view-tab-${view}`}>
       {/* search and filter bar */}
       <motion.div variants={itemVariants} className="rounded-2xl p-2 bg-gray-50/80 border border-gray-100 dark:bg-gray-900/50 dark:border-gray-800">
         <div className="flex flex-col md:flex-row gap-2">
@@ -814,8 +781,9 @@ function PartnersContent({
               type="text"
               value={searchQuery}
               onChange={(event) => setSearchQuery(event.target.value)}
+              aria-label={searchPlaceholder || 'Search by partner, country, or project'}
               placeholder={searchPlaceholder || 'Search by partner, country, project'}
-              className="w-full h-12 rounded-xl bg-white pl-11 pr-4 text-sm text-gray-900 border-none shadow-sm focus:ring-2 focus:ring-black dark:focus:ring-white dark:bg-[#0a0a0a] dark:text-white transition-shadow"
+              className="w-full h-12 rounded-xl bg-white pl-11 pr-4 text-sm text-gray-900 border-none shadow-sm focus:ring-2 focus:ring-black dark:focus:ring-white dark:bg-gray-900 dark:text-white transition-shadow"
             />
           </div>
 
@@ -823,7 +791,8 @@ function PartnersContent({
           <select
             value={countryFilter}
             onChange={(event) => setCountryFilter(event.target.value)}
-            className="h-12 rounded-xl bg-white px-4 text-sm text-gray-900 border-none shadow-sm focus:ring-2 focus:ring-black dark:focus:ring-white dark:bg-[#0a0a0a] dark:text-white transition-shadow cursor-pointer min-w-[170px]"
+            aria-label={allCountries || 'Filter by country'}
+            className="h-12 rounded-xl bg-white px-4 text-sm text-gray-900 border-none shadow-sm focus:ring-2 focus:ring-black dark:focus:ring-white dark:bg-gray-900 dark:text-white transition-shadow cursor-pointer min-w-[170px]"
           >
             <option value="">{allCountries || 'All countries'}</option>
             {countryOptions.map((country) => (
@@ -838,7 +807,8 @@ function PartnersContent({
             <select
               value={roleFilter}
               onChange={(event) => setRoleFilter(event.target.value)}
-              className="h-12 rounded-xl bg-white px-4 text-sm text-gray-900 border-none shadow-sm focus:ring-2 focus:ring-black dark:focus:ring-white dark:bg-[#0a0a0a] dark:text-white transition-shadow cursor-pointer min-w-[150px]"
+              aria-label={allRoles || 'Filter by role'}
+              className="h-12 rounded-xl bg-white px-4 text-sm text-gray-900 border-none shadow-sm focus:ring-2 focus:ring-black dark:focus:ring-white dark:bg-gray-900 dark:text-white transition-shadow cursor-pointer min-w-[150px]"
             >
               <option value="">{allRoles || 'All tiers'}</option>
               {(PARTNER_ROLES || []).map((r) => (
@@ -852,6 +822,7 @@ function PartnersContent({
           {/* clear button */}
           {(searchQuery || countryFilter || roleFilter) ? (
             <button
+              type="button"
               onClick={() => {
                 setSearchQuery('');
                 setCountryFilter('');
@@ -859,7 +830,7 @@ function PartnersContent({
               }}
               className="inline-flex items-center justify-center gap-2 h-12 px-6 rounded-xl bg-gray-200 text-sm font-medium text-gray-700 hover:bg-gray-300 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700 transition-colors shrink-0"
             >
-              <FaTimes className="w-3.5 h-3.5" />
+              <FaTimes className="w-3.5 h-3.5" aria-hidden="true" />
               {clearFilters || 'Clear'}
             </button>
           ) : null}
@@ -934,7 +905,7 @@ function PartnersContent({
         <div className="space-y-6">
           {/* informative banner explaining past collaborations */}
           <div className="p-6 rounded-3xl bg-gray-100 dark:bg-[#121212] border border-gray-200 dark:border-gray-800 flex items-start gap-4">
-            <div className="p-3 rounded-2xl bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-300 shadow-sm shrink-0">
+            <div className="p-3 rounded-2xl bg-white dark:bg-gray-900 text-gray-600 dark:text-gray-300 shadow-sm shrink-0">
               <FaHistory className="w-5 h-5" />
             </div>
             <div>
@@ -978,6 +949,7 @@ function PartnersContent({
           <CollaboratorsClient partners={partners} />
         </motion.div>
       )}
+      </div>
     </motion.div>
   );
 }
@@ -1028,18 +1000,18 @@ export default function EngagementClient({ projects = [], partners = [], Collabo
   return (
     <motion.div
       key="main-page-container"
-      initial="hidden"
+      initial={false}
       animate="visible"
       variants={containerVariants}
-      className="min-h-screen bg-gray-50 dark:bg-gray-900"
+      className="page-shell"
     >
       {/* Hero */}
-      <div className="bg-gradient-to-r from-blue-600 to-blue-800 text-white">
+      <div className="bg-gradient-to-r from-primary-600 to-primary-800 text-white">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
           <motion.h1 variants={itemVariants} className="text-3xl md:text-4xl font-bold mb-2">
             {heroTitle}
           </motion.h1>
-          <motion.p variants={itemVariants} className="text-xl text-blue-100">
+          <motion.p variants={itemVariants} className="text-xl text-primary-100">
             {heroSubtitle}
           </motion.p>
         </div>
@@ -1050,27 +1022,35 @@ export default function EngagementClient({ projects = [], partners = [], Collabo
         {/* Main Tabs */}
         <motion.div
           variants={itemVariants}
-          className="flex flex-wrap gap-2 mb-8 -mt-12 relative z-10 bg-white dark:bg-gray-800 rounded-xl shadow-lg p-4"
+          className="flex flex-wrap gap-2 mb-8 -mt-12 relative z-10 bg-white dark:bg-gray-900 rounded-xl shadow-lg p-4"
         >
-          {MAIN_TABS.map(tab => (
-            <TabButton
-              key={tab.id}
-              active={activeTab === tab.id}
-              onClick={() => setTab(tab.id)}
-              icon={tab.icon}
-              label={tab.label}
-            />
-          ))}
+          <TabList label="Engagement sections" className="flex flex-wrap gap-2">
+            {MAIN_TABS.map(tab => (
+              <TabButton
+                key={tab.id}
+                active={activeTab === tab.id}
+                onSelect={setTab}
+                value={tab.id}
+                idPrefix="engagement"
+                panelId="engagement-tabpanel"
+                icon={tab.icon}
+                label={tab.label}
+              />
+            ))}
+          </TabList>
         </motion.div>
 
         {/* Tab Content */}
         <AnimatePresence mode="wait">
           <motion.div
             key={activeTab} // <-- The Main Tab Key
-            initial={{ opacity: 0, y: 20 }}
+            initial={false}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -20 }}
             transition={{ duration: 0.3 }}
+            role="tabpanel"
+            id="engagement-tabpanel"
+            aria-labelledby={`engagement-tab-${activeTab}`}
           >
             {activeTab === 'public' && (
               <PublicContent blocks={pageData?.publicContent} />

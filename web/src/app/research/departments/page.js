@@ -1,11 +1,10 @@
-import { canonical } from "@/lib/metadata";
-export const metadata = {
+import { pageMetadata } from "@/lib/metadata";
+export const metadata = pageMetadata({
   title: "Research Departments",
   description: "Research departments and units within the Artificial Intelligence Research Institute at UTCN.",
-  alternates: canonical('/research/departments'),
-};
+  path: '/research/departments',
+});
 
-import { cookies } from "next/headers";
 import DepartmentsClient from "./DepartmentsClient";
 import {
   getDepartments,
@@ -16,10 +15,10 @@ import {
   transformProjectData,
   transformStaffData,
 } from "@/lib/strapi";
+import { getLocale } from "@/lib/locale";
 
 export default async function ResearchPage() {
-  const cookieStore = await cookies();
-  const locale = cookieStore.get("NEXT_LOCALE")?.value || "en";
+  const locale = await getLocale();
 
   const [staffData, departmentData, projectsData, pageData] = await Promise.all([
     getStaff(),

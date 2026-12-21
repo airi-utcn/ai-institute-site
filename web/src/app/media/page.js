@@ -1,11 +1,10 @@
-import { canonical } from "@/lib/metadata";
-import { cookies } from "next/headers";
+import { pageMetadata } from "@/lib/metadata";
 import { getSingleType } from "@/lib/strapi";
 import MediaClient from "./MediaClient";
+import { getLocale } from "@/lib/locale";
 
 export async function generateMetadata() {
-  const cookieStore = await cookies();
-  const locale = cookieStore.get("NEXT_LOCALE")?.value || "en";
+  const locale = await getLocale();
   const media = await getSingleType("media-page", locale);
 
   const cleanDescription = (media?.headerSubtitle || "")
@@ -13,19 +12,19 @@ export async function generateMetadata() {
     .replace(/\s+at\s+flickr\s*:?$/i, "")
     .trim();
 
-  return {
+  return pageMetadata({
     title: media?.headerTitle || "Media Gallery",
     description:
       cleanDescription ||
       "Photos, albums on Flickr, press coverage, and media resources from AIRi at UTCN.",
-    alternates: canonical('/media'),
-  };
+    path: '/media',
+    locale,
+  });
 }
 
 export default async function MediaPage() {
-  const cookieStore = await cookies();
-  const locale = cookieStore.get("NEXT_LOCALE")?.value || "en";
+  const locale = await getLocale();
   const media = await getSingleType("media-page", locale);
 
-  return <MediaClient mediaData={media} />;
+  return <MediaClient mediaData={media} locale={locale} />;
 }

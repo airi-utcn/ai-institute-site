@@ -1,14 +1,14 @@
-import { canonical } from "@/lib/metadata";
+import { pageMetadata } from "@/lib/metadata";
 import FallbackDisclaimer from "@/components/FallbackDisclaimer";
 /**
  * app/people/page.js
  *
  * Server component — fetches people from Strapi, enriches researchers with
- * Google Scholar citation counts, and builds graph connection data, then hands
- * everything to PeopleClient.
+ * Google Scholar citation counts, reports any Scholar rate-limit state, and
+ * builds graph connection data, then hands everything to PeopleClient.
  */
 
-import { cookies } from "next/headers";
+import Link from "next/link";
 import { 
   getStaff, 
   transformStaffData, 
@@ -22,10 +22,15 @@ import {
   isProjectArchived,
   isFormerResearcher as isFormerResearcherRecord
 } from "@/lib/strapi";
-import { attachScholarCitationCounts } from "@/lib/googleScholar";
+import {
+  attachScholarCitationCounts,
+  getScholarCitationStatus,
+} from "@/lib/googleScholar";
 import { buildGraph } from "./graphModel";
 import { parsePeopleState } from "./peopleUrlState";
 import PeopleClient from "./PeopleClient";
+import { ErrorState } from "@/components/shared/States";
+import { getLocale } from "@/lib/locale";
 
 function normalizeTeams(rawTeams) {
   return (rawTeams || []).map((t) => {
@@ -61,20 +66,19 @@ function normalizeProjects(rawProjects) {
 }
 
 export async function generateMetadata() {
-  const cookieStore = await cookies();
-  const locale = cookieStore.get("NEXT_LOCALE")?.value || "en";
+  const locale = await getLocale();
   const people = await getSingleType("people-page", locale);
 
-  return {
+  return pageMetadata({
     title: people?.title || "People",
     description: people?.subtitle || "Meet the researchers, staff, and visiting scholars of the Artificial Intelligence Research Institute at UTCN.",
-    alternates: canonical('/people'),
-  };
+    path: '/people',
+    locale,
+  });
 }
 
 export default async function PeoplePage({ searchParams }) {
-  const cookieStore = await cookies();
-  const locale = cookieStore.get("NEXT_LOCALE")?.value || "en";
+  const locale = await getLocale();
   const params = await searchParams;
   const initialFilters = parsePeopleState(params);
 
@@ -114,6 +118,7 @@ export default async function PeoplePage({ searchParams }) {
 
     const enrichedResearchers = await attachScholarCitationCounts(researchers);
     const enrichedGraphPeople = await attachScholarCitationCounts(graphPeopleData);
+    const scholarCitationStatus = getScholarCitationStatus();
 
     const allTeams = transformTeamData(allTeamsRaw);
     const activeTeams = allTeams.filter((t) => !t.isArchived);
@@ -122,13 +127,13 @@ export default async function PeoplePage({ searchParams }) {
     // A researcher is "former" when they are linked to at least one project and
     // none of those projects are still running. People with no project data at
     // all are kept in the active list rather than guessed at.
-    const teamsByPersonSlug = new Map();
+    const teamsByPersonId = new Map();
     for (const team of allTeams) {
       for (const member of team.members || []) {
-        const slug = member?.person?.slug;
-        if (!slug) continue;
-        if (!teamsByPersonSlug.has(slug)) teamsByPersonSlug.set(slug, []);
-        teamsByPersonSlug.get(slug).push(team);
+        const personId = member?.person?.id;
+        if (personId == null) continue;
+        if (!teamsByPersonId.has(personId)) teamsByPersonId.set(personId, []);
+        teamsByPersonId.get(personId).push(team);
       }
     }
 
@@ -141,7 +146,7 @@ export default async function PeoplePage({ searchParams }) {
     }
 
     const isFormerResearcher = (person) => {
-      const personTeams = teamsByPersonSlug.get(person.slug) || [];
+      const personTeams = teamsByPersonId.get(person.id) || [];
       const associatedProjects = [
         ...personTeams.flatMap((team) => team.projects || []),
         ...(projectsByPersonId.get(person.id) || []),
@@ -174,12 +179,25 @@ export default async function PeoplePage({ searchParams }) {
         pageData={pageData}
         graphNodes={nodes}
         graphLinks={links}
+        scholarCitationStatus={scholarCitationStatus}
         initialFilters={initialFilters}
       />
     </>
     );
   } catch (error) {
     console.error("Error fetching people data:", error);
-    return <div>Error loading data. Please try again later.</div>;
+    return (
+      <div className="page-container py-16">
+        <ErrorState
+          title="Could not load the people directory"
+          message="Please try again in a moment."
+          action={
+            <Link href="/people" className="btn-primary">
+              Try again
+            </Link>
+          }
+        />
+      </div>
+    );
   }
 }

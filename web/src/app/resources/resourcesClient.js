@@ -19,6 +19,9 @@ import {
 } from "react-icons/fa";
 import RichMarkdown from "@/components/shared/RichMarkdown";
 import { usePageState } from "@/lib/usePageState";
+import { normalizeSearchText, parseSearchTerms } from "@/lib/searchText";
+import { getResourceCategoryStyle } from "@/lib/badgeStyles";
+import { StretchedLink } from "@/components/shared/StretchedLink";
 
 /* Icon map based on schema enums */
 const iconMap = {
@@ -32,19 +35,6 @@ const iconMap = {
   cloud: FaCloud,
   ai: FaBrain,
   link: FaLink,
-};
-
-/* Category colors */
-const categoryColors = {
-  resource: "bg-purple-100 text-purple-800 dark:bg-purple-900/30 dark:text-purple-300",
-  tool: "bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-300",
-  software: "bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-300",
-  documentation: "bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-300",
-  api: "bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-300",
-  library: "bg-indigo-100 text-indigo-800 dark:bg-indigo-900/30 dark:text-indigo-300",
-  framework: "bg-pink-100 text-pink-800 dark:bg-pink-900/30 dark:text-pink-300",
-  learning: "bg-teal-100 text-teal-800 dark:bg-teal-900/30 dark:text-teal-300",
-  other: "bg-gray-100 text-gray-800 dark:bg-gray-800/50 dark:text-gray-300",
 };
 
 /* Animations */
@@ -64,30 +54,16 @@ const itemVariants = {
   visible: { y: 0, opacity: 1 } 
 };
 
-const normalizeSearchText = (value) =>
-  (value || "")
-    .toString()
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "");
 
-const parseSearchTerms = (query) =>
-  normalizeSearchText(query)
-    .split(/\s+/)
-    .filter(Boolean);
-
-function ResourceCard({ resource, visitResourceText }) {
+function ResourceCard({ resource }) {
   const IconComponent = iconMap[resource.icon] || FaLink;
-  const categoryColor = categoryColors[resource.category] || categoryColors.other;
+  const categoryColor = getResourceCategoryStyle(resource.category);
   const categoryLabel = resource.category ? resource.category.charAt(0).toUpperCase() + resource.category.slice(1) : "Other";
 
   return (
-    <motion.a
-      href={resource.url}
-      target="_blank"
-      rel="noopener noreferrer"
+    <motion.article
       variants={itemVariants}
-      className="group relative flex flex-col h-full min-h-[320px] rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-950 p-7 shadow-sm hover:shadow-lg hover:border-blue-300 dark:hover:border-blue-700 transition-all duration-300"
+      className="group relative flex flex-col h-full min-h-[320px] rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-7 shadow-sm hover:shadow-lg hover:border-blue-300 dark:hover:border-blue-700 transition-all duration-300 focus-within:ring-2 focus-within:ring-primary-500 focus-within:ring-offset-2 dark:focus-within:ring-offset-gray-950"
     >
       {/* Featured badge */}
       {resource.featured && (
@@ -107,15 +83,21 @@ function ResourceCard({ resource, visitResourceText }) {
       </div>
 
       {/* Title */}
-      <h3 className="text-xl font-bold text-gray-900 dark:text-white mb-3 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">
-        {resource.title}
-      </h3>
+      <h2 className="text-xl font-bold text-gray-900 dark:text-white mb-3 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">
+        {resource.url ? (
+          <StretchedLink href={resource.url} className="rounded-sm">
+            {resource.title}
+          </StretchedLink>
+        ) : (
+          resource.title
+        )}
+      </h2>
 
       {/* Description */}
       <RichMarkdown
         content={resource.description || ""}
         className="mb-5 flex-grow text-gray-600 dark:text-gray-400 text-sm leading-relaxed prose dark:prose-invert prose-sm max-w-none prose-p:my-1 prose-headings:my-2 prose-ul:my-1"
-        linkClassName="text-blue-600 dark:text-blue-400 font-medium hover:underline break-words"
+        linkClassName="relative z-20 text-blue-600 dark:text-blue-400 font-medium underline underline-offset-2 break-words"
         imageClassName="rounded-lg shadow-sm my-3"
       />
 
@@ -131,27 +113,25 @@ function ResourceCard({ resource, visitResourceText }) {
             </span>
           ))}
           {resource.tags.length > 5 && (
-            <span className="px-2.5 py-1 rounded-md text-xs font-medium bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-500 border border-gray-200 dark:border-gray-700">
+            <span className="px-2.5 py-1 rounded-md text-xs font-medium bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400 border border-gray-200 dark:border-gray-700">
               +{resource.tags.length - 5}
             </span>
           )}
         </div>
       )}
 
-      {/* Footer with department and link indicator */}
+      {/* Footer with department and external-link indicator */}
       <div className="flex items-center justify-between pt-5 border-t border-gray-100 dark:border-gray-800 mt-auto">
         {resource.department ? (
-          <span className="text-xs font-medium text-gray-500 dark:text-gray-500 truncate max-w-[65%]">
+          <span className="text-xs font-medium text-gray-500 dark:text-gray-400 truncate max-w-[85%]">
             {resource.department.name}
           </span>
         ) : (
           <span />
         )}
-        <span className="flex items-center gap-1.5 text-sm text-blue-600 dark:text-blue-400 font-semibold group-hover:translate-x-1 transition-transform">
-          {visitResourceText} <FaExternalLinkAlt className="w-3 h-3" />
-        </span>
+        <FaExternalLinkAlt className="w-3 h-3 shrink-0 text-blue-600 dark:text-blue-400" aria-hidden="true" />
       </div>
-    </motion.a>
+    </motion.article>
   );
 }
 
@@ -170,7 +150,6 @@ export default function ResourcesClient({ resources = [], pageData }) {
   const noResourcesFoundText = pageData?.noResourcesFound || "No resources found";
   const noResourcesFilterMatchText = pageData?.noResourcesFilterMatch || "No resources match your search criteria.";
   const noResourcesYetText = pageData?.noResourcesYet || "Resources will appear here once published.";
-  const visitResourceText = pageData?.visitResource || "Visit Resource";
 
   /* Derive filter options from data */
   const filterOptions = useMemo(() => {
@@ -225,11 +204,11 @@ export default function ResourcesClient({ resources = [], pageData }) {
     .replace("{total}", resources.length);
 
   return (
-    <div className="min-h-screen bg-gray-50 dark:bg-gray-900 py-12">
-      <div className="container max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+    <div className="page-shell py-12">
+      <div className="page-frame">
         {/* Header */}
         <motion.div
-          initial={{ opacity: 0, y: -20 }}
+          initial={false}
           animate={{ opacity: 1, y: 0 }}
           className="text-center mb-12"
         >
@@ -245,10 +224,10 @@ export default function ResourcesClient({ resources = [], pageData }) {
 
         {/* Filters */}
         <motion.div
-          initial={{ opacity: 0, y: 10 }}
+          initial={false}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.1 }}
-          className="bg-white dark:bg-gray-950 rounded-xl border border-gray-200 dark:border-gray-800 p-5 mb-10 shadow-sm"
+          className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-800 p-5 mb-10 shadow-sm"
         >
           <div className="flex flex-col sm:flex-row gap-4">
             {/* Search */}
@@ -257,8 +236,9 @@ export default function ResourcesClient({ resources = [], pageData }) {
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
+                aria-label={searchPlaceholder || "Search resources"}
                 placeholder={searchPlaceholder}
-                className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 px-4 py-3 text-base focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 px-4 py-3 text-base focus:ring-2 focus:ring-primary-500 focus:border-transparent"
               />
             </div>
 
@@ -266,6 +246,7 @@ export default function ResourcesClient({ resources = [], pageData }) {
             <select
               value={categoryFilter}
               onChange={(e) => setCategoryFilter(e.target.value)}
+              aria-label={allCategories || "Filter by category"}
               className="rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 px-4 py-3 text-base min-w-[180px]"
             >
               <option value="">{allCategories}</option>
@@ -279,6 +260,7 @@ export default function ResourcesClient({ resources = [], pageData }) {
             {/* Clear filters */}
             {hasActiveFilters && (
               <button
+                type="button"
                 onClick={clearFilters}
                 className="text-sm text-blue-600 dark:text-blue-400 hover:underline px-2 whitespace-nowrap"
               >
@@ -290,7 +272,7 @@ export default function ResourcesClient({ resources = [], pageData }) {
 
         {/* Results count */}
         <motion.div
-          initial={{ opacity: 0 }}
+          initial={false}
           animate={{ opacity: 1 }}
           transition={{ delay: 0.2 }}
           className="mb-8 text-sm text-gray-500 dark:text-gray-400 font-medium"
@@ -303,7 +285,7 @@ export default function ResourcesClient({ resources = [], pageData }) {
         {featuredResources.length > 0 && (
           <motion.section 
             variants={containerVariants}
-            initial="hidden"
+            initial={false}
             animate="visible"
             className="mb-16"
           >
@@ -315,7 +297,7 @@ export default function ResourcesClient({ resources = [], pageData }) {
             </h2>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
               {featuredResources.map((resource) => (
-                <ResourceCard key={resource.id || resource.slug} resource={resource} visitResourceText={visitResourceText} />
+                <ResourceCard key={resource.id || resource.slug} resource={resource} />
               ))}
             </div>
           </motion.section>
@@ -325,7 +307,7 @@ export default function ResourcesClient({ resources = [], pageData }) {
         {regularResources.length > 0 ? (
           <motion.section
             variants={containerVariants}
-            initial="hidden"
+            initial={false}
             animate="visible"
           >
             {featuredResources.length > 0 && (
@@ -335,7 +317,7 @@ export default function ResourcesClient({ resources = [], pageData }) {
             )}
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
               {regularResources.map((resource) => (
-                <ResourceCard key={resource.id || resource.slug} resource={resource} visitResourceText={visitResourceText} />
+                <ResourceCard key={resource.id || resource.slug} resource={resource} />
               ))}
             </div>
           </motion.section>

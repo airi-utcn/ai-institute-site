@@ -1,12 +1,17 @@
 import { canonical } from "@/lib/metadata";
+import { SITE_ORIGIN } from "@/lib/site";
 import FallbackDisclaimer from "@/components/FallbackDisclaimer";
 import ResearchContinuum from "@/components/ResearchContinuum";
 import Link from "next/link";
-import { cookies } from "next/headers";
 import { FaNewspaper } from "react-icons/fa";
 import SmartMediaImage from "@/components/shared/SmartMediaImage";
+import QuickLinkCard from "@/components/home/QuickLinkCard";
+import { StretchedLink } from "@/components/shared/StretchedLink";
 import { gridSizes } from "@/lib/media";
+import { hasNewsLink } from "@/lib/articles";
+import { formatMonthDayYear } from "@/lib/formatDate";
 import { getNewsArticles, transformNewsData, getSingleType, getGlobal } from "@/lib/strapi";
+import { getLocale } from "@/lib/locale";
 
 // The social preview is a still frame from the homepage animation, so its
 // description is part of the code rather than the CMS. `home-page.heroAltHero`
@@ -14,8 +19,7 @@ import { getNewsArticles, transformNewsData, getSingleType, getGlobal } from "@/
 const HERO_OG_ALT = "A translucent blue lattice globe with glowing, organically perforated surfaces, surrounded by energy paths and the AIRi logo";
 
 export async function generateMetadata() {
-  const cookieStore = await cookies();
-  const locale = cookieStore.get("NEXT_LOCALE")?.value || "en";
+  const locale = await getLocale();
   const [home, globalData] = await Promise.all([
     getSingleType("home-page", locale),
     getGlobal(locale),
@@ -45,7 +49,7 @@ export async function generateMetadata() {
       siteName,
       title: socialTitle,
       description,
-      url: "https://airi.utcluj.ro",
+      url: SITE_ORIGIN,
       images: [ogImage],
     },
     twitter: {
@@ -58,8 +62,7 @@ export async function generateMetadata() {
 }
 
 export default async function Home() {
-  const cookieStore = await cookies();
-  const locale = cookieStore.get("NEXT_LOCALE")?.value || "en";
+  const locale = await getLocale();
   const home = await getSingleType("home-page", locale);
 
   let latestNews = [];
@@ -89,10 +92,63 @@ export default async function Home() {
     : "Collaboration, partnerships, or questions — get in touch.");
   const latestNewsTitle = home?.latestNewsTitle || "Latest News";
   const latestNewsViewAll = home?.latestNewsViewAll || "View All News →";
-  const latestNewsViewArticle = home?.latestNewsViewArticle || "View article";
-  const latestNewsReadMore = home?.latestNewsReadMore || "Read more";
   const latestNewsEmptyState = home?.latestNewsEmptyState || "News articles will appear here once published.";
   const latestNewsVisitNews = home?.latestNewsVisitNews || "Visit News & Events →";
+
+  const quickLinks = [
+    {
+      href: "/research/departments",
+      title: researchCardTitle,
+      description: researchCardDescription,
+      icon: (
+        <path
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          strokeWidth={2}
+          d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"
+        />
+      ),
+    },
+    {
+      href: "/people",
+      title: peopleCardTitle,
+      description: peopleCardDescription,
+      icon: (
+        <path
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          strokeWidth={2}
+          d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"
+        />
+      ),
+    },
+    {
+      href: "/resources",
+      title: resourcesCardTitle,
+      description: resourcesCardDescription,
+      icon: (
+        <path
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          strokeWidth={2}
+          d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"
+        />
+      ),
+    },
+    {
+      href: "/contact",
+      title: contactCardTitle,
+      description: contactCardDescription,
+      icon: (
+        <path
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          strokeWidth={2}
+          d="M3 8l9 6 9-6M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"
+        />
+      ),
+    },
+  ];
 
   return (
     <div>
@@ -146,77 +202,9 @@ export default async function Home() {
       {/* Quick Links Cards */}
       <section className="page-container pb-16">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-          <Link
-            href="/research/departments"
-            className="card card-hover p-6 group flex flex-col"
-          >
-            <div className="mb-5 flex items-center justify-between">
-              <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary-50 text-primary-600 transition-transform group-hover:scale-105 dark:bg-primary-900/30 dark:text-primary-400">
-                <svg className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" />
-                </svg>
-              </span>
-              <svg className="h-4 w-4 text-gray-400 transition-all group-hover:translate-x-0.5 group-hover:text-primary-600 dark:text-gray-500 dark:group-hover:text-primary-400" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                <path d="M12 4l-1.41 1.41L16.17 11H4v2h12.17l-5.58 5.59L12 20l8-8z" />
-              </svg>
-            </div>
-            <h3 className="heading-3 heading-accent mb-2">{researchCardTitle}</h3>
-            <p className="text-muted text-sm leading-relaxed">{researchCardDescription}</p>
-          </Link>
-
-          <Link
-            href="/people"
-            className="card card-hover p-6 group flex flex-col"
-          >
-            <div className="mb-5 flex items-center justify-between">
-              <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary-50 text-primary-600 transition-transform group-hover:scale-105 dark:bg-primary-900/30 dark:text-primary-400">
-                <svg className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" />
-                </svg>
-              </span>
-              <svg className="h-4 w-4 text-gray-400 transition-all group-hover:translate-x-0.5 group-hover:text-primary-600 dark:text-gray-500 dark:group-hover:text-primary-400" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                <path d="M12 4l-1.41 1.41L16.17 11H4v2h12.17l-5.58 5.59L12 20l8-8z" />
-              </svg>
-            </div>
-            <h3 className="heading-3 heading-accent mb-2">{peopleCardTitle}</h3>
-            <p className="text-muted text-sm leading-relaxed">{peopleCardDescription}</p>
-          </Link>
-
-          <Link
-            href="/resources"
-            className="card card-hover p-6 group flex flex-col"
-          >
-            <div className="mb-5 flex items-center justify-between">
-              <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary-50 text-primary-600 transition-transform group-hover:scale-105 dark:bg-primary-900/30 dark:text-primary-400">
-                <svg className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
-                </svg>
-              </span>
-              <svg className="h-4 w-4 text-gray-400 transition-all group-hover:translate-x-0.5 group-hover:text-primary-600 dark:text-gray-500 dark:group-hover:text-primary-400" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                <path d="M12 4l-1.41 1.41L16.17 11H4v2h12.17l-5.58 5.59L12 20l8-8z" />
-              </svg>
-            </div>
-            <h3 className="heading-3 heading-accent mb-2">{resourcesCardTitle}</h3>
-            <p className="text-muted text-sm leading-relaxed">{resourcesCardDescription}</p>
-          </Link>
-
-          <Link
-            href="/contact"
-            className="card card-hover p-6 group flex flex-col"
-          >
-            <div className="mb-5 flex items-center justify-between">
-              <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary-50 text-primary-600 transition-transform group-hover:scale-105 dark:bg-primary-900/30 dark:text-primary-400">
-                <svg className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 8l9 6 9-6M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
-                </svg>
-              </span>
-              <svg className="h-4 w-4 text-gray-400 transition-all group-hover:translate-x-0.5 group-hover:text-primary-600 dark:text-gray-500 dark:group-hover:text-primary-400" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                <path d="M12 4l-1.41 1.41L16.17 11H4v2h12.17l-5.58 5.59L12 20l8-8z" />
-              </svg>
-            </div>
-            <h3 className="heading-3 heading-accent mb-2">{contactCardTitle}</h3>
-            <p className="text-muted text-sm leading-relaxed">{contactCardDescription}</p>
-          </Link>
+          {quickLinks.map((link) => (
+            <QuickLinkCard key={link.href} {...link} />
+          ))}
         </div>
       </section>
 
@@ -234,10 +222,16 @@ export default async function Home() {
 
         {latestNews.length > 0 ? (
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            {latestNews.map((article) => (
+            {latestNews.map((article) => {
+              const articleHref = article.slug
+                ? `/news&events/news/${encodeURIComponent(article.slug)}`
+                : hasNewsLink(article.linkUrl)
+                  ? article.linkUrl
+                  : "";
+              return (
               <article
                 key={article.id || article.slug}
-                className="card card-hover overflow-hidden group flex flex-col relative"
+                className="card card-hover overflow-hidden group flex flex-col relative focus-within:ring-2 focus-within:ring-primary-500 focus-within:ring-offset-2 dark:focus-within:ring-offset-gray-950"
               >
                 {article.image && (
                   <SmartMediaImage
@@ -255,51 +249,26 @@ export default async function Home() {
                 )}
                 <div className="p-5 flex-1 flex flex-col">
                   <time className="text-xs text-gray-500 dark:text-gray-400 mb-2 block">
-                    {article.date ? new Date(article.date).toLocaleDateString(locale === 'ro' ? 'ro-RO' : 'en-US', {
-                      year: 'numeric',
-                      month: 'long',
-                      day: 'numeric'
-                    }) : ''}
+                    {formatMonthDayYear(article.date, { locale })}
                   </time>
-                  <h3 className="font-semibold text-gray-900 dark:text-white line-clamp-2 mb-2">
-                    {article.title}
+                  <h3 className="font-semibold text-gray-900 dark:text-white line-clamp-2 mb-2 transition-colors group-hover:text-primary-600 dark:group-hover:text-accent-400">
+                    {articleHref ? (
+                      <StretchedLink href={articleHref} className="rounded-sm">
+                        {article.title}
+                      </StretchedLink>
+                    ) : (
+                      article.title
+                    )}
                   </h3>
                   {article.summary && (
                     <p className="text-sm text-gray-600 dark:text-gray-400 line-clamp-2 mb-4">
                       {article.summary}
                     </p>
                   )}
-                  <div className="mt-auto pt-4 flex flex-wrap gap-3">
-                    {article.slug && (
-                      <Link
-                        href={`/news&events/news/${article.slug}`}
-                        className="inline-flex items-center gap-1 text-sm font-medium text-primary-600 dark:text-primary-400 hover:underline after:absolute after:inset-0"
-                      >
-                        {latestNewsViewArticle}
-                        <svg className="w-4 h-4" viewBox="0 0 24 24" fill="currentColor">
-                          <path d="M12 4l-1.41 1.41L16.17 11H4v2h12.17l-5.58 5.59L12 20l8-8z" />
-                        </svg>
-                      </Link>
-                    )}
-                    {article.linkUrl && (
-                      <a
-                        href={article.linkUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className={`inline-flex items-center gap-1 text-sm font-medium text-gray-600 dark:text-gray-400 hover:text-primary-600 dark:hover:text-primary-400 transition-colors ${
-                          article.slug ? 'relative z-10' : 'after:absolute after:inset-0'
-                        }`}
-                      >
-                        {latestNewsReadMore}
-                        <svg className="w-4 h-4" viewBox="0 0 24 24" fill="currentColor">
-                          <path d="M13 5a1 1 0 1 0 0 2h3.586l-7.293 7.293a1 1 0 0 0 1.414 1.414L18 8.414V12a1 1 0 1 0 2 0V5h-7Z" />
-                        </svg>
-                      </a>
-                    )}
-                  </div>
                 </div>
               </article>
-            ))}
+              );
+            })}
           </div>
         ) : (
           <div className="card p-8 text-center">

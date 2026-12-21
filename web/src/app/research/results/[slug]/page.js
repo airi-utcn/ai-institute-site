@@ -1,9 +1,9 @@
-import { canonical } from "@/lib/metadata";
+import { pageMetadata } from "@/lib/metadata";
 import FallbackDisclaimer from "@/components/FallbackDisclaimer";
-import { cookies } from "next/headers";
 import { notFound } from 'next/navigation';
 import { getResultBySlug, getResults, transformResultData } from '@/lib/strapi';
 import ResultDetailsClient from './ResultDetailsClient';
+import { getLocale } from "@/lib/locale";
 
 export async function generateStaticParams() {
   try {
@@ -18,8 +18,7 @@ export async function generateStaticParams() {
 
 export async function generateMetadata({ params }) {
   const { slug } = await params;
-  const cookieStore = await cookies();
-  const locale = cookieStore.get("NEXT_LOCALE")?.value || "en";
+  const locale = await getLocale();
   const resultRow = await getResultBySlug(slug, locale);
   const result = transformResultData(resultRow ? [resultRow] : [])[0];
 
@@ -29,22 +28,18 @@ export async function generateMetadata({ params }) {
 
   const description = (result.description || result.title || '').slice(0, 160);
 
-  return {
+  return pageMetadata({
     title: `${result.title} | Research Result`,
     description,
-    openGraph: {
-      title: `${result.title} | AIRi @ UTCN`,
-      description,
-      type: 'article',
-    },
-    alternates: canonical(`/research/results/${encodeURIComponent(slug)}`),
-  };
+    path: `/research/results/${encodeURIComponent(slug)}`,
+    type: 'article',
+    locale,
+  });
 }
 
 export default async function ResultPage({ params }) {
   const { slug } = await params;
-  const cookieStore = await cookies();
-  const locale = cookieStore.get("NEXT_LOCALE")?.value || "en";
+  const locale = await getLocale();
   const resultRow = await getResultBySlug(slug, locale);
 
   if (!resultRow) {

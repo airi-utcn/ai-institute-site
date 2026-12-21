@@ -25,14 +25,6 @@
     "description": {
       "type": "richtext"
     },
-    "image": {
-      "type": "media",
-      "multiple": false,
-      "required": false,
-      "allowedTypes": [
-        "images"
-      ]
-    },
     "department": {
       "type": "relation",
       "relation": "manyToOne",

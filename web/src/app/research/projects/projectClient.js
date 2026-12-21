@@ -1,6 +1,8 @@
 "use client";
 
 import CatalogNotice from "@/components/CatalogNotice";
+import { StretchedLink } from "@/components/shared/StretchedLink";
+import { normalizeSearchText, parseSearchTerms } from "@/lib/searchText";
 import { useMemo, useEffect } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -35,17 +37,6 @@ const sortStrings = (values) =>
     .filter(Boolean)
     .sort((a, b) => a.localeCompare(b));
 
-const normalizeSearchText = (value) =>
-  (value || "")
-    .toString()
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "");
-
-const parseSearchTerms = (query) =>
-  normalizeSearchText(query)
-    .split(/\s+/)
-    .filter(Boolean);
 
 const toDomainEntries = (proj) => {
   if (Array.isArray(proj?.domains)) {
@@ -250,7 +241,7 @@ export default function ProjectsClient({ projects: rawProjects = [], pageData, i
   return (
     <div className="page-container">
       <div className="content-wrapper content-padding">
-        <motion.div variants={containerVariants} initial="hidden" animate="visible">
+        <motion.div variants={containerVariants} initial={false} animate="visible">
                               <motion.div variants={itemVariants} className="page-header">
             {isArchive && (
               <div className="mb-4">
@@ -279,15 +270,18 @@ export default function ProjectsClient({ projects: rawProjects = [], pageData, i
                 <input
                   value={q}
                   onChange={(e) => setQ(e.target.value)}
+                  aria-label={t("searchPlaceholder")}
                   placeholder={t("searchPlaceholder")}
                   className="input pl-11 pr-10 text-base"
                 />
                 {q && (
                   <button
+                    type="button"
                     onClick={() => setQ("")}
+                    aria-label={t("clearAllFilters") || "Clear search"}
                     className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
                   >
-                    <FaTimes />
+                    <FaTimes aria-hidden="true" />
                   </button>
                 )}
               </div>
@@ -297,7 +291,10 @@ export default function ProjectsClient({ projects: rawProjects = [], pageData, i
           {/* Filter toggle button */}
           <motion.div variants={itemVariants} className="flex justify-center mb-6">
             <button
+              type="button"
               onClick={() => setShowFilters(!showFilters)}
+              aria-expanded={showFilters}
+              aria-controls="project-filters-panel"
               className={`
                 inline-flex items-center gap-2 px-4 py-2 rounded-lg font-medium text-sm transition-all
                 ${showFilters || hasActiveFilters
@@ -323,6 +320,7 @@ export default function ProjectsClient({ projects: rawProjects = [], pageData, i
           <AnimatePresence>
             {showFilters && (
               <motion.div
+                id="project-filters-panel"
                 initial={{ opacity: 0, height: 0 }}
                 animate={{ opacity: 1, height: "auto" }}
                 exit={{ opacity: 0, height: 0 }}
@@ -333,8 +331,9 @@ export default function ProjectsClient({ projects: rawProjects = [], pageData, i
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                     {/* Region */}
                     <div>
-                      <label className="label">{t("region")}</label>
+                      <label className="label" htmlFor="project-region-filter">{t("region")}</label>
                       <select
+                        id="project-region-filter"
                         value={regionFilter}
                         onChange={(e) => setRegionFilter(e.target.value)}
                         className="select"
@@ -348,8 +347,9 @@ export default function ProjectsClient({ projects: rawProjects = [], pageData, i
 
                     {/* Department */}
                     <div>
-                      <label className="label">{t("department")}</label>
+                      <label className="label" htmlFor="project-domain-filter">{t("department")}</label>
                       <select
+                        id="project-domain-filter"
                         value={domainFilter}
                         onChange={(e) => setDomainFilter(e.target.value)}
                         className="select"
@@ -363,8 +363,9 @@ export default function ProjectsClient({ projects: rawProjects = [], pageData, i
 
                     {/* Lead */}
                     <div>
-                      <label className="label">{t("lead")}</label>
+                      <label className="label" htmlFor="project-lead-filter">{t("lead")}</label>
                       <select
+                        id="project-lead-filter"
                         value={leadFilter}
                         onChange={(e) => setLeadFilter(e.target.value)}
                         className="select"
@@ -378,8 +379,9 @@ export default function ProjectsClient({ projects: rawProjects = [], pageData, i
 
                     {/* Member */}
                     <div>
-                      <label className="label">{t("member")}</label>
+                      <label className="label" htmlFor="project-member-filter">{t("member")}</label>
                       <select
+                        id="project-member-filter"
                         value={memberFilter}
                         onChange={(e) => setMemberFilter(e.target.value)}
                         className="select"
@@ -393,8 +395,9 @@ export default function ProjectsClient({ projects: rawProjects = [], pageData, i
 
                     {/* Theme */}
                     <div>
-                      <label className="label">{t("theme")}</label>
+                      <label className="label" htmlFor="project-theme-filter">{t("theme")}</label>
                       <input
+                        id="project-theme-filter"
                         value={themeFilter}
                         onChange={(e) => setThemeFilter(e.target.value)}
                         placeholder={t("filterByTheme")}
@@ -412,6 +415,7 @@ export default function ProjectsClient({ projects: rawProjects = [], pageData, i
                         }
                       </span>
                       <button
+                        type="button"
                         onClick={clearFilters}
                         className="text-sm text-primary-600 dark:text-accent-400 hover:underline"
                       >
@@ -435,9 +439,18 @@ export default function ProjectsClient({ projects: rawProjects = [], pageData, i
                   const cardColors = CARD_COLORS_BY_REGION.get(p.regions[0]) ?? DEFAULT_CARD_COLORS;
                   const content = (
                     <div>
-                      <div className="text-lg font-semibold text-gray-900 dark:text-gray-100 group-hover:text-primary-600 dark:group-hover:text-accent-400 transition-colors">
-                        {p.title}
-                      </div>
+                      <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100 group-hover:text-primary-600 dark:group-hover:text-accent-400 transition-colors">
+                        {projectSlug ? (
+                          <StretchedLink
+                            href={`/research/projects/${encodeURIComponent(projectSlug)}`}
+                            className="rounded-sm"
+                          >
+                            {p.title}
+                          </StretchedLink>
+                        ) : (
+                          p.title
+                        )}
+                      </h2>
                       <div className="mt-3 text-sm text-muted space-y-1.5">
                         {p.lead && (
                           <div className="flex items-center gap-2">
@@ -474,19 +487,9 @@ export default function ProjectsClient({ projects: rawProjects = [], pageData, i
                     <motion.div
                       key={`${p.title}-${i}`}
                       variants={itemVariants}
-                      className={`card card-hover relative overflow-hidden p-5 before:pointer-events-none before:absolute before:inset-y-0 before:left-0 before:w-1 ${cardColors}`}
+                      className={`card card-hover group relative overflow-hidden p-5 before:pointer-events-none before:absolute before:inset-y-0 before:left-0 before:w-1 focus-within:ring-2 focus-within:ring-primary-500 focus-within:ring-offset-2 dark:focus-within:ring-offset-gray-950 ${cardColors}`}
                     >
-                      {projectSlug ? (
-                        <Link
-                          href={`/research/projects/${encodeURIComponent(projectSlug)}`}
-                          className="block group"
-                          aria-label={`Open project ${p.title || `#${i + 1}`}`}
-                        >
-                          {content}
-                        </Link>
-                      ) : (
-                        <div className="block group">{content}</div>
-                      )}
+                      {content}
                     </motion.div>
                   );
                 })}

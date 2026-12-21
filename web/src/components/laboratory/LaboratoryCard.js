@@ -1,8 +1,9 @@
 'use client';
 
 import Link from 'next/link';
-import { FaVideo, FaMapMarkerAlt, FaUsers, FaUserTie, FaUserCog, FaArrowRight } from 'react-icons/fa';
+import { FaVideo, FaMapMarkerAlt, FaUsers, FaUserTie, FaUserCog } from 'react-icons/fa';
 import SmartMediaImage from '@/components/shared/SmartMediaImage';
+import { StretchedLink } from '@/components/shared/StretchedLink';
 import { gridSizes } from '@/lib/media';
 
 export default function LaboratoryCard({ lab, className = '' }) {
@@ -15,7 +16,7 @@ export default function LaboratoryCard({ lab, className = '' }) {
 
   return (
     <article
-      className={`group relative flex flex-col rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 shadow-sm transition-all duration-300 hover:shadow-xl hover:-translate-y-1 hover:border-blue-500/50 dark:hover:border-blue-400/50 overflow-hidden ${className}`}
+      className={`group relative flex flex-col rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 shadow-sm transition-all duration-300 hover:shadow-xl hover:-translate-y-1 hover:border-blue-500/50 dark:hover:border-blue-400/50 focus-within:ring-2 focus-within:ring-primary-500 focus-within:ring-offset-2 dark:focus-within:ring-offset-gray-950 overflow-hidden ${className}`}
     >
       {/* Media Preview Frame with SmartMediaImage */}
       <div className="relative overflow-hidden bg-gray-100 dark:bg-gray-800">
@@ -69,10 +70,9 @@ export default function LaboratoryCard({ lab, className = '' }) {
 
           {/* Title */}
           <h3 className="text-lg sm:text-xl font-bold text-gray-900 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors line-clamp-2 mb-2">
-            <Link href={href} className="focus:outline-none">
-              <span className="absolute inset-0 z-10" aria-hidden="true" />
+            <StretchedLink href={href} className="rounded-sm">
               {lab.title}
-            </Link>
+            </StretchedLink>
           </h3>
 
           {/* Summary */}
@@ -84,34 +84,27 @@ export default function LaboratoryCard({ lab, className = '' }) {
         </div>
 
         {/* Card Footer Meta */}
-        <div className="pt-4 border-t border-gray-100 dark:border-gray-800 flex items-center justify-between text-xs text-gray-500 dark:text-gray-400">
-          <div className="flex flex-col gap-0.5 min-w-0">
-            {lab.capacity ? (
-              <span className="inline-flex items-center gap-1" title="Workstations / Capacity">
-                <FaUsers className="w-3 h-3 text-gray-400" />
-                <span>{lab.capacity} seats</span>
-              </span>
-            ) : null}
+        <div className="pt-4 border-t border-gray-100 dark:border-gray-800 flex flex-col gap-0.5 text-xs text-gray-500 dark:text-gray-400">
+          {lab.capacity ? (
+            <span className="inline-flex items-center gap-1" title="Workstations / Capacity">
+              <FaUsers className="w-3 h-3 text-gray-400" aria-hidden="true" />
+              <span>{lab.capacity} seats</span>
+            </span>
+          ) : null}
 
-            {lab.coordinator?.name ? (
-              <span className="inline-flex items-center gap-1 truncate max-w-[180px]" title={`Coordinator: ${lab.coordinator.name}`}>
-                <FaUserTie className="w-3 h-3 text-gray-400 shrink-0" />
-                <span className="truncate">{lab.coordinator.name}</span>
-              </span>
-            ) : null}
+          {lab.coordinator?.name ? (
+            <span className="inline-flex items-center gap-1 truncate max-w-[180px]" title={`Coordinator: ${lab.coordinator.name}`}>
+              <FaUserTie className="w-3 h-3 text-gray-400 shrink-0" aria-hidden="true" />
+              <span className="truncate">{lab.coordinator.name}</span>
+            </span>
+          ) : null}
 
-            {lab.coCoordinator?.name ? (
-              <span className="inline-flex items-center gap-1 truncate max-w-[180px]" title={`Co-Coordinator: ${lab.coCoordinator.name}`}>
-                <FaUserCog className="w-3 h-3 text-gray-400 shrink-0" />
-                <span className="truncate">{lab.coCoordinator.name}</span>
-              </span>
-            ) : null}
-          </div>
-
-          <span className="text-blue-600 dark:text-blue-400 font-semibold group-hover:translate-x-1 transition-transform inline-flex items-center gap-1">
-            <span>Explore</span>
-            <FaArrowRight className="w-3 h-3" />
-          </span>
+          {lab.coCoordinator?.name ? (
+            <span className="inline-flex items-center gap-1 truncate max-w-[180px]" title={`Co-Coordinator: ${lab.coCoordinator.name}`}>
+              <FaUserCog className="w-3 h-3 text-gray-400 shrink-0" aria-hidden="true" />
+              <span className="truncate">{lab.coCoordinator.name}</span>
+            </span>
+          ) : null}
         </div>
       </div>
     </article>

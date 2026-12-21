@@ -1,10 +1,10 @@
-import { canonical } from "@/lib/metadata";
+import { pageMetadata } from "@/lib/metadata";
 import FallbackDisclaimer from "@/components/FallbackDisclaimer";
-import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
 import { getProjects, getProjectBySlug, transformProjectData, getSingleType } from "@/lib/strapi";
 import ProjectDetailsClient from "./ProjectDetails";
 import { JsonLd, projectJsonLd } from "@/lib/jsonld";
+import { getLocale } from "@/lib/locale";
 
 export async function generateStaticParams() {
   try {
@@ -19,25 +19,30 @@ export async function generateStaticParams() {
 
 export async function generateMetadata({ params }) {
   const { slug } = await params;
-  const cookieStore = await cookies();
-  const locale = cookieStore.get("NEXT_LOCALE")?.value || "en";
+  const locale = await getLocale();
   try {
     const projectData = await getProjectBySlug(slug, locale);
     const project = transformProjectData([projectData])[0];
-    return {
+    return pageMetadata({
       title: project?.title || "Project Details",
       description: project?.abstract?.slice(0, 160) || "Project details",
-      alternates: canonical(`/research/projects/${encodeURIComponent(slug)}`),
-    };
+      path: `/research/projects/${encodeURIComponent(slug)}`,
+      image: project?.heroImage || project?.image,
+      imageAlt: project?.heroImageAlt || project?.title,
+      type: "article",
+      locale,
+    });
   } catch {
-    return { title: "Project Details", alternates: canonical(`/research/projects/${encodeURIComponent(slug)}`) };
+    return pageMetadata({
+      title: "Project Details",
+      path: `/research/projects/${encodeURIComponent(slug)}`,
+    });
   }
 }
 
 export default async function ProjectPage({ params }) {
   const { slug } = await params;
-  const cookieStore = await cookies();
-  const locale = cookieStore.get("NEXT_LOCALE")?.value || "en";
+  const locale = await getLocale();
   const [projectData, pageData] = await Promise.all([
     getProjectBySlug(slug, locale),
     getSingleType("projects-page", locale),

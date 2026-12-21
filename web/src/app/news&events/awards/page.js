@@ -1,23 +1,22 @@
-import { canonical } from "@/lib/metadata";
-import { cookies } from "next/headers";
+import { pageMetadata } from "@/lib/metadata";
 import AwardsClient from "./awardsClient";
 import { getSingleType, getNewsArticles, transformNewsData } from "@/lib/strapi";
+import { getLocale } from "@/lib/locale";
 
 export async function generateMetadata() {
-  const cookieStore = await cookies();
-  const locale = cookieStore.get("NEXT_LOCALE")?.value || "en";
+  const locale = await getLocale();
   const awardsPage = await getSingleType("awards-page", locale);
 
-  return {
+  return pageMetadata({
     title: awardsPage?.awardsTitle || "Awards",
     description: awardsPage?.awardsSubtitle || "Awards and recognitions received by AIRi researchers and teams at UTCN.",
-    alternates: canonical('/news&events/awards'),
-  };
+    path: '/news&events/awards',
+    locale,
+  });
 }
 
 export default async function AwardsPage() {
-  const cookieStore = await cookies();
-  const locale = cookieStore.get("NEXT_LOCALE")?.value || "en";
+  const locale = await getLocale();
 
   const [awards, pageData] = await Promise.all([
     getNewsArticles({ locale, filters: { category: { $eq: "award" } } }),

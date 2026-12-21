@@ -1,4 +1,4 @@
-import { canonical } from "@/lib/metadata";
+import { pageMetadata } from "@/lib/metadata";
 import { notFound } from "next/navigation";
 import {
   getGraphMacros,
@@ -26,7 +26,11 @@ const sortMacros = (a, b) => {
 
 export async function generateMetadata({ params }) {
   const { communitySlug, otherMacroSlug } = await params;
-  return { title: `ICIA – ${communitySlug} × ${otherMacroSlug}`, alternates: canonical(`/research/paper-graph/${encodeURIComponent(communitySlug)}/x/${encodeURIComponent(otherMacroSlug)}`) };
+  return pageMetadata({
+    title: `ICIA – ${communitySlug} × ${otherMacroSlug}`,
+    description: "Explore cross-community publication connections in the AIRi research graph.",
+    path: `/research/paper-graph/${encodeURIComponent(communitySlug)}/x/${encodeURIComponent(otherMacroSlug)}`,
+  });
 }
 
 export default async function MacroIntersectionPage({ params }) {
@@ -84,11 +88,11 @@ export default async function MacroIntersectionPage({ params }) {
 
   if (crossLinks.length === 0) {
     return (
-      <main className="min-h-screen flex items-center justify-center" style={{ background: "#03070f" }}>
+      <div className="min-h-screen flex items-center justify-center" style={{ background: "#03070f" }}>
         <div className="font-mono text-amber-500/40 text-sm">
           No cross-macro links yet between {leftMacro.name} and {rightMacro.name}.
         </div>
-      </main>
+      </div>
     );
   }
 
@@ -104,13 +108,13 @@ export default async function MacroIntersectionPage({ params }) {
   );
 
   return (
-    <main className="overflow-hidden" style={{ background: "#03070f" }}>
+    <div className="overflow-hidden" style={{ background: "#03070f" }}>
       <IntersectionGraphClient
         publications={filteredPublications}
         links={filteredLinks}
         leftMacro={leftMacro}
         rightMacro={rightMacro}
       />
-    </main>
+    </div>
   );
 }

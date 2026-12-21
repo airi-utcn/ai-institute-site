@@ -8,28 +8,32 @@ import {
   useMemo,
   useRef,
 } from "react";
-import Link from "next/link";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion } from "framer-motion";
 import {
+  FaBuilding,
+  FaExclamationTriangle,
   FaSearch,
   FaTimes,
   FaSortAmountDown,
-  FaFlask,
   FaUserTie,
-  FaGraduationCap,
-  FaGlobe,
-  FaHandshake,
-  FaTrophy,
   FaUsers,
-  FaUserClock,
+  FaProjectDiagram,
 } from "react-icons/fa";
-import TeamCard from "@/components/TeamCard";
+import TeamDirectory from "@/components/TeamDirectory";
+import { EmptyState } from "@/components/shared/States";
+import Pagination from "@/components/shared/Pagination";
+import { StretchedLink } from "@/components/shared/StretchedLink";
 import VisitPeriod from "@/components/shared/VisitPeriod";
+import PersonAvatar from "@/components/shared/PersonAvatar";
+import PersonRoleBadge from "@/components/PersonRoleBadge";
+import { getPersonRoleConfig } from "@/lib/peopleRoles";
+import { TabButton, TabList } from "@/components/shared/Tabs";
 import { useLocale } from "@/context/LocaleContext";
 import { getPersonSubtypeLabel } from "@/lib/people";
 import { getPeopleUi, formatUi } from "@/lib/peopleUi";
 import PeopleGraphClient from "./PeopleGraphClient";
 import { usePageState } from "@/lib/usePageState";
+import { paginateItems } from "@/lib/pagination";
 import {
   UNSET_SUBTYPE,
   countBySubtype,
@@ -40,11 +44,20 @@ import {
   getMatchesByTab,
   getSortValues,
   getSubtypeOptionsForTab,
-  isSortValid,
-  normalizeSearchText,
+  isCitationSort,
+  isSortAvailable,
+  resolveSort,
   sortPeople,
 } from "./peopleFilters";
+import {
+  DEFAULT_TEAM_SORT,
+  filterTeams,
+  getTeamDepartmentFacets,
+  getTeamKey,
+} from "./teamFilters";
 import { usePeopleUrlState } from "./usePeopleUrlState";
+
+const PEOPLE_PAGE_SIZE = 24;
 
 // This page can render 180+ cards. A fixed 0.04s stagger would take over 7
 // seconds to finish, so cap the whole cascade at roughly a quarter second.
@@ -113,86 +126,8 @@ const getPersonKey = (person) => {
   return "";
 };
 
-const getRoleConfig = (type) => {
-  const configs = {
-    all: {
-      label: "All",
-      singularLabel: "People",
-      singularLabelRo: "Oameni",
-      icon: null,
-      color: "bg-primary-100 text-primary-800 dark:bg-primary-900/40 dark:text-primary-300 border-primary-200 dark:border-primary-800",
-      chipColor: "bg-primary-600 hover:bg-primary-700",
-    },
-    researcher: {
-      label: "Researchers",
-      singularLabel: "Researcher",
-      singularLabelRo: "Cercetător",
-      icon: FaFlask,
-      color: "bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300 border-blue-200 dark:border-blue-800",
-      chipColor: "bg-blue-600 hover:bg-blue-700",
-    },
-    staff: {
-      label: "Staff",
-      singularLabel: "Staff",
-      singularLabelRo: "Personal",
-      icon: FaUserTie,
-      color: "bg-purple-100 text-purple-800 dark:bg-purple-900/40 dark:text-purple-300 border-purple-200 dark:border-purple-800",
-      chipColor: "bg-purple-600 hover:bg-purple-700",
-    },
-    student: {
-      label: "Students",
-      singularLabel: "Student",
-      singularLabelRo: "Student",
-      icon: FaGraduationCap,
-      color: "bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300 border-amber-200 dark:border-amber-800",
-      chipColor: "bg-amber-600 hover:bg-amber-700",
-    },
-    visiting: {
-      label: "Visitors",
-      singularLabel: "Visitor",
-      singularLabelRo: "Vizitator",
-      icon: FaGlobe,
-      color: "bg-teal-100 text-teal-800 dark:bg-teal-900/40 dark:text-teal-300 border-teal-200 dark:border-teal-800",
-      chipColor: "bg-teal-600 hover:bg-teal-700",
-    },
-    external: {
-      label: "External",
-      singularLabel: "External collaborator",
-      singularLabelRo: "Colaborator extern",
-      icon: FaHandshake,
-      color: "bg-rose-100 text-rose-800 dark:bg-rose-900/40 dark:text-rose-300 border-rose-200 dark:border-rose-800",
-      chipColor: "bg-rose-600 hover:bg-rose-700",
-    },
-    alumni: {
-      label: "Alumni",
-      singularLabel: "Alumnus",
-      singularLabelRo: "Absolvent",
-      icon: FaTrophy,
-      color: "bg-indigo-100 text-indigo-800 dark:bg-indigo-900/40 dark:text-indigo-300 border-indigo-200 dark:border-indigo-800",
-      chipColor: "bg-indigo-600 hover:bg-indigo-700",
-    },
-    former: {
-      label: "Former Researchers",
-      singularLabel: "Former Researcher",
-      singularLabelRo: "Cercetător fost",
-      icon: FaUserClock,
-      color: "bg-slate-100 text-slate-700 dark:bg-slate-800/60 dark:text-slate-300 border-slate-200 dark:border-slate-700",
-      chipColor: "bg-slate-600 hover:bg-slate-700",
-    },
-    team: {
-      label: "Teams",
-      singularLabel: "Team",
-      singularLabelRo: "Echipă",
-      icon: FaUsers,
-      color: "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800",
-      chipColor: "bg-emerald-600 hover:bg-emerald-700",
-    },
-  };
-  return configs[type] || configs.staff;
-};
-
 function PersonCard({ person, basePath = "/people", showRoleBadge = true, locale, ui }) {
-  const roleConfig = getRoleConfig(person.isFormerResearcher ? "former" : person.type);
+  const roleConfig = getPersonRoleConfig(person.isFormerResearcher ? "former" : person.type);
   const scrollKey = getPersonKey(person);
 
   const roleFallback =
@@ -206,86 +141,82 @@ function PersonCard({ person, basePath = "/people", showRoleBadge = true, locale
       roleFallback ||
       roleConfig.label;
 
-  const initials = (person.name || "?")
-    .split(" ")
-    .map((word) => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
-    .join(" ")
-    .split(" ")
-    .map((n) => n[0])
-    .join("")
-    .slice(0, 2);
-
   const citationCount = getCitationCount(person);
-  const showCitationBadge = person.type === "researcher";
+  const showCitationBadge = person.type === "researcher" && citationCount > 0;
   const departmentName =
     person.departmentInfo?.name ||
     (typeof person.department === "string" ? person.department : person.department?.name);
+  const citationLabel = formatUi(
+    citationCount === 1 ? ui.citationOne : ui.citationMany,
+    { count: citationCount.toLocaleString(locale === "ro" ? "ro-RO" : "en-US") }
+  );
 
   return (
-    <motion.div
+    <motion.article
       variants={itemVariants}
-      className="card card-hover flex flex-col items-center text-center p-4 relative group"
+      className="card card-hover group relative flex h-full flex-col items-center rounded-2xl p-5 text-center focus-within:ring-2 focus-within:ring-primary-500 focus-within:ring-offset-2 dark:focus-within:ring-offset-gray-950 sm:p-6"
       data-scroll-anchor={scrollKey}
     >
+      <PersonAvatar
+        person={person}
+        size={96}
+        sizes="96px"
+        className="mx-auto mb-4 rounded-full shadow-md ring-2 ring-white transition-transform duration-200 group-hover:scale-105 dark:ring-gray-800"
+        initialsClassName="text-2xl"
+      />
+
+      <h2 className="w-full text-base font-semibold leading-snug text-gray-900 transition-colors group-hover:text-primary-600 dark:text-white dark:group-hover:text-accent-400 sm:text-lg">
+        <StretchedLink
+          href={`${basePath}/${encodeURIComponent(person.slug)}`}
+          className="line-clamp-2 rounded-sm"
+        >
+          {person.name}
+        </StretchedLink>
+      </h2>
+
+      {person.title && (
+        <p className="mt-1 line-clamp-2 text-sm leading-snug text-gray-600 dark:text-gray-300">
+          {person.title}
+        </p>
+      )}
+
+      {departmentName && (
+        <p className="mt-1 line-clamp-2 text-xs text-gray-500 dark:text-gray-400">
+          {departmentName}
+        </p>
+      )}
+
       {(showRoleBadge || showCitationBadge) && (
-        <div className="mb-2 flex w-full flex-wrap items-start gap-1">
+        <div className="mt-auto flex w-full flex-wrap items-center justify-center gap-x-3 gap-y-2 pt-4">
           {showRoleBadge && (
-            <span className={`max-w-full truncate rounded-full border px-2 py-0.5 text-left text-[10px] font-semibold ${roleConfig.color}`} title={displayRole}>
-              {displayRole}
-            </span>
+            <PersonRoleBadge
+              type={person.isFormerResearcher ? "former" : person.type}
+              label={displayRole}
+              showIcon={false}
+              size="sm"
+              className="max-w-full justify-center px-2.5 py-0.5"
+            />
           )}
           {showCitationBadge && (
             <span
-              className="ml-auto shrink-0 rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-700 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-300"
-              title={`${citationCount} Google Scholar citation${citationCount !== 1 ? "s" : ""}`}
+              className="inline-flex shrink-0 items-center rounded-full border border-amber-200/80 bg-amber-50 px-2.5 py-0.5 text-xs font-medium text-amber-800 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200"
+              title={citationLabel}
+              aria-label={citationLabel}
             >
-              {citationCount.toLocaleString()} {citationCount === 1 ? "cit." : "cits."}
+              {citationLabel}
             </span>
           )}
         </div>
       )}
 
-      <Link href={`${basePath}/${encodeURIComponent(person.slug)}`} className="block text-center">
-        <div className="w-20 h-20 rounded-full mx-auto mb-3 bg-gradient-to-br from-primary-500 to-primary-700 dark:from-primary-600 dark:to-accent-500 flex items-center justify-center text-white text-xl font-bold shadow-md group-hover:scale-105 transition-transform">
-          {person.image ? (
-            <img
-              src={person.image}
-              srcSet={person.imageSrcSet || undefined}
-              sizes="80px"
-              alt={person.name}
-              loading="lazy"
-              decoding="async"
-              className="w-full h-full rounded-full object-cover"
-            />
-          ) : (
-            <span>{initials}</span>
-          )}
-        </div>
-
-        <h3 className="heading-3 text-sm font-semibold text-gray-900 dark:text-white line-clamp-1 group-hover:text-primary-600 dark:group-hover:text-accent-400 transition-colors">
-          {person.name}
-        </h3>
-
-        {person.title && (
-          <p className="text-xs text-muted line-clamp-1 mt-0.5">
-            {person.title}
-          </p>
-        )}
-
-        {departmentName && (
-          <p className="text-[11px] text-gray-500 dark:text-gray-400 line-clamp-1 mt-0.5">
-            {departmentName}
-          </p>
-        )}
-      </Link>
       <VisitPeriod
         startDate={person.visitStartDate}
         endDate={person.visitEndDate}
         locale={locale}
         label={ui.visitPeriod}
-        className="mt-2 text-xs text-muted"
+        className="mt-2 text-xs text-gray-500 dark:text-gray-400"
       />
-    </motion.div>
+    </motion.article>
   );
 }
 
@@ -301,22 +232,26 @@ export default function PeopleClient({
   pageData,
   graphNodes = [],
   graphLinks = [],
+  scholarCitationStatus = { unavailable: false, lastErrorStatus: null, retryAt: null },
   initialFilters = {},
 }) {
   const locale = useLocale();
   const ui = useMemo(() => getPeopleUi(locale), [locale]);
   // Persisted per history entry so browser Back/Forward restores the view.
   const [filters, setFilters] = usePeopleUrlState(initialFilters);
-  const { section, tab, subtype, query, view, sort } = filters;
+  const { section, tab, subtype, query, view, sort, team, teamDept, teamSort } =
+    filters;
   const deferredQuery = useDeferredValue(query);
 
   // The raw scroll offset is unreliable when the list, filters, or images
   // change size. Remember the card that was at the top of the viewport instead
   // and put that card back at the same spot when this history entry returns.
   const [scrollAnchor, , writeScrollAnchor] = usePageState("scrollAnchor", null);
+  const [page, setPage] = usePageState("peoplePage", 1);
   const initialScrollAnchor = useRef(scrollAnchor);
   const visibleAnchorRef = useRef(null);
   const activeTabRef = useRef(null);
+  const resultsRef = useRef(null);
 
   const captureVisibleAnchor = useCallback(() => {
     const anchor = getVisibleScrollAnchor();
@@ -443,8 +378,8 @@ export default function PeopleClient({
   const tabExternal = pageData?.tabExternal || ui.external;
   const tabAlumni = pageData?.tabAlumni || ui.alumni;
   const tabTeams = pageData?.tabTeams || pageData?.detailsTeams || ui.teams;
-  const cardsViewLabel = pageData?.cardsView || ui.cardsView;
-  const graphViewLabel = pageData?.graphView || ui.graphView;
+  const mode =
+    section === "teams" ? "teams" : view === "graph" ? "graph" : "people";
 
   const allPeopleFlat = useMemo(() => {
     const merged = [
@@ -481,16 +416,34 @@ export default function PeopleClient({
 
   const tabCounts = useMemo(() => countByTab(allPeopleFlat), [allPeopleFlat]);
 
+  const departmentCount = useMemo(() => {
+    const names = new Set();
+    const addName = (name) => {
+      if (typeof name === "string" && name.trim()) names.add(name.trim());
+    };
+    allPeopleFlat.forEach((person) => {
+      addName(person.departmentInfo?.name);
+      if (typeof person.department === "string") {
+        addName(person.department);
+      } else {
+        addName(person.department?.name);
+      }
+    });
+    teams.forEach((team) => addName(team.department?.name));
+    graphNodes.forEach((node) => addName(node.departmentName));
+    return names.size;
+  }, [allPeopleFlat, teams, graphNodes]);
+
   const tabOptions = useMemo(() => {
     const items = [
-      { id: "all", label: pageData?.tabAll || ui.all, config: getRoleConfig("all") },
-      { id: "researcher", label: tabResearchers, config: getRoleConfig("researcher") },
-      { id: "former", label: tabFormerResearchers, config: getRoleConfig("former") },
-      { id: "staff", label: tabStaff, config: getRoleConfig("staff") },
-      { id: "student", label: tabStudents, config: getRoleConfig("student") },
-      { id: "visiting", label: tabVisiting, config: getRoleConfig("visiting") },
-      { id: "external", label: tabExternal, config: getRoleConfig("external") },
-      { id: "alumni", label: tabAlumni, config: getRoleConfig("alumni") },
+      { id: "all", label: pageData?.tabAll || ui.all, config: getPersonRoleConfig("all") },
+      { id: "researcher", label: tabResearchers, config: getPersonRoleConfig("researcher") },
+      { id: "former", label: tabFormerResearchers, config: getPersonRoleConfig("former") },
+      { id: "staff", label: tabStaff, config: getPersonRoleConfig("staff") },
+      { id: "student", label: tabStudents, config: getPersonRoleConfig("student") },
+      { id: "visiting", label: tabVisiting, config: getPersonRoleConfig("visiting") },
+      { id: "external", label: tabExternal, config: getPersonRoleConfig("external") },
+      { id: "alumni", label: tabAlumni, config: getPersonRoleConfig("alumni") },
     ];
 
     return items
@@ -548,12 +501,18 @@ export default function PeopleClient({
     subtypeOptions.find((option) => option.value === subtype)?.label || "";
 
   const sortValues = getSortValues(tab);
-  const effectiveSort = isSortValid(tab, sort) ? sort : getDefaultSort(tab);
+  const tabSupportsCitationSort = sortValues.some((value) => isCitationSort(value));
+  const citationsAvailable = !scholarCitationStatus?.unavailable;
+  const effectiveSort = resolveSort(tab, sort, { citationsAvailable });
   const sortLabels = {
     "name-asc": ui.nameAsc,
     "name-desc": ui.nameDesc,
-    "most-citations": ui.citationsDesc,
-    "least-citations": ui.citationsAsc,
+    "most-citations": isSortAvailable("most-citations", citationsAvailable)
+      ? ui.citationsDesc
+      : ui.citationsDescUnavailable,
+    "least-citations": isSortAvailable("least-citations", citationsAvailable)
+      ? ui.citationsAsc
+      : ui.citationsAscUnavailable,
   };
 
   const displayedPeople = useMemo(
@@ -568,6 +527,26 @@ export default function PeopleClient({
       ),
     [allPeopleFlat, tab, subtype, deferredQuery, effectiveSort]
   );
+
+  const filterKey = `${section}|${tab}|${subtype}|${deferredQuery}|${effectiveSort}`;
+  const lastFilterKeyRef = useRef(filterKey);
+  useEffect(() => {
+    if (lastFilterKeyRef.current === filterKey) return;
+    lastFilterKeyRef.current = filterKey;
+    setPage(1);
+  }, [filterKey, setPage]);
+
+  const peoplePage = useMemo(
+    () => paginateItems(displayedPeople, page, PEOPLE_PAGE_SIZE),
+    [displayedPeople, page]
+  );
+  const pagedPeople = peoplePage.items;
+
+  useEffect(() => {
+    if (Number(page) !== peoplePage.page) {
+      setPage(peoplePage.page);
+    }
+  }, [page, peoplePage.page, setPage]);
 
   const matchesByTab = useMemo(
     () => getMatchesByTab(allPeopleFlat, deferredQuery),
@@ -587,24 +566,26 @@ export default function PeopleClient({
 
   const displayedTeams = useMemo(() => {
     if (section !== "teams") return [];
-    const terms = deferredQuery
-      .toLowerCase()
-      .normalize("NFD")
-      .replace(/[\u0300-\u036f]/g, "")
-      .split(/\s+/)
-      .filter(Boolean);
-    if (!terms.length) return teams;
-
-    return teams.filter((t) => {
-      const memberNames = (t.members || []).map((m) => m.person?.name || m.name || "").join(" ");
-      const projectTitles = (t.projects || []).map((p) => p.title || "").join(" ");
-      const deptName = t.department?.name || "";
-      const haystack = normalizeSearchText([t.name, t.description, deptName, memberNames, projectTitles].join(" "));
-      return terms.every((term) => haystack.includes(term));
+    return filterTeams(teams, {
+      query: deferredQuery,
+      department: teamDept,
+      sort: teamSort,
+      locale,
     });
-  }, [teams, section, deferredQuery]);
+  }, [teams, section, deferredQuery, teamDept, teamSort, locale]);
+
+  const teamDepartments = useMemo(
+    () => getTeamDepartmentFacets(teams, locale),
+    [teams, locale]
+  );
+  const effectiveTeamSort = teamSort || DEFAULT_TEAM_SORT;
 
   const isSearching = deferredQuery.trim().length > 0;
+  const visibleTabOptions = tabOptions.filter((option) => {
+    if (option.id === "all" || option.id === tab) return true;
+    const count = isSearching ? matchesByTab[option.id] || 0 : option.count;
+    return count > 0;
+  });
   const activeTabPlural = tab === "all" ? ui.people : activeTabLabel.toLowerCase();
 
   const resultSummary = isSearching
@@ -614,13 +595,17 @@ export default function PeopleClient({
         tab: activeTabLabel,
       })
     : subtype
-      ? formatUi(ui.showingCategory, {
-          count: displayedPeople.length,
+      ? formatUi(ui.showingCategoryRange, {
+          start: peoplePage.start,
+          end: peoplePage.end,
+          total: displayedPeople.length,
           category: selectedSubtypeLabel,
           label: activeTabPlural,
         })
-      : formatUi(ui.showing, {
-          count: displayedPeople.length,
+      : formatUi(ui.showingRange, {
+          start: peoplePage.start,
+          end: peoplePage.end,
+          total: displayedPeople.length,
           label: activeTabPlural,
         });
 
@@ -635,6 +620,8 @@ export default function PeopleClient({
 
   const hasPeopleFilters =
     tab !== "all" || Boolean(subtype) || query.trim().length > 0;
+  const hasTeamFilters =
+    query.trim().length > 0 || Boolean(teamDept) || Boolean(teamSort);
 
   const searchPlaceholder =
     section === "teams"
@@ -650,13 +637,23 @@ export default function PeopleClient({
         ? ui.searchAll
         : formatUi(ui.searchIn, { tab: activeTabLabel });
 
-  const handleSectionChange = (nextSection) => {
-    if (nextSection === section) return;
-    setFilters({ section: nextSection, query: "" }, { push: true });
-  };
-
-  const handleViewMode = (nextView) => {
-    if (nextView === view) return;
+  const handleModeChange = (nextMode) => {
+    if (nextMode === mode) return;
+    if (nextMode === "teams") {
+      setFilters(
+        { section: "teams", view: "cards", query: "" },
+        { push: true }
+      );
+      return;
+    }
+    const nextView = nextMode === "graph" ? "graph" : "cards";
+    if (section === "teams") {
+      setFilters(
+        { section: "people", view: nextView, query: "" },
+        { push: true }
+      );
+      return;
+    }
     setFilters({ view: nextView }, { push: true });
   };
 
@@ -673,297 +670,413 @@ export default function PeopleClient({
     setFilters({ subtype: nextSubtype }, { push: true });
   };
 
+  const handleSearchValueChange = (value) => {
+    setFilters({ query: value }, { push: false, debounce: 250 });
+  };
+
   const handleQueryChange = (event) => {
-    setFilters({ query: event.target.value }, { push: false, debounce: 250 });
+    handleSearchValueChange(event.target.value);
   };
 
   const handleSortChange = (event) => {
     setFilters({ sort: event.target.value }, { push: false });
   };
 
+  const handleTeamDepartmentChange = (event) => {
+    setFilters({ teamDept: event.target.value, team: "" }, { push: true });
+  };
+
+  const handleTeamSortChange = (event) => {
+    setFilters({ teamSort: event.target.value }, { push: false });
+  };
+
+  const handleToggleTeam = (teamKey) => {
+    setFilters({ team: team === teamKey ? "" : teamKey }, { push: false });
+  };
+
+  useEffect(() => {
+    if (section !== "teams" || !team) return;
+    if (displayedTeams.some((item) => getTeamKey(item) === team)) return;
+    setFilters({ team: "" }, { push: false });
+  }, [section, team, displayedTeams, setFilters]);
+
   const clearFilters = () => {
+    if (section === "teams") {
+      setFilters({ query: "", teamDept: "", teamSort: "" }, { push: true });
+      return;
+    }
     setFilters(
       { tab: "all", subtype: "", query: "", sort: getDefaultSort("all") },
       { push: true }
     );
   };
 
-  const handleTabKeyDown = (event, index) => {
-    const keys = ["ArrowRight", "ArrowLeft", "Home", "End"];
-    if (!keys.includes(event.key)) return;
-
-    const tabs = event.currentTarget.parentElement?.querySelectorAll('[role="tab"]');
-    if (!tabs?.length) return;
-
-    let nextIndex = index;
-    if (event.key === "ArrowRight") nextIndex = (index + 1) % tabs.length;
-    if (event.key === "ArrowLeft") nextIndex = (index - 1 + tabs.length) % tabs.length;
-    if (event.key === "Home") nextIndex = 0;
-    if (event.key === "End") nextIndex = tabs.length - 1;
-
-    event.preventDefault();
-    tabs[nextIndex]?.focus();
-    tabs[nextIndex]?.click();
+  const handlePageChange = (nextPage) => {
+    setPage(nextPage);
+    requestAnimationFrame(() => {
+      const target = resultsRef.current;
+      if (!target) return;
+      const reduceMotion =
+        typeof window !== "undefined" &&
+        window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+      target.scrollIntoView({
+        behavior: reduceMotion ? "auto" : "smooth",
+        block: "start",
+      });
+    });
   };
 
+  const isGraphMode = mode === "graph";
+
   return (
-    <div className="page-container py-12">
-      <div className="content-wrapper content-padding">
-        <motion.div
-          className="page-header text-center mb-8"
-          initial={{ opacity: 0, y: -20 }}
+    <div
+      className={
+        isGraphMode
+          ? "mx-auto w-full max-w-[1600px] px-4 py-6 sm:px-6 sm:py-8 lg:px-8"
+          : "page-container py-6 sm:py-8"
+      }
+    >
+      <div
+        className={
+          isGraphMode
+            ? "content-wrapper p-4 sm:p-6 lg:p-8"
+            : "content-wrapper content-padding"
+        }
+      >
+        <motion.header
+          className="mb-5 flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between"
+          initial={false}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5 }}
+          transition={{ duration: 0.3 }}
         >
-          <h1 className="page-header-title">{title}</h1>
-          <p className="page-header-subtitle">{subtitle}</p>
-          <div className="mt-8 flex flex-col sm:flex-row items-center justify-center gap-3">
-            {/* Sub-option switcher: People vs Teams */}
-            <div
-              className="inline-flex rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-100/80 dark:bg-gray-900/60 p-1 shadow-inner"
-              role="group"
-              aria-label={ui.sectionSwitcher}
+          <div className="min-w-0">
+            <h1 className="text-3xl font-bold tracking-tight text-primary-600 dark:text-accent-400 sm:text-4xl">
+              {title}
+            </h1>
+            <p className="mt-2 max-w-3xl text-sm leading-relaxed text-gray-600 dark:text-gray-300 sm:text-base">
+              {subtitle}
+            </p>
+            <ul
+              className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-gray-500 dark:text-gray-400"
+              aria-label={ui.statsLabel}
             >
-              <button
-                onClick={() => handleSectionChange("people")}
-                aria-pressed={section === "people"}
-                className={`flex items-center gap-2 px-5 py-2 text-sm font-semibold rounded-lg transition-all duration-200 ${
-                  section === "people"
-                    ? "bg-white dark:bg-gray-800 text-primary-600 dark:text-primary-400 shadow-sm"
-                    : "text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white"
-                }`}
-              >
-                <FaUserTie className="w-3.5 h-3.5" />
-                <span>{pageData?.detailsPeople || ui.peopleSection}</span>
-                <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${
-                  section === "people"
-                    ? "bg-primary-50 dark:bg-primary-900/30 text-primary-700 dark:text-primary-300"
-                    : "bg-gray-200/70 dark:bg-gray-800 text-gray-500 dark:text-gray-400"
-                }`}>
+              <li>
+                <span className="font-semibold text-gray-800 dark:text-gray-100">
                   {allPeopleFlat.length}
-                </span>
-              </button>
-              <button
-                onClick={() => handleSectionChange("teams")}
-                aria-pressed={section === "teams"}
-                className={`flex items-center gap-2 px-5 py-2 text-sm font-semibold rounded-lg transition-all duration-200 ${
-                  section === "teams"
-                    ? "bg-white dark:bg-gray-800 text-primary-600 dark:text-primary-400 shadow-sm"
-                    : "text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white"
-                }`}
-              >
-                <FaUsers className="w-3.5 h-3.5" />
-                <span>{tabTeams}</span>
-                <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${
-                  section === "teams"
-                    ? "bg-primary-50 dark:bg-primary-900/30 text-primary-700 dark:text-primary-300"
-                    : "bg-gray-200/70 dark:bg-gray-800 text-gray-500 dark:text-gray-400"
-                }`}>
+                </span>{" "}
+                {ui.statPeople}
+              </li>
+              <li>
+                <span className="font-semibold text-gray-800 dark:text-gray-100">
                   {teams.length}
-                </span>
-              </button>
-            </div>
-
-            {/* View Mode switcher: Cards vs Graph (applicable to People section) */}
-            {section === "people" && (
-              <div
-                className="inline-flex rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-900/50 p-1"
-                role="group"
-                aria-label={ui.viewSwitcher}
-              >
-                <button
-                  onClick={() => handleViewMode("cards")}
-                  aria-pressed={view === "cards"}
-                  className={`px-4 py-2 text-sm font-medium rounded-lg transition-colors ${
-                    view === "cards"
-                      ? "bg-white dark:bg-gray-800 text-gray-900 dark:text-white shadow-sm"
-                      : "text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200"
-                  }`}
-                >
-                  {cardsViewLabel}
-                </button>
-                <button
-                  onClick={() => handleViewMode("graph")}
-                  aria-pressed={view === "graph"}
-                  className={`px-4 py-2 text-sm font-medium rounded-lg transition-colors ${
-                    view === "graph"
-                      ? "bg-white dark:bg-gray-800 text-gray-900 dark:text-white shadow-sm"
-                      : "text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200"
-                  }`}
-                >
-                  {graphViewLabel}
-                </button>
-              </div>
-            )}
+                </span>{" "}
+                {ui.statTeams}
+              </li>
+              {departmentCount > 0 && (
+                <li>
+                  <span className="font-semibold text-gray-800 dark:text-gray-100">
+                    {departmentCount}
+                  </span>{" "}
+                  {ui.statDepartments}
+                </li>
+              )}
+            </ul>
           </div>
-        </motion.div>
 
-        {/* Primary role tabs: one filter axis, counts always match the list. */}
-        {section === "people" && (
-          <motion.div
-            className="mb-5"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ delay: 0.2 }}
+          <div
+            className="inline-flex w-full shrink-0 rounded-xl border border-gray-200 bg-gray-100/80 p-1 shadow-inner dark:border-gray-800 dark:bg-gray-900/60 sm:w-auto"
+            role="group"
+            aria-label={ui.workspaceModes}
           >
-            <div
-              className="flex w-full items-center gap-1 overflow-x-auto rounded-xl border border-gray-200 bg-gray-100/80 p-1 shadow-inner dark:border-gray-800 dark:bg-gray-900/60"
-              role="tablist"
-              aria-label={ui.peopleTabs}
-            >
-              {tabOptions.map((option, index) => {
-                const isActive = tab === option.id;
-                const Icon = option.config.icon;
-                const badgeCount = isSearching
-                  ? option.id === tab
-                    ? displayedPeople.length
-                    : matchesByTab[option.id] || 0
-                  : option.count;
-
-                return (
-                  <button
-                    key={option.id}
-                    type="button"
-                    role="tab"
-                    ref={isActive ? activeTabRef : undefined}
-                    aria-selected={isActive}
-                    tabIndex={isActive ? 0 : -1}
-                    onClick={() => handleTabChange(option.id)}
-                    onKeyDown={(event) => handleTabKeyDown(event, index)}
-                    className={`flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-gray-900 ${
-                      isActive
-                        ? "bg-white text-gray-900 shadow-sm dark:bg-gray-800 dark:text-white"
-                        : "text-gray-600 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white"
-                    }`}
-                  >
-                    {Icon && (
-                      <Icon
-                        className={`h-3.5 w-3.5 ${
-                          isActive ? "text-primary-600 dark:text-primary-400" : ""
-                        }`}
-                      />
-                    )}
-                    <span>{option.label}</span>
+            {[
+              {
+                id: "people",
+                label: pageData?.detailsPeople || ui.peopleSection,
+                icon: FaUserTie,
+                count: allPeopleFlat.length,
+              },
+              { id: "teams", label: tabTeams, icon: FaUsers, count: teams.length },
+              { id: "graph", label: ui.graphMode, icon: FaProjectDiagram },
+            ].map((item) => {
+              const Icon = item.icon;
+              const isActive = mode === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => handleModeChange(item.id)}
+                  aria-pressed={isActive}
+                  className={`flex min-w-0 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-2 text-xs font-semibold transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-gray-900 sm:flex-none sm:gap-2 sm:px-4 sm:text-sm ${
+                    isActive
+                      ? "bg-white text-primary-600 shadow-sm dark:bg-gray-800 dark:text-primary-400"
+                      : "text-gray-600 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white"
+                  }`}
+                >
+                  <Icon className="hidden h-3.5 w-3.5 shrink-0 sm:block" aria-hidden="true" />
+                  <span className="truncate">{item.label}</span>
+                  {item.count !== undefined && (
                     <span
-                      className={`rounded-full px-1.5 py-0.5 text-xs font-semibold ${
+                      className={`rounded-full px-1.5 py-0.5 text-[11px] font-medium sm:px-2 sm:text-xs ${
                         isActive
                           ? "bg-primary-50 text-primary-700 dark:bg-primary-900/30 dark:text-primary-300"
-                          : "bg-gray-200/70 text-gray-500 dark:bg-gray-800 dark:text-gray-400"
+                          : "bg-gray-200/70 text-gray-700 dark:bg-gray-800 dark:text-gray-300"
                       }`}
                     >
-                      {badgeCount}
+                      {item.count}
                     </span>
-                  </button>
-                );
-              })}
-            </div>
-          </motion.div>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        </motion.header>
+
+        {section === "people" && !citationsAvailable && (
+          <div
+            role="status"
+            className="mb-5 flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-800/70 dark:bg-amber-950/30 dark:text-amber-200"
+          >
+            <FaExclamationTriangle
+              className="mt-0.5 h-4 w-4 shrink-0"
+              aria-hidden="true"
+            />
+            <p>
+              {ui.citationsUnavailable}
+              {view === "cards" && tabSupportsCitationSort
+                ? ` ${ui.citationsSortFallback}`
+                : ""}
+            </p>
+          </div>
         )}
 
-        {/* Search bar */}
-        <motion.div
-          className="max-w-2xl mx-auto mb-6"
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.2 }}
-        >
-          <div className="relative">
-            <FaSearch className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
-            <input
-              type="search"
-              placeholder={searchPlaceholder}
-              value={query}
-              onChange={handleQueryChange}
-              onBlur={(event) =>
-                setFilters({ query: event.target.value }, { push: false })
-              }
-              className="input pl-11 pr-10 text-center md:text-left [&::-webkit-search-cancel-button]:hidden"
-              aria-label={searchAriaLabel}
-            />
-            {query && (
-              <button
-                onClick={() => setFilters({ query: "" }, { push: false })}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 transition-colors"
-                aria-label={ui.clearSearch}
+        {/* Sticky workspace toolbar: primary filters stay reachable on long lists. */}
+        {!isGraphMode && (
+          <div className="sticky top-16 z-30 -mx-6 mb-5 border-b border-gray-100 bg-white/95 px-6 py-3 backdrop-blur-sm dark:border-gray-800 dark:bg-gray-900/95 sm:-mx-8 sm:px-8 lg:-mx-10 lg:px-10">
+            {section === "people" && (
+              <TabList
+                label={ui.peopleTabs}
+                className="flex w-full flex-nowrap items-center justify-start gap-1 overflow-x-auto rounded-xl border border-gray-200 bg-gray-100/80 p-1 shadow-inner [scrollbar-width:none] dark:border-gray-800 dark:bg-gray-900/60 sm:flex-wrap sm:overflow-visible [&::-webkit-scrollbar]:hidden"
               >
-                <FaTimes className="w-4 h-4" />
-              </button>
-            )}
-          </div>
-        </motion.div>
+                {visibleTabOptions.map((option) => {
+                  const isActive = tab === option.id;
+                  const badgeCount = isSearching
+                    ? option.id === tab
+                      ? displayedPeople.length
+                      : matchesByTab[option.id] || 0
+                    : option.count;
 
+                  return (
+                    <TabButton
+                      key={option.id}
+                      ref={isActive ? activeTabRef : undefined}
+                      variant="segmented"
+                      active={isActive}
+                      onSelect={handleTabChange}
+                      value={option.id}
+                      idPrefix="people"
+                      panelId="people-tabpanel"
+                      label={option.label}
+                      count={badgeCount}
+                      showCountWhenZero={true}
+                    />
+                  );
+                })}
+              </TabList>
+            )}
+
+            <div
+              className={`flex flex-col gap-2 sm:flex-row sm:items-center ${
+                section === "people" ? "mt-2.5" : ""
+              }`}
+            >
+              <div className="relative min-w-0 flex-1">
+                <FaSearch
+                  className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-gray-400"
+                  aria-hidden="true"
+                />
+                <input
+                  type="search"
+                  placeholder={searchPlaceholder}
+                  value={query}
+                  onChange={handleQueryChange}
+                  onBlur={(event) =>
+                    setFilters({ query: event.target.value }, { push: false })
+                  }
+                  className="input py-2.5 pl-11 pr-10 text-left [&::-webkit-search-cancel-button]:hidden"
+                  aria-label={searchAriaLabel}
+                />
+                {query && (
+                  <button
+                    type="button"
+                    onClick={() => setFilters({ query: "" }, { push: false })}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 transition-colors hover:text-gray-600 dark:hover:text-gray-300"
+                    aria-label={ui.clearSearch}
+                  >
+                    <FaTimes className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                )}
+              </div>
+
+              <div className="flex w-full items-center gap-2 sm:w-auto sm:shrink-0">
+                {section === "teams" && (
+                  <>
+                    <div className="relative min-w-0 flex-1 sm:w-52 sm:flex-none">
+                      <label htmlFor="team-department" className="sr-only">
+                        {ui.departmentFilter}
+                      </label>
+                      <FaBuilding
+                        className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-primary-600 dark:text-accent-400"
+                        aria-hidden="true"
+                      />
+                      <select
+                        id="team-department"
+                        value={teamDept}
+                        onChange={handleTeamDepartmentChange}
+                        className="input w-full cursor-pointer bg-white py-2.5 pl-9 pr-3 text-sm dark:bg-gray-800 sm:w-52"
+                      >
+                        <option value="">
+                          {ui.allDepartments} ({teams.length})
+                        </option>
+                        {teamDepartments.map((department) => (
+                          <option key={department.value} value={department.value}>
+                            {department.label} ({department.count})
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div className="relative min-w-0 flex-1 sm:w-52 sm:flex-none">
+                      <label htmlFor="team-sort" className="sr-only">
+                        {ui.sortBy}
+                      </label>
+                      <FaSortAmountDown
+                        className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-primary-600 dark:text-accent-400"
+                        aria-hidden="true"
+                      />
+                      <select
+                        id="team-sort"
+                        value={effectiveTeamSort}
+                        onChange={handleTeamSortChange}
+                        className="input w-full cursor-pointer bg-white py-2.5 pl-9 pr-3 text-sm dark:bg-gray-800 sm:w-52"
+                      >
+                        <option value="name-asc">{ui.nameAsc}</option>
+                        <option value="name-desc">{ui.nameDesc}</option>
+                        <option value="members-desc">
+                          {ui.teamSortMembersDesc}
+                        </option>
+                        <option value="projects-desc">
+                          {ui.teamSortProjectsDesc}
+                        </option>
+                      </select>
+                    </div>
+                  </>
+                )}
+
+                {section === "people" && view === "cards" && sortValues.length > 1 && (
+                  <div className="relative flex-1 sm:flex-none">
+                    <label htmlFor="people-sort" className="sr-only">
+                      {ui.sortBy}
+                    </label>
+                    <FaSortAmountDown
+                      className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-primary-600 dark:text-accent-400"
+                      aria-hidden="true"
+                    />
+                    <select
+                      id="people-sort"
+                      value={effectiveSort}
+                      onChange={handleSortChange}
+                      className="input w-full cursor-pointer bg-white py-2.5 pl-9 pr-8 text-sm dark:bg-gray-800 sm:w-auto"
+                    >
+                      {sortValues.map((value) => (
+                        <option
+                          key={value}
+                          value={value}
+                          disabled={!isSortAvailable(value, citationsAvailable)}
+                        >
+                          {sortLabels[value]}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+
+        <div
+          role="tabpanel"
+          id="people-tabpanel"
+          aria-labelledby={section === "people" ? `people-tab-${tab}` : undefined}
+        >
         {/* ─── TEAMS SECTION ─── */}
         {section === "teams" && (
           <>
-            {deferredQuery && (
-              <motion.p className="text-center text-muted text-sm mb-6" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
-                Found {displayedTeams.length} team{displayedTeams.length !== 1 ? "s" : ""} for &quot;{deferredQuery}&quot;
-              </motion.p>
-            )}
-
-            <AnimatePresence mode="wait">
-              {displayedTeams.length === 0 ? (
-                <motion.div
-                  key="empty-teams"
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  exit={{ opacity: 0 }}
+            <motion.div
+              ref={resultsRef}
+              className="mb-4 flex scroll-mt-44 flex-wrap items-center justify-between gap-2"
+              initial={false}
+              animate={{ opacity: 1 }}
+              transition={{ delay: 0.2 }}
+            >
+              <p className="text-sm text-muted" aria-live="polite">
+                {displayedTeams.length === teams.length
+                  ? formatUi(ui.teamsSummaryAll, { count: teams.length })
+                  : formatUi(ui.teamsSummary, {
+                      shown: displayedTeams.length,
+                      total: teams.length,
+                    })}
+              </p>
+              {hasTeamFilters && (
+                <button
+                  type="button"
+                  onClick={clearFilters}
+                  className="text-xs font-medium text-primary-600 underline hover:text-primary-700 dark:text-primary-400 dark:hover:text-primary-300"
                 >
-                  <div className="text-center py-16">
-                    <p className="text-gray-600 dark:text-gray-400 mb-4">
-                      {deferredQuery
-                        ? `No teams found matching "${deferredQuery}"`
-                        : "No teams available."}
-                    </p>
-                    {deferredQuery && (
-                      <button
-                        onClick={() => setFilters({ query: "" }, { push: false })}
-                        className="text-sm font-medium text-primary-600 hover:text-primary-700 dark:text-primary-400 underline"
-                      >
-                        {ui.clearSearch}
-                      </button>
-                    )}
-                  </div>
-                </motion.div>
-              ) : (
-                <motion.div
-                  key="teams"
-                  className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"
-                  variants={containerVariants}
-                  custom={displayedTeams.length}
-                  initial="hidden"
-                  animate="show"
-                  exit={{ opacity: 0 }}
-                >
-                  {displayedTeams.map((team, idx) => (
-                    <TeamCard
-                      key={team.slug || team.id || idx}
-                      team={team}
-                      scrollKey={team.slug || team.id}
-                      staffLookup={staffLookup}
-                      t={(k) => {
-                        if (k === 'lead') return 'Team Lead';
-                        if (k === 'members') return 'Members';
-                        if (k === 'projects') return 'Projects';
-                        return k;
-                      }}
-                    />
-                  ))}
-                </motion.div>
+                  {ui.clearAllFilters}
+                </button>
               )}
-            </AnimatePresence>
+            </motion.div>
+
+            {displayedTeams.length === 0 ? (
+              <EmptyState className="py-16">
+                <p className="mb-4 text-gray-600 dark:text-gray-400">
+                  {deferredQuery
+                    ? formatUi(ui.noTeamsMatch, { query: deferredQuery })
+                    : hasTeamFilters
+                      ? ui.noTeamsMatchFilters
+                      : ui.noTeamsAvailable}
+                </p>
+                {hasTeamFilters && (
+                  <button
+                    type="button"
+                    onClick={clearFilters}
+                    className="text-sm font-medium text-primary-600 underline hover:text-primary-700 dark:text-primary-400"
+                  >
+                    {ui.clearAllFilters}
+                  </button>
+                )}
+              </EmptyState>
+            ) : (
+              <TeamDirectory
+                teams={displayedTeams}
+                expandedTeamKey={team}
+                onToggleTeam={handleToggleTeam}
+                staffLookup={staffLookup}
+                ui={ui}
+              />
+            )}
           </>
         )}
 
         {/* ─── PEOPLE SECTION ─── */}
         {section === "people" && (
           <>
-            {showSubtypeRow && (
+            {view === "cards" && showSubtypeRow && (
               <motion.div
-                className="mb-6 flex flex-nowrap items-center gap-2 overflow-x-auto pb-1 sm:flex-wrap sm:justify-center"
+                className="mb-4 flex flex-wrap items-center justify-start gap-2 pb-1"
                 role="group"
                 aria-label={ui.category}
-                initial={{ opacity: 0, y: -6 }}
+                initial={false}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.2 }}
               >
@@ -1000,112 +1113,74 @@ export default function PeopleClient({
 
             {view === "cards" && displayedPeople.length > 0 && (
               <motion.div
-                className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
-                initial={{ opacity: 0 }}
+                ref={resultsRef}
+                className="mb-5 flex scroll-mt-44 flex-wrap items-center justify-between gap-2"
+                initial={false}
                 animate={{ opacity: 1 }}
                 transition={{ delay: 0.3 }}
               >
                 <p className="text-sm text-muted" aria-live="polite">
                   {resultSummary}
                 </p>
-
-                <div className="flex flex-wrap items-center gap-3">
-                  {hasPeopleFilters && (
-                    <button
-                      type="button"
-                      onClick={clearFilters}
-                      className="text-xs font-medium text-primary-600 underline hover:text-primary-700 dark:text-primary-400 dark:hover:text-primary-300"
-                    >
-                      {ui.clearAllFilters}
-                    </button>
-                  )}
-
-                  {sortValues.length > 1 && (
-                    <div className="flex items-center gap-2">
-                      <label htmlFor="people-sort" className="text-sm font-medium text-muted">
-                        {ui.sortBy}
-                      </label>
-                      <div className="relative">
-                        <FaSortAmountDown className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-primary-600 dark:text-accent-400" />
-                        <select
-                          id="people-sort"
-                          value={effectiveSort}
-                          onChange={handleSortChange}
-                          className="input w-auto cursor-pointer bg-white py-2 pl-9 pr-8 text-sm dark:bg-gray-800"
-                        >
-                          {sortValues.map((value) => (
-                            <option key={value} value={value}>
-                              {sortLabels[value]}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-                    </div>
-                  )}
-                </div>
+                {hasPeopleFilters && (
+                  <button
+                    type="button"
+                    onClick={clearFilters}
+                    className="text-xs font-medium text-primary-600 underline hover:text-primary-700 dark:text-primary-400 dark:hover:text-primary-300"
+                  >
+                    {ui.clearAllFilters}
+                  </button>
+                )}
               </motion.div>
             )}
 
             {view === "cards" && (
-              <AnimatePresence mode="wait">
-                {displayedPeople.length === 0 ? (
-                  <motion.div
-                    key="empty"
-                    initial={{ opacity: 0 }}
-                    animate={{ opacity: 1 }}
-                    exit={{ opacity: 0 }}
-                  >
-                    <div className="text-center py-16">
-                      <p
-                        className="text-gray-600 dark:text-gray-400 mb-4"
-                        role="status"
-                        aria-live="polite"
-                      >
-                        {emptyPeopleMessage}
-                      </p>
+              displayedPeople.length === 0 ? (
+                <EmptyState className="py-16" role="status">
+                  <p className="mb-4 text-gray-600 dark:text-gray-400" aria-live="polite">
+                    {emptyPeopleMessage}
+                  </p>
 
-                      {isSearching && otherTabMatches.length > 0 && (
-                        <div className="mb-4">
-                          <p className="mb-2 text-sm text-muted">{ui.matchesInOtherTabs}</p>
-                          <div className="flex flex-wrap justify-center gap-2">
-                            {otherTabMatches.map((option) => (
-                              <button
-                                key={option.id}
-                                type="button"
-                                onClick={() => handleTabChange(option.id)}
-                                className="rounded-full border border-gray-200 bg-white px-3 py-1.5 text-sm font-medium text-primary-700 hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-primary-300 dark:hover:bg-gray-700"
-                              >
-                                {formatUi(ui.matchesIn, {
-                                  count: matchesByTab[option.id],
-                                  tab: option.label,
-                                })}
-                              </button>
-                            ))}
-                          </div>
-                        </div>
-                      )}
-
-                      {hasPeopleFilters && (
-                        <button
-                          onClick={clearFilters}
-                          className="text-sm font-medium text-primary-600 hover:text-primary-700 dark:text-primary-400 underline"
-                        >
-                          {ui.clearAllFilters}
-                        </button>
-                      )}
+                  {isSearching && otherTabMatches.length > 0 && (
+                    <div className="mb-4">
+                      <p className="mb-2 text-sm text-muted">{ui.matchesInOtherTabs}</p>
+                      <div className="flex flex-wrap justify-center gap-2">
+                        {otherTabMatches.map((option) => (
+                          <button
+                            key={option.id}
+                            type="button"
+                            onClick={() => handleTabChange(option.id)}
+                            className="rounded-full border border-gray-200 bg-white px-3 py-1.5 text-sm font-medium text-primary-700 hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-primary-300 dark:hover:bg-gray-700"
+                          >
+                            {formatUi(ui.matchesIn, {
+                              count: matchesByTab[option.id],
+                              tab: option.label,
+                            })}
+                          </button>
+                        ))}
+                      </div>
                     </div>
-                  </motion.div>
-                ) : (
+                  )}
+
+                  {hasPeopleFilters && (
+                    <button
+                      onClick={clearFilters}
+                      className="text-sm font-medium text-primary-600 underline hover:text-primary-700 dark:text-primary-400"
+                    >
+                      {ui.clearAllFilters}
+                    </button>
+                  )}
+                </EmptyState>
+              ) : (
+                <>
                   <motion.div
-                    key={`${tab}-${subtype}-${effectiveSort}`}
-                    className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4"
+                    className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
                     variants={containerVariants}
-                    custom={displayedPeople.length}
-                    initial="hidden"
+                    custom={pagedPeople.length}
+                    initial={false}
                     animate="show"
-                    exit={{ opacity: 0 }}
                   >
-                    {displayedPeople.map((person) => (
+                    {pagedPeople.map((person) => (
                       <PersonCard
                         key={getPersonKey(person)}
                         person={person}
@@ -1116,32 +1191,49 @@ export default function PeopleClient({
                       />
                     ))}
                   </motion.div>
-                )}
-              </AnimatePresence>
+
+                  <Pagination
+                    page={peoplePage.page}
+                    totalPages={peoplePage.totalPages}
+                    onChange={handlePageChange}
+                    labels={{
+                      navigation: ui.pagination,
+                      previous: ui.previous,
+                      next: ui.next,
+                      page: ui.page,
+                      currentPage: ui.currentPage,
+                    }}
+                    className="mt-10"
+                  />
+                </>
+              )
             )}
           </>
         )}
 
         {section === "people" && view === "graph" && (
-          <motion.div
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0 }}
-            className="w-full h-[75vh] min-h-[600px] rounded-2xl overflow-hidden shadow-xl border border-gray-200 dark:border-gray-800 relative bg-[#0b0f17]"
-          >
-            <PeopleGraphClient
-              nodes={graphNodes}
-              links={graphLinks}
-              activeTab={tab}
-              activeSubtype={subtype}
-              filterQuery={deferredQuery}
-              formerIds={formerResearchIds}
-              ui={ui}
-              locale={locale}
-              onClearFilters={clearFilters}
-            />
-          </motion.div>
+          <PeopleGraphClient
+            nodes={graphNodes}
+            links={graphLinks}
+            activeTab={tab}
+            activeSubtype={subtype}
+            filterQuery={deferredQuery}
+            query={query}
+            formerIds={formerResearchIds}
+            ui={ui}
+            locale={locale}
+            tabOptions={tabOptions}
+            subtypeOptions={subtypeOptions}
+            showSubtypeFilters={showSubtypeRow}
+            searchPlaceholder={searchPlaceholder}
+            searchAriaLabel={searchAriaLabel}
+            onTabChange={handleTabChange}
+            onSubtypeChange={handleSubtypeChange}
+            onQueryChange={handleSearchValueChange}
+            onClearFilters={clearFilters}
+          />
         )}
+        </div>
       </div>
     </div>
   );

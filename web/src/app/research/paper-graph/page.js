@@ -1,8 +1,9 @@
-import { canonical } from "@/lib/metadata";
-export const metadata = {
+import { pageMetadata } from "@/lib/metadata";
+export const metadata = pageMetadata({
   title: "ICIA – Research Graph",
-  alternates: canonical('/research/paper-graph'),
-};
+  description: "Explore AIRi research publications and their thematic connections in an interactive graph.",
+  path: '/research/paper-graph',
+});
 
 import {
   getGraphMacros,
@@ -130,11 +131,11 @@ export default async function PaperGraphPage() {
 
   if (macroList.length === 0) {
     return (
-      <main className="min-h-screen flex items-center justify-center" style={{ background: "#03070f" }}>
+      <div className="min-h-screen flex items-center justify-center" style={{ background: "#03070f" }}>
         <div className="font-mono text-amber-500/40 text-sm">
           Graph not initialized yet. Please check back later. Greatness awaits...
         </div>
-      </main>
+      </div>
     );
   }
 

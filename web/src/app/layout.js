@@ -1,15 +1,15 @@
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
-import { cookies } from "next/headers";
 import ThemeProvider from "@/components/ThemeProvider";
 import RouteShell from "@/components/RouteShell";
 import PreviewBanner from "@/components/PreviewBanner";
 import { JsonLd, organizationJsonLd, websiteJsonLd } from "@/lib/jsonld";
 import { getGlobal } from "@/lib/strapi";
-import { SITE_ORIGIN } from "@/lib/metadata";
+import { SITE_ORIGIN } from "@/lib/site";
 import { LocaleProvider } from "@/context/LocaleContext";
 import Script from "next/script";
 import { DARK_THEME, LIGHT_THEME, THEME_KEY } from "@/lib/theme";
+import { getLocale } from "@/lib/locale";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -22,8 +22,7 @@ const geistMono = Geist_Mono({
 });
 
 export async function generateMetadata() {
-  const cookieStore = await cookies();
-  const locale = cookieStore.get('NEXT_LOCALE')?.value || 'en';
+  const locale = await getLocale();
   const globalData = await getGlobal(locale);
 
   const title = globalData?.siteName || "AIRi @ UTCN";
@@ -76,8 +75,7 @@ export const dynamic = "force-dynamic";
 export const fetchCache = "default-cache";
 
 export default async function RootLayout({ children }) {
-  const cookieStore = await cookies();
-  const locale = cookieStore.get('NEXT_LOCALE')?.value || 'en';
+  const locale = await getLocale();
 
   // Fetch Strapi global data for navbar, footer, metadata
   const globalData = await getGlobal(locale);

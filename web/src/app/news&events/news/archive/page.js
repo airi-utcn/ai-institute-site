@@ -1,18 +1,17 @@
-import { canonical } from "@/lib/metadata";
-export const metadata = {
+import { pageMetadata } from "@/lib/metadata";
+export const metadata = pageMetadata({
   title: "News Archive",
   description: "Browse older news and announcements from AIRi.",
-  alternates: canonical('/news&events/news/archive'),
-};
+  path: '/news&events/news/archive',
+});
 
 import ArchiveClient from "./ArchiveClient";
 import { getNewsArticles, transformNewsData, getSingleType } from "@/lib/strapi";
 
-import { cookies } from "next/headers";
+import { getLocale } from "@/lib/locale";
 
 export default async function ArchivePage() {
-  const cookieStore = await cookies();
-  const locale = cookieStore.get("NEXT_LOCALE")?.value || "en";
+  const locale = await getLocale();
   const pageData = await getSingleType("news-page", locale);
   const news = await getNewsArticles({ filters: { category: { $ne: "award" } } });
   const newsItems = transformNewsData(news);

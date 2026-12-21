@@ -1,19 +1,19 @@
 "use client";
 
-import Link from "next/link";
-import { FaCrown, FaUsers, FaUniversity, FaEnvelope, FaMapMarkerAlt, FaExternalLinkAlt } from "react-icons/fa";
+import { FaCrown, FaUsers, FaUniversity, FaEnvelope, FaMapMarkerAlt } from "react-icons/fa";
+import PersonAvatar from "@/components/shared/PersonAvatar";
+import { StretchedLink } from "@/components/shared/StretchedLink";
 
 /**
  * Featured Hero Card for the primary institute leader (e.g. Rector / Director)
  */
 function ExecutiveLeadHeroCard({ member, teamSubtitle }) {
   const person = member.person || {};
-  const avatarUrl = person.image || "/people/Basic_avatar_image.png";
   const name = person.name || "";
   const slug = person.slug;
 
   const content = (
-    <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-primary-50/80 via-white to-amber-50/50 dark:from-gray-900 dark:via-gray-950 dark:to-gray-900 border border-primary-200/80 dark:border-primary-900/50 p-6 md:p-8 shadow-lg hover:shadow-xl transition-all duration-300">
+    <article className={`relative overflow-hidden rounded-2xl border border-primary-200/80 bg-gradient-to-br from-primary-50/80 via-white to-amber-50/50 p-6 shadow-lg transition-all duration-300 hover:shadow-xl dark:border-primary-900/50 dark:from-gray-900 dark:via-gray-950 dark:to-gray-900 md:p-8 ${slug ? "focus-within:ring-2 focus-within:ring-primary-500 focus-within:ring-offset-2 dark:focus-within:ring-offset-gray-950" : ""}`}>
       {/* Decorative accent background flare */}
       <div className="absolute top-0 right-0 -mt-8 -mr-8 w-40 h-40 bg-primary-100/40 dark:bg-primary-900/10 rounded-full blur-2xl pointer-events-none" />
 
@@ -21,14 +21,14 @@ function ExecutiveLeadHeroCard({ member, teamSubtitle }) {
         {/* Leader Portrait */}
         <div className="relative shrink-0">
           <div className="relative">
-            <img
-              src={avatarUrl}
-              srcSet={person.imageSrcSet || undefined}
+            <PersonAvatar
+              person={person}
+              name={name}
               sizes="(max-width: 768px) 144px, 176px"
-              alt={name || "Institute Leader"}
               loading="eager"
-              decoding="async"
-              className="w-36 h-36 md:w-44 md:h-44 rounded-2xl object-cover ring-4 ring-white dark:ring-gray-800 shadow-xl"
+              fallbackImage="/people/Basic_avatar_image.png"
+              className="h-36 w-36 rounded-2xl ring-4 ring-white shadow-xl dark:ring-gray-800 md:h-44 md:w-44"
+              initialsClassName="text-4xl"
             />
             <span
               className="absolute -top-2 -right-2 w-9 h-9 bg-amber-400 dark:bg-amber-500 rounded-full flex items-center justify-center shadow-md ring-2 ring-white dark:ring-gray-900"
@@ -46,8 +46,14 @@ function ExecutiveLeadHeroCard({ member, teamSubtitle }) {
             <span>{member.role || "Executive Lead"}</span>
           </div>
 
-          <h2 className="text-2xl md:text-3xl font-extrabold text-gray-900 dark:text-white tracking-tight">
-            {name}
+          <h2 className="text-2xl font-extrabold tracking-tight text-gray-900 dark:text-white md:text-3xl">
+            {slug ? (
+              <StretchedLink href={`/people/${encodeURIComponent(slug)}`} className="rounded-sm">
+                {name}
+              </StretchedLink>
+            ) : (
+              name
+            )}
           </h2>
 
           {person.title && (
@@ -81,25 +87,13 @@ function ExecutiveLeadHeroCard({ member, teamSubtitle }) {
                 <span>Room {person.location}</span>
               </span>
             )}
-            {slug && (
-              <span className="inline-flex items-center gap-1 text-primary-600 dark:text-accent-400 font-medium hover:underline">
-                <span>View Full Profile</span>
-                <FaExternalLinkAlt className="w-2.5 h-2.5" />
-              </span>
-            )}
           </div>
         </div>
       </div>
-    </div>
+    </article>
   );
 
-  return slug ? (
-    <Link href={`/people/${encodeURIComponent(slug)}`} className="block">
-      {content}
-    </Link>
-  ) : (
-    content
-  );
+  return content;
 }
 
 /**
@@ -107,29 +101,28 @@ function ExecutiveLeadHeroCard({ member, teamSubtitle }) {
  */
 function ExecutiveMemberCard({ member, highlight = false }) {
   const person = member.person || {};
-  const avatarUrl = person.image || "/people/Basic_avatar_image.png";
   const name = person.name || "";
   const slug = person.slug;
 
   const content = (
-    <div
-      className={`h-full flex flex-col items-center text-center p-5 rounded-xl border transition-all duration-200 ${
-        slug ? "hover:shadow-lg hover:-translate-y-0.5 cursor-pointer group" : ""
+    <article
+      className={`relative flex h-full flex-col items-center rounded-xl border p-5 text-center transition-all duration-200 ${
+        slug ? "group hover:-translate-y-0.5 hover:shadow-lg focus-within:ring-2 focus-within:ring-primary-500 focus-within:ring-offset-2 dark:focus-within:ring-offset-gray-950" : ""
       } ${
         highlight || member.isLead
-          ? "border-primary-200 dark:border-primary-800 bg-gradient-to-b from-primary-50/40 to-white dark:from-primary-950/20 dark:to-gray-950"
-          : "border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-950 hover:border-gray-300 dark:hover:border-gray-700"
+          ? "border-primary-200 bg-gradient-to-b from-primary-50/40 to-white dark:border-primary-800 dark:from-primary-950/20 dark:to-gray-950"
+          : "border-gray-200 bg-white hover:border-gray-300 dark:border-gray-800 dark:bg-gray-950 dark:hover:border-gray-700"
       }`}
     >
       <div className="relative mb-3">
-        <img
-          src={avatarUrl}
-          srcSet={person.imageSrcSet || undefined}
+        <PersonAvatar
+          person={person}
+          name={name}
+          size={96}
           sizes="96px"
-          alt={name || "Member"}
-          loading="lazy"
-          decoding="async"
-          className="w-24 h-24 rounded-full object-cover ring-2 ring-white dark:ring-gray-800 shadow-md group-hover:ring-primary-400 transition-all"
+          fallbackImage="/people/Basic_avatar_image.png"
+          className="rounded-full ring-2 ring-white shadow-md transition-all group-hover:ring-primary-400 dark:ring-gray-800"
+          initialsClassName="text-2xl"
         />
         {member.isLead && (
           <span
@@ -142,11 +135,17 @@ function ExecutiveMemberCard({ member, highlight = false }) {
       </div>
 
       <h3
-        className={`text-base font-bold text-gray-900 dark:text-white line-clamp-1 w-full ${
-          slug ? "group-hover:text-primary-600 dark:group-hover:text-accent-400 transition-colors" : ""
+        className={`w-full text-base font-bold text-gray-900 dark:text-white line-clamp-1 ${
+          slug ? "transition-colors group-hover:text-primary-600 dark:group-hover:text-accent-400" : ""
         }`}
       >
-        {name}
+        {slug ? (
+          <StretchedLink href={`/people/${encodeURIComponent(slug)}`} className="rounded-sm">
+            {name}
+          </StretchedLink>
+        ) : (
+          name
+        )}
       </h3>
 
       {member.role && (
@@ -162,20 +161,14 @@ function ExecutiveMemberCard({ member, highlight = false }) {
       )}
 
       {person.email && (
-        <p className="text-[11px] text-gray-400 dark:text-gray-500 mt-auto pt-2 truncate w-full">
+        <p className="mt-auto w-full truncate pt-2 text-xs text-gray-500 dark:text-gray-400">
           {person.email}
         </p>
       )}
-    </div>
+    </article>
   );
 
-  return slug ? (
-    <Link href={`/people/${encodeURIComponent(slug)}`} className="block h-full">
-      {content}
-    </Link>
-  ) : (
-    content
-  );
+  return content;
 }
 
 /**
@@ -183,29 +176,28 @@ function ExecutiveMemberCard({ member, highlight = false }) {
  */
 function CommitteeMemberCard({ member }) {
   const person = member.person || {};
-  const avatarUrl = person.image || "/people/Basic_avatar_image.png";
   const name = person.name || "";
   const slug = person.slug;
 
   const content = (
-    <div
-      className={`h-full flex flex-col items-center text-center p-4 rounded-xl border transition-all duration-200 ${
-        slug ? "hover:shadow-md hover:border-primary-300 dark:hover:border-accent-500 cursor-pointer group" : ""
+    <article
+      className={`relative flex h-full flex-col items-center rounded-xl border p-4 text-center transition-all duration-200 ${
+        slug ? "group hover:border-primary-300 hover:shadow-md focus-within:ring-2 focus-within:ring-primary-500 focus-within:ring-offset-2 dark:hover:border-accent-500 dark:focus-within:ring-offset-gray-950" : ""
       } ${
         member.isLead
-          ? "border-amber-300 dark:border-amber-700/50 bg-amber-50/30 dark:bg-amber-950/10"
-          : "border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-950"
+          ? "border-amber-300 bg-amber-50/30 dark:border-amber-700/50 dark:bg-amber-950/10"
+          : "border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-950"
       }`}
     >
       <div className="relative mb-2.5">
-        <img
-          src={avatarUrl}
-          srcSet={person.imageSrcSet || undefined}
+        <PersonAvatar
+          person={person}
+          name={name}
+          size={64}
           sizes="64px"
-          alt={name || "Member"}
-          loading="lazy"
-          decoding="async"
-          className="w-16 h-16 rounded-full object-cover ring-2 ring-white dark:ring-gray-800 shadow-sm"
+          fallbackImage="/people/Basic_avatar_image.png"
+          className="rounded-full shadow-sm ring-2 ring-white dark:ring-gray-800"
+          initialsClassName="text-lg"
         />
         {member.isLead && (
           <span
@@ -218,11 +210,17 @@ function CommitteeMemberCard({ member }) {
       </div>
 
       <p
-        className={`text-sm font-semibold text-gray-900 dark:text-white line-clamp-1 w-full ${
-          slug ? "group-hover:text-primary-600 dark:group-hover:text-accent-400 transition-colors" : ""
+        className={`w-full text-sm font-semibold text-gray-900 dark:text-white line-clamp-1 ${
+          slug ? "transition-colors group-hover:text-primary-600 dark:group-hover:text-accent-400" : ""
         }`}
       >
-        {name}
+        {slug ? (
+          <StretchedLink href={`/people/${encodeURIComponent(slug)}`} className="rounded-sm">
+            {name}
+          </StretchedLink>
+        ) : (
+          name
+        )}
       </p>
 
       {member.role ? (
@@ -234,16 +232,10 @@ function CommitteeMemberCard({ member }) {
           {person.title}
         </span>
       ) : null}
-    </div>
+    </article>
   );
 
-  return slug ? (
-    <Link href={`/people/${encodeURIComponent(slug)}`} className="block h-full">
-      {content}
-    </Link>
-  ) : (
-    content
-  );
+  return content;
 }
 
 /**
@@ -327,9 +319,9 @@ export default function Client({ aboutData, teams = [] }) {
     executiveTeam?.members?.filter((m) => m !== executiveLead) || [];
 
   return (
-    <main className="flex flex-col items-center justify-center bg-gray-50 dark:bg-gray-900 py-10 md:py-14 min-h-[70vh]">
+    <div className="flex flex-col items-center justify-center bg-gray-50 dark:bg-gray-900 py-10 md:py-14 min-h-[70vh]">
       <div className="container max-w-6xl mx-auto px-4 sm:px-6">
-        <div className="bg-white dark:bg-gray-950 rounded-2xl shadow-xl p-6 md:p-10 border border-gray-100 dark:border-gray-800/80 animate-fade-in">
+        <div className="bg-white dark:bg-gray-900 rounded-2xl shadow-xl p-6 md:p-10 border border-gray-100 dark:border-gray-800/80 animate-fade-in">
           {/* Page Header */}
           <header className="text-center mb-10 pb-8 border-b border-gray-100 dark:border-gray-800 animate-slide-down">
             <div className="inline-flex items-center justify-center w-12 h-12 rounded-2xl bg-primary-100 dark:bg-primary-900/40 text-primary-600 dark:text-accent-400 mb-3 shadow-sm">
@@ -405,13 +397,13 @@ export default function Client({ aboutData, teams = [] }) {
             <div className="text-center py-16 text-gray-500 dark:text-gray-400">
               <FaUsers className="w-12 h-12 mx-auto mb-3 opacity-30 text-primary-500" />
               <p className="text-base font-medium">Leadership information coming soon.</p>
-              <p className="text-xs text-gray-400 dark:text-gray-500 mt-1">
+              <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
                 Teams marked with category &quot;leadership&quot; in the administration panel will appear here.
               </p>
             </div>
           )}
         </div>
       </div>
-    </main>
+    </div>
   );
 }

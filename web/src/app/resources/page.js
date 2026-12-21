@@ -1,23 +1,22 @@
-import { canonical } from "@/lib/metadata";
-import { cookies } from "next/headers";
+import { pageMetadata } from "@/lib/metadata";
 import ResourcesClient from "./resourcesClient";
 import { getResources, transformResourceData, getSingleType } from "@/lib/strapi";
+import { getLocale } from "@/lib/locale";
 
 export async function generateMetadata() {
-  const cookieStore = await cookies();
-  const locale = cookieStore.get("NEXT_LOCALE")?.value || "en";
+  const locale = await getLocale();
   const resPage = await getSingleType("resources-page", locale);
 
-  return {
+  return pageMetadata({
     title: resPage?.title || "Resources",
     description: resPage?.subtitle || "Explore tools, resources, APIs, and learning materials curated by the Artificial Intelligence Research Institute.",
-    alternates: canonical('/resources'),
-  };
+    path: '/resources',
+    locale,
+  });
 }
 
 export default async function ResourcesPage() {
-  const cookieStore = await cookies();
-  const locale = cookieStore.get("NEXT_LOCALE")?.value || "en";
+  const locale = await getLocale();
 
   const [strapiResources, pageData] = await Promise.all([
     getResources({ locale }),

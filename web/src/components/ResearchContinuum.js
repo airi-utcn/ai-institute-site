@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import styles from "./ResearchContinuum.module.css";
 
 const POSTER = "/homepage/research-continuum-poster.jpg";
@@ -10,25 +10,22 @@ const MOBILE_VIDEO = "/homepage/research-continuum-mobile.mp4";
 export default function ResearchContinuum({ locale = "en" }) {
   const figureRef = useRef(null);
   const videoRef = useRef(null);
+  const videoId = useId();
   const [videoSrc, setVideoSrc] = useState(null);
   const [suspended, setSuspended] = useState(true);
   const [playing, setPlaying] = useState(false);
-  const [autoplayBlocked, setAutoplayBlocked] = useState(false);
+  const [userPaused, setUserPaused] = useState(false);
   const [hasError, setHasError] = useState(false);
   const ro = locale === "ro";
 
   const requestPlayback = useCallback((video, isCancelled = () => false) => {
     video.play()
-      .then(() => {
-        if (!isCancelled()) setAutoplayBlocked(false);
-      })
       .catch(error => {
         if (isCancelled() || error.name === "AbortError") return;
         if (error.name === "NotAllowedError") {
           // Muted autoplay can still be denied (notably by iOS Low Power Mode).
-          // Keep the poster and offer a play action instead of treating the
+          // Keep the poster and offer the play action instead of treating the
           // media as broken.
-          setAutoplayBlocked(true);
           return;
         }
         setHasError(true);
@@ -100,7 +97,7 @@ export default function ResearchContinuum({ locale = "en" }) {
 
   useEffect(() => {
     const video = videoRef.current;
-    if (!video || suspended || hasError) return;
+    if (!video || suspended || hasError || userPaused) return;
     let cancelled = false;
 
     requestPlayback(video, () => cancelled);
@@ -109,7 +106,31 @@ export default function ResearchContinuum({ locale = "en" }) {
       cancelled = true;
       video.pause();
     };
-  }, [videoSrc, suspended, hasError, requestPlayback]);
+  }, [videoSrc, suspended, hasError, userPaused, requestPlayback]);
+
+  const togglePlayback = useCallback(() => {
+    const video = videoRef.current;
+    if (!video) return;
+
+    if (video.paused) {
+      if (userPaused) {
+        // Re-run the playback effect so it requests play once the pause state clears.
+        setUserPaused(false);
+      } else {
+        requestPlayback(video);
+      }
+      return;
+    }
+
+    video.pause();
+    setUserPaused(true);
+    setPlaying(false);
+  }, [requestPlayback, userPaused]);
+
+  const showControl = Boolean(videoSrc) && !hasError && !suspended;
+  const controlLabel = playing
+    ? (ro ? "Pauzează animația" : "Pause animation")
+    : (ro ? "Pornește animația" : "Play animation");
 
   return (
     <div ref={figureRef} className={styles.figure} role="group" aria-label="Research in continuum">
@@ -125,6 +146,7 @@ export default function ResearchContinuum({ locale = "en" }) {
         {videoSrc && !hasError && (
           <video
             ref={videoRef}
+            id={videoId}
             src={videoSrc}
             poster={POSTER}
             width="1600"
@@ -136,10 +158,7 @@ export default function ResearchContinuum({ locale = "en" }) {
             playsInline
             disablePictureInPicture
             tabIndex={-1}
-            onPlaying={() => {
-              setPlaying(true);
-              setAutoplayBlocked(false);
-            }}
+            onPlaying={() => setPlaying(true)}
             onPause={() => setPlaying(false)}
             onError={() => setHasError(true)}
             aria-hidden="true"
@@ -152,21 +171,26 @@ export default function ResearchContinuum({ locale = "en" }) {
             ? "Un glob albastru translucid, cu o rețea luminoasă și forme organice perforate, înconjurat de trasee de energie, urmat de apariția logo-ului AIRi."
             : "A translucent blue lattice globe with glowing, organically perforated surfaces and surrounding energy paths, followed by the AIRi logo reveal."}
         </p>
-        {/* Only shown when the browser refuses muted autoplay. */}
-        {autoplayBlocked && !suspended && !hasError && (
+        {/* Pause/play control for the autoplaying hero animation. Also offers
+            an explicit play action when the browser refuses muted autoplay. */}
+        {showControl && (
           <button
             type="button"
             className={styles.control}
-            onClick={() => {
-              const video = videoRef.current;
-              if (video) requestPlayback(video);
-            }}
-            aria-label={ro ? "Pornește animația" : "Play animation"}
-            title={ro ? "Pornește animația" : "Play animation"}
+            onClick={togglePlayback}
+            aria-label={controlLabel}
+            aria-controls={videoId}
+            title={controlLabel}
           >
-            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-              <path d="m5 3 7 5-7 5V3Z" fill="currentColor" />
-            </svg>
+            {playing ? (
+              <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                <path d="M4 3h3v10H4V3Zm5 0h3v10H9V3Z" fill="currentColor" />
+              </svg>
+            ) : (
+              <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                <path d="m5 3 7 5-7 5V3Z" fill="currentColor" />
+              </svg>
+            )}
           </button>
         )}
       </div>

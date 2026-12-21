@@ -68,7 +68,8 @@ category chips for their subtypes.
 
 Researchers move to **Former Researchers** on their own: when every project they are linked to
 (directly or through a team) has an end date in the past, the site lists them as former. You don't
-need to change their type.
+need to change their type. The end date is inclusive, so someone whose project ends today still
+appears as a researcher today and moves to **Former Researchers** the next day.
 
 ### How the directory is organized
 

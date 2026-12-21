@@ -6,7 +6,7 @@ APIs is not required, but Snipe-IT's own admin panel currently calls its REST
 API, so that path cannot be blocked outright.
 
 TLS is terminated by the university reverse proxy (openresty). The origin
-nginx in `nginxconfig.txt` speaks HTTP only. Do **not** add an 80 -> 443
+nginx in `nginxconf.txt` speaks HTTP only. Do **not** add an 80 -> 443
 redirect to the origin: the TLS terminator would follow it back to itself and
 loop. The redirect belongs on the terminator.
 
@@ -29,6 +29,11 @@ would otherwise fall into `location /strapi/` and be proxied. The `^~` prefix
 prevents a future regex location from overriding the block.
 
 Do **not** block `/strapi/uploads/`; the public pages use those files.
+
+The traffic analytics ingest route (`POST /strapi/api/analytics/collect`) is
+covered by the same `/strapi/api/` block. It is only called by the Next.js
+server over the internal Compose network, so it should never be reachable from
+the public internet.
 
 ## 2. Snipe-IT API: rate limit, do not blanket-block
 
@@ -71,9 +76,28 @@ curl -I https://airi.utcluj.ro/strapi/uploads/<existing-file>
 
 ## 3. Protect the admin panels
 
-`/strapi/admin` and the Snipe-IT admin UI should not be public. Put them behind
-a VPN, an IP allowlist, or a zero-trust proxy. Example shape (replace the CIDR
-with the institute VPN range):
+`/strapi/admin` and the Snipe-IT admin UI should not be public long term. Put
+them behind a VPN, an IP allowlist, or a zero-trust proxy when that
+infrastructure is ready.
+
+**Current deployment:** there is no VPN or IP allowlist yet, so the Strapi
+admin and its routes are reachable publicly. Do not add an origin allowlist
+until the VPN path is confirmed for every editor; it would lock them out.
+While the admin is public, access control relies on Strapi admin
+authentication, and nginx rate-limits the sensitive API paths.
+
+The traffic analytics page lives at `/strapi/admin/analytics` (inside the
+normal admin UI). Its data endpoint is `GET /strapi/analytics/report` and
+requires a valid Strapi admin session (`admin::isAuthenticatedAdmin`); it
+returns aggregates only with `Cache-Control: no-store`. Nginx routes
+`/strapi/analytics/` to Strapi and rate-limits it (`analytics:10m rate=60r/m`,
+`burst=20`) instead of blocking it, because admins currently reach the panel
+from arbitrary addresses. Every Strapi admin can view the analytics page by
+design; there is no extra RBAC permission for aggregate traffic.
+
+When the admin is later put behind a VPN or allowlist, add the allow/deny
+lines to both `/strapi/admin/` and `/strapi/analytics/` (replace the CIDR with
+the institute VPN range):
 
 ```nginx
 location ^~ /strapi/admin/ {
@@ -81,10 +105,17 @@ location ^~ /strapi/admin/ {
     deny all;
     # keep the same proxy_pass settings as /strapi/
 }
+
+location ^~ /strapi/analytics/ {
+    allow 10.0.0.0/8;
+    deny all;
+    # keep the same rate limit and proxy_pass settings as above
+}
 ```
 
 Do not copy the `location /strapi/` block without the allowlist and call it
-protected; the allowlist must come first.
+protected; the allowlist must come first. Do not apply only the allowlist
+while the admin panel is still expected to be public.
 
 The Strapi admin uses local accounts; it is not part of the Entra ID flow.
 `STRAPI_ADMIN_URL` is relative to `PUBLIC_STRAPI_URL`: with
@@ -104,11 +135,14 @@ limit_req_zone $binary_remote_addr zone=equipment:10m    rate=2r/s;
 limit_req_zone $binary_remote_addr zone=next_auth:10m    rate=20r/m;
 limit_req_zone $binary_remote_addr zone=revalidate:10m   rate=120r/m;
 limit_req_zone $binary_remote_addr zone=snipeit_api:10m  rate=120r/m;
+limit_req_zone $binary_remote_addr zone=analytics:10m     rate=60r/m;
 ```
 
 Then each location sets `limit_req` and `limit_req_status 429`. The equipment
 response is cached for 30 seconds at the application level, which also reduces
-Snipe-IT load.
+Snipe-IT load. The analytics report location uses `burst=20 nodelay`, and the
+Strapi admin authentication requirement remains the primary access check while
+the admin is public.
 
 Rate limits key on `$binary_remote_addr`. Because every request arrives through
 the TLS terminator, the config uses `set_real_ip_from` and

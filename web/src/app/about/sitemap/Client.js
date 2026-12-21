@@ -4,6 +4,7 @@ import { useMemo } from "react";
 import Link from "next/link";
 import { motion } from "framer-motion";
 import { usePageState } from "@/lib/usePageState";
+import { localized } from "@/lib/i18n";
 
 const container = {
   hidden: { opacity: 0 },
@@ -14,13 +15,13 @@ const item = {
   visible: { y: 0, opacity: 1, transition: { duration: 0.45, ease: "easeOut" } },
 };
 
-export default function Client({ aboutData }) {
+export default function Client({ aboutData, locale = "en" }) {
   const [q, setQ] = usePageState("query", "");
 
   const title = aboutData?.sitemapTitle || "Sitemap";
-  const filterPlaceholder = "Filter pages…";
-  const clearText = "Clear";
-  const noResultsText = `No results for “${q}”.`;
+  const filterPlaceholder = localized(locale, { en: "Filter pages…", ro: "Filtrează paginile…" });
+  const clearText = localized(locale, { en: "Clear", ro: "Șterge" });
+  const noResultsText = localized(locale, { en: `No results for “${q}”.`, ro: `Niciun rezultat pentru „${q}”.` });
 
   const SECTIONS = useMemo(() => [
     {
@@ -102,12 +103,13 @@ export default function Client({ aboutData }) {
   return (
     <div className="flex flex-col items-center justify-center bg-gray-50 dark:bg-gray-900 py-12">
       <motion.div
-        className="container max-w-6xl mx-auto bg-white dark:bg-gray-950 rounded-2xl shadow-xl p-6 md:p-8"
+        className="container max-w-6xl mx-auto bg-white dark:bg-gray-900 rounded-2xl shadow-xl p-6 md:p-8"
         variants={container}
-        initial="hidden"
+        initial={false}
         animate="visible"
       >
         <motion.h1
+          id="sitemap-title"
           className="text-2xl md:text-3xl font-extrabold mb-4 text-blue-600 dark:text-yellow-400 tracking-tight text-center"
           variants={item}
         >
@@ -125,6 +127,7 @@ export default function Client({ aboutData }) {
           />
           {q && (
             <button
+              type="button"
               onClick={() => setQ("")}
               className="rounded-xl px-3 py-2 text-sm bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-200 hover:bg-gray-200 dark:hover:bg-gray-700"
             >

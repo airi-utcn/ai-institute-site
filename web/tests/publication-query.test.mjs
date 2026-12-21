@@ -8,7 +8,9 @@ import {
   getPublicationPageRange,
   hasPublicationFilters,
   normalizePublicationFilters,
+  resolvePublicationSourceLabel,
   serializePublicationQuery,
+  PUBLICATION_SOURCE_LABELS,
 } from "../src/lib/publicationQuery.js";
 
 test("defaults and invalid values normalize to a safe query", () => {
@@ -116,4 +118,29 @@ test("page ranges clamp to the available results", () => {
   assert.deepEqual(getPublicationPageRange(2, 25, 1322), { start: 26, end: 50 });
   assert.deepEqual(getPublicationPageRange(53, 25, 1322), { start: 1301, end: 1322 });
   assert.deepEqual(getPublicationPageRange(1, 25, 0), { start: 0, end: 0 });
+});
+
+test("publication source labels use client-friendly wording and ignore legacy values", () => {
+  assert.equal(PUBLICATION_SOURCE_LABELS.manual.fallback, "Curated by AIRi");
+  assert.equal(PUBLICATION_SOURCE_LABELS.openAlexAutomated.fallback, "Auto-imported");
+
+  assert.equal(
+    resolvePublicationSourceLabel("manual", {
+      publicationsSourceManual: "Manual",
+      publicationsSourceOpenAlex: "OpenAlex automated",
+    }),
+    "Curated by AIRi"
+  );
+  assert.equal(
+    resolvePublicationSourceLabel("openAlexAutomated", {
+      publicationsSourceManual: "Manual",
+      publicationsSourceOpenAlex: "OpenAlex automated",
+    }),
+    "Auto-imported"
+  );
+  assert.equal(
+    resolvePublicationSourceLabel("manual", { publicationsSourceManual: "Selected by AIRi" }),
+    "Selected by AIRi"
+  );
+  assert.equal(resolvePublicationSourceLabel("", {}), "");
 });

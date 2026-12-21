@@ -1,7 +1,8 @@
 import { unstable_cache } from "next/cache";
 import { getCollectionSlugs } from "@/lib/strapi";
+import { SITE_ORIGIN } from "@/lib/site";
 
-const SITE_URL = "https://airi.utcluj.ro";
+const SITE_URL = SITE_ORIGIN;
 
 // Strapi is often unavailable while the web image is built (CI builds the
 // frontend before the CMS is up). Generating the sitemap at build time would
@@ -17,16 +18,28 @@ const getSitemapCollections = unstable_cache(
       publicationSlugs,
       departmentSlugs,
       newsSlugs,
+      awardSlugs,
       eventSlugs,
       laboratorySlugs,
+      partnerSlugs,
+      resultSlugs,
     ] = await Promise.all([
       getCollectionSlugs("/people", { strict: true }),
       getCollectionSlugs("/projects", { strict: true }),
       getCollectionSlugs("/publications", { strict: true }),
       getCollectionSlugs("/departments", { strict: true }),
-      getCollectionSlugs("/news-articles", { strict: true }),
+      getCollectionSlugs("/news-articles", {
+        filters: { category: { $ne: "award" } },
+        strict: true,
+      }),
+      getCollectionSlugs("/news-articles", {
+        filters: { category: { $eq: "award" } },
+        strict: true,
+      }),
       getCollectionSlugs("/events", { strict: true }),
       getCollectionSlugs("/laboratories", { strict: true }),
+      getCollectionSlugs("/partners", { strict: true }),
+      getCollectionSlugs("/results", { strict: true }),
     ]);
 
     return {
@@ -35,8 +48,11 @@ const getSitemapCollections = unstable_cache(
       publicationSlugs,
       departmentSlugs,
       newsSlugs,
+      awardSlugs,
       eventSlugs,
       laboratorySlugs,
+      partnerSlugs,
+      resultSlugs,
     };
   },
   ["sitemap-collections"],
@@ -97,8 +113,11 @@ export default async function sitemap() {
       publicationSlugs,
       departmentSlugs,
       newsSlugs,
+      awardSlugs,
       eventSlugs,
       laboratorySlugs,
+      partnerSlugs,
+      resultSlugs,
     } = await getSitemapCollections();
 
     const toPages = (slugs, path, changeFrequency, priority) =>
@@ -126,8 +145,17 @@ export default async function sitemap() {
     // News articles
     dynamicPages.push(...toPages(newsSlugs, "/news&events/news", "monthly", 0.6));
 
+    // Awards
+    dynamicPages.push(...toPages(awardSlugs, "/news&events/awards", "monthly", 0.6));
+
     // Events
     dynamicPages.push(...toPages(eventSlugs, "/news&events/events", "monthly", 0.6));
+
+    // Partners
+    dynamicPages.push(...toPages(partnerSlugs, "/engagement/partners", "monthly", 0.6));
+
+    // Research results
+    dynamicPages.push(...toPages(resultSlugs, "/research/results", "monthly", 0.6));
   } catch (error) {
     console.error("Sitemap: failed to fetch dynamic content from Strapi", error);
   }

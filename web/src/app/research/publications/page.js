@@ -1,6 +1,6 @@
-import { canonical } from "@/lib/metadata";
+import { pageMetadata } from "@/lib/metadata";
 import CatalogNotice from "@/components/CatalogNotice";
-import { cookies } from "next/headers";
+import { EmptyState, ErrorState } from "@/components/shared/States";
 import Link from "next/link";
 import { getPublicationFacets, getPublicationPage, getSingleType } from "@/lib/strapi";
 import {
@@ -11,6 +11,7 @@ import {
 import PublicationsList from "./PublicationsList";
 import PublicationsPagination from "./PublicationsPagination";
 import PublicationsToolbar from "./PublicationsToolbar";
+import { getLocale } from "@/lib/locale";
 
 const FALLBACK_SUBTITLE =
   "Explore our research publications across top venues and journals.";
@@ -18,26 +19,25 @@ const FALLBACK_SUBTITLE =
 export async function generateMetadata({ searchParams }) {
   const params = await searchParams;
   const filters = parsePublicationQuery(params);
-  const cookieStore = await cookies();
-  const locale = cookieStore.get("NEXT_LOCALE")?.value || "en";
+  const locale = await getLocale();
   const pageData = await getSingleType("research-page", locale);
 
-  return {
+  return pageMetadata({
     title: pageData?.publicationsTitle || "Publications",
     description: pageData?.publicationsSubtitle || FALLBACK_SUBTITLE,
-    alternates: canonical("/research/publications"),
+    path: "/research/publications",
+    locale,
     robots:
       hasPublicationFilters(filters) || filters.page > 1
         ? { index: false, follow: true }
         : undefined,
-  };
+  });
 }
 
 export default async function PublicationPage({ searchParams }) {
   const params = await searchParams;
   const filters = parsePublicationQuery(params);
-  const cookieStore = await cookies();
-  const locale = cookieStore.get("NEXT_LOCALE")?.value || "en";
+  const locale = await getLocale();
 
   const [result, facets, pageData] = await Promise.all([
     getPublicationPage({
@@ -98,39 +98,34 @@ export default async function PublicationPage({ searchParams }) {
         />
 
         {result.errorStatus ? (
-          <section className="card p-8 text-center" role="alert">
-            <h2 className="heading-3">
-              {pageData?.publicationsTitle || "Publications"}
-            </h2>
-            <p className="text-muted mt-2">
-              {pageData?.publicationsLoadError ||
-                "Could not load publications right now. Please try again."}
-            </p>
-            <Link
-              href={buildPublicationHref(filters)}
-              className="btn btn-primary mt-5 inline-flex"
-            >
-              {pageData?.publicationsRetry || "Try again"}
-            </Link>
-          </section>
-        ) : isEmpty ? (
-          <section className="card p-10 text-center">
-            <h2 className="heading-3">
-              {pageData?.publicationsNoResultsTitle || "No publications found"}
-            </h2>
-            <p className="text-muted mx-auto mt-2 max-w-xl">
-              {pageData?.publicationsEmptyState ||
-                "No publications found matching your criteria."}
-            </p>
-            {hasFilters && (
-              <Link
-                href="/research/publications"
-                className="btn btn-primary mt-5 inline-flex"
-              >
-                {pageData?.publicationsClearFilters || "Clear filters"}
+          <ErrorState
+            title={pageData?.publicationsTitle || "Publications"}
+            message={
+              pageData?.publicationsLoadError ||
+              "Could not load publications right now. Please try again."
+            }
+            action={
+              <Link href={buildPublicationHref(filters)} className="btn-primary">
+                {pageData?.publicationsRetry || "Try again"}
               </Link>
-            )}
-          </section>
+            }
+          />
+        ) : isEmpty ? (
+          <EmptyState
+            className="bg-white dark:bg-gray-900"
+            title={pageData?.publicationsNoResultsTitle || "No publications found"}
+            description={
+              pageData?.publicationsEmptyState ||
+              "No publications found matching your criteria."
+            }
+            action={
+              hasFilters ? (
+                <Link href="/research/publications" className="btn-primary">
+                  {pageData?.publicationsClearFilters || "Clear filters"}
+                </Link>
+              ) : null
+            }
+          />
         ) : (
           <>
             <PublicationsList

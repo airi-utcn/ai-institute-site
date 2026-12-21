@@ -16,6 +16,8 @@ export function GlobalGraphSearch({
   const [isOpen, setIsOpen] = useState(false);
   const [scope, setScope] = useState("all"); // "all" or "current"
   const inputRef = useRef(null);
+  const dialogRef = useRef(null);
+  const previousFocusRef = useRef(null);
 
   // Load index when opened or focused
   useEffect(() => {
@@ -54,13 +56,46 @@ export function GlobalGraphSearch({
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [isOpen]);
 
-  // Auto-focus input when opened
+  // Focus the input, lock background scroll, and keep Tab inside the dialog.
   useEffect(() => {
-    if (isOpen) {
-      setTimeout(() => inputRef.current?.focus(), 50);
-    } else {
+    if (!isOpen) {
       setQuery("");
+      return undefined;
     }
+
+    previousFocusRef.current = document.activeElement;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const focusTimer = window.setTimeout(() => inputRef.current?.focus(), 50);
+
+    const handleTabTrap = (event) => {
+      if (event.key !== "Tab") return;
+      const focusable = dialogRef.current?.querySelectorAll(
+        'button:not([disabled]), a[href], input:not([disabled]), [tabindex]:not([tabindex="-1"])'
+      );
+      if (!focusable?.length) return;
+
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+
+    document.addEventListener("keydown", handleTabTrap);
+    return () => {
+      window.clearTimeout(focusTimer);
+      document.removeEventListener("keydown", handleTabTrap);
+      document.body.style.overflow = previousOverflow;
+      const previous = previousFocusRef.current;
+      if (previous instanceof HTMLElement && previous.isConnected) {
+        previous.focus();
+      }
+    };
   }, [isOpen]);
 
   // Filter papers based on active scope
@@ -103,9 +138,12 @@ export function GlobalGraphSearch({
         type="button"
         onClick={() => setIsOpen(true)}
         title="Search graph (Ctrl+K or /)"
+        aria-label="Search publications"
+        aria-haspopup="dialog"
+        aria-expanded={isOpen}
         className={`absolute z-40 flex items-center gap-2.5 rounded-full border border-amber-400/35 bg-[#040a14]/90 px-4 py-2 font-mono text-xs text-amber-200 shadow-[0_0_20px_rgba(245,158,11,0.2)] backdrop-blur-md transition-all hover:border-amber-400/70 hover:bg-[#08152b] hover:text-amber-100 hover:shadow-[0_0_25px_rgba(245,158,11,0.4)] hover:scale-105 active:scale-95 ${fabClassName}`}
       >
-        <FaSearch className="text-amber-400 text-xs" />
+        <FaSearch className="text-amber-400 text-xs" aria-hidden="true" />
         <span className="tracking-wider font-semibold">SEARCH</span>
         <kbd className="hidden sm:inline-block rounded border border-amber-500/30 bg-amber-500/10 px-1.5 py-0.5 text-[9px] text-amber-300/80 font-sans">
           ⌘K
@@ -119,16 +157,21 @@ export function GlobalGraphSearch({
           onClick={() => setIsOpen(false)}
         >
           <div
+            ref={dialogRef}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Search publications"
             className="w-full max-w-2xl rounded-2xl border border-amber-500/30 bg-[#040a14]/95 text-amber-100 shadow-[0_0_60px_rgba(0,0,0,0.9)] backdrop-blur-2xl overflow-hidden flex flex-col max-h-[80vh]"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Search Input Bar */}
             <div className="relative flex items-center border-b border-amber-500/20 px-4 py-3.5">
-              <FaSearch className="text-amber-500/60 text-lg mr-3 shrink-0" />
+              <FaSearch className="text-amber-500/60 text-lg mr-3 shrink-0" aria-hidden="true" />
               <input
                 ref={inputRef}
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
+                aria-label="Search publications by title, author, or year"
                 placeholder="Search publications by title, author, or year..."
                 className="w-full bg-transparent text-base text-amber-100 placeholder-amber-500/35 outline-none font-mono"
               />
@@ -136,9 +179,10 @@ export function GlobalGraphSearch({
                 <button
                   type="button"
                   onClick={() => setQuery("")}
+                  aria-label="Clear search"
                   className="p-1 text-amber-500/50 hover:text-amber-300 transition-colors mr-2"
                 >
-                  <FaTimes />
+                  <FaTimes aria-hidden="true" />
                 </button>
               )}
               <kbd className="hidden sm:inline-block text-[10px] font-mono text-amber-400/50 border border-amber-500/20 rounded px-1.5 py-0.5">
@@ -152,25 +196,27 @@ export function GlobalGraphSearch({
                 <button
                   type="button"
                   onClick={() => setScope("all")}
+                  aria-pressed={scope === "all"}
                   className={`flex items-center gap-1.5 px-3 py-1 rounded-full border transition-all ${
                     scope === "all"
                       ? "border-amber-400/50 bg-amber-500/20 text-amber-200"
                       : "border-transparent text-amber-400/60 hover:text-amber-300"
                   }`}
                 >
-                  <FaGlobe className="text-[10px]" />
+                  <FaGlobe className="text-[10px]" aria-hidden="true" />
                   <span>ALL PAPERS</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => setScope("current")}
+                  aria-pressed={scope === "current"}
                   className={`flex items-center gap-1.5 px-3 py-1 rounded-full border transition-all ${
                     scope === "current"
                       ? "border-amber-400/50 bg-amber-500/20 text-amber-200"
                       : "border-transparent text-amber-400/60 hover:text-amber-300"
                   }`}
                 >
-                  <FaLayerGroup className="text-[10px]" />
+                  <FaLayerGroup className="text-[10px]" aria-hidden="true" />
                   <span>THIS TOPIC ({currentPapers.length})</span>
                 </button>
               </div>

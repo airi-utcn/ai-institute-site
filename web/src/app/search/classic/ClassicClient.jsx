@@ -4,6 +4,13 @@ import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { motion } from "framer-motion";
+import {
+  matchesAllTerms,
+  parseSearchTerms as parseTerms,
+  scoreItem as scoreSearchItem,
+} from "@/lib/searchText";
+import HighlightText from "@/components/shared/HighlightText";
+import { localized } from "@/lib/i18n";
 
 const container = {
   hidden: { opacity: 0 },
@@ -13,82 +20,6 @@ const item = {
   hidden: { y: 16, opacity: 0 },
   visible: { y: 0, opacity: 1, transition: { duration: 0.45, ease: "easeOut" } },
 };
-
-const strip = (s) =>
-  (s || "")
-    .toString()
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "");
-
-function parseTerms(q) {
-  return strip(q).split(/\s+/).filter(Boolean);
-}
-
-function highlightPrefix(text, terms) {
-  if (!terms?.length || !text) return text;
-  const raw = text.toString();
-  const lowered = strip(raw);
-
-  let out = [];
-  let i = 0;
-  while (i < raw.length) {
-    let nextIdx = -1;
-    let nextLen = 0;
-    for (const t of terms) {
-      if (!t) continue;
-      const j = lowered.indexOf(t, i);
-      if (j !== -1 && (nextIdx === -1 || j < nextIdx)) {
-        nextIdx = j;
-        nextLen = t.length;
-      }
-    }
-    if (nextIdx === -1) {
-      out.push(<span key={`t-${i}`}>{raw.slice(i)}</span>);
-      break;
-    }
-    if (nextIdx > i) {
-      out.push(<span key={`t-${i}`}>{raw.slice(i, nextIdx)}</span>);
-    }
-    out.push(
-      <mark key={`h-${nextIdx}`} className="bg-yellow-200 px-0.5 rounded">
-        {raw.slice(nextIdx, nextIdx + nextLen)}
-      </mark>
-    );
-    i = nextIdx + nextLen;
-  }
-  return out;
-}
-
-function matchesAllTerms(item, terms) {
-  if (!terms.length) return false;
-  const title = strip(item.title);
-  const snippet = strip(item.snippet);
-  const tags = (item.tags || []).map(strip);
-
-  return terms.every((t) => {
-    if (!t) return true;
-    if (title.includes(t)) return true;
-    if (snippet.includes(t)) return true;
-    for (const tag of tags) if (tag.includes(t)) return true;
-    return false;
-  });
-}
-
-function scoreItem(item, terms) {
-  let score = 0;
-  const title = strip(item.title);
-  const snippet = strip(item.snippet);
-  const tags = (item.tags || []).map(strip);
-
-  for (const t of terms) {
-    if (!t) continue;
-    if (title.includes(t)) score += 3;
-    else if (tags.some((tg) => tg.includes(t))) score += 2;
-    else if (snippet.includes(t)) score += 1;
-  }
-  return score;
-}
 
 function getBasePath() {
   if (typeof window === "undefined") return "";
@@ -103,7 +34,7 @@ function isExternalRoute(route) {
   return /^https?:\/\//i.test(route || "");
 }
 
-export default function ClassicClient({ searchData }) {
+export default function ClassicClient({ searchData, locale = "en" }) {
   const searchParams = useSearchParams();
   const initialQuery = searchParams.get("q") || "";
 
@@ -167,7 +98,7 @@ export default function ClassicClient({ searchData }) {
 
     const raw = idx
       .filter((item) => matchesAllTerms(item, terms))
-      .map((item) => ({ ...item, _score: scoreItem(item, terms) }))
+      .map((item) => ({ ...item, _score: scoreSearchItem(item, terms) }))
       .sort((a, b) => b._score - a._score || a.title.localeCompare(b.title));
 
     const seen = new Set();
@@ -186,7 +117,7 @@ export default function ClassicClient({ searchData }) {
     : pluralTemplate.replace("{count}", results.length);
 
   return (
-    <motion.div variants={container} initial="hidden" animate="visible">
+    <motion.div variants={container} initial={false} animate="visible">
       <motion.h1
         className="text-2xl md:text-3xl font-extrabold mb-6 text-blue-600 dark:text-yellow-400 tracking-tight text-center"
         variants={item}
@@ -199,6 +130,7 @@ export default function ClassicClient({ searchData }) {
           type="search"
           value={q}
           onChange={(e) => setQ(e.target.value)}
+          aria-label={placeholderText || "Search"}
           placeholder={placeholderText}
           className="w-full rounded-xl border px-4 py-3 bg-white dark:bg-slate-900 outline-none focus:ring-2 ring-blue-500"
         />
@@ -223,17 +155,17 @@ export default function ClassicClient({ searchData }) {
                     rel="noopener noreferrer"
                     className="link font-medium"
                   >
-                    {highlightPrefix(r.title, terms)}
+                    <HighlightText text={r.title} terms={terms} />
                   </a>
                 ) : (
                   <Link href={r.route} className="link font-medium">
-                    {highlightPrefix(r.title, terms)}
+                    <HighlightText text={r.title} terms={terms} />
                   </Link>
                 )}
                 <div className="text-xs text-gray-500 dark:text-gray-400 mt-1 break-all">{r.route}</div>
                 {r.snippet && (
                   <p className="text-gray-700 dark:text-gray-300 mt-2">
-                    {highlightPrefix(r.snippet, terms)}
+                    <HighlightText text={r.snippet} terms={terms} />
                   </p>
                 )}
                 {Array.isArray(r.tags) && r.tags.length > 0 && (
@@ -243,7 +175,7 @@ export default function ClassicClient({ searchData }) {
                         key={`${r.route}::${r.title}::tag-${i}-${tag}`}
                         className="badge badge-gray"
                       >
-                        #{highlightPrefix(String(tag), terms)}
+                        #<HighlightText text={String(tag)} terms={terms} />
                       </span>
                     ))}
                   </div>
@@ -261,7 +193,7 @@ export default function ClassicClient({ searchData }) {
       )}
       {ready && !q.trim() && (
         <motion.div className="empty-state py-6" variants={item}>
-          Start typing to search the site.
+          {localized(locale, { en: "Start typing to search the site.", ro: "Începe să tastezi pentru a căuta pe site." })}
         </motion.div>
       )}
     </motion.div>

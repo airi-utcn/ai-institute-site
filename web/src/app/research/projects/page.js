@@ -1,17 +1,16 @@
-import { canonical } from "@/lib/metadata";
-export const metadata = {
+import { pageMetadata } from "@/lib/metadata";
+export const metadata = pageMetadata({
   title: "Projects",
   description: "Research projects and funded initiatives at the Artificial Intelligence Research Institute.",
-  alternates: canonical('/research/projects'),
-};
+  path: '/research/projects',
+});
 
-import { cookies } from "next/headers";
 import ProjectsClient from "./projectClient";
 import { getProjects, getSingleType, transformProjectData } from "@/lib/strapi";
+import { getLocale } from "@/lib/locale";
 
 export default async function ProjectPage() {
-  const cookieStore = await cookies();
-  const locale = cookieStore.get("NEXT_LOCALE")?.value || "en";
+  const locale = await getLocale();
 
   const [strapiProjects, pageData] = await Promise.all([
     getProjects({ locale }),

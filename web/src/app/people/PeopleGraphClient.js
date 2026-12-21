@@ -1,12 +1,24 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { forceCollide } from "d3-force";
+import {
+  FaExpand,
+  FaMinus,
+  FaPlus,
+  FaSearch,
+  FaTimes,
+} from "react-icons/fa";
 import PersonDetailPanel from "./PersonDetailPanel";
 import { usePageState } from "@/lib/usePageState";
 import { formatUi } from "@/lib/peopleUi";
-import { filterGraphData } from "./peopleFilters";
+import {
+  GRAPH_LINK_TYPES,
+  filterGraphData,
+  filterGraphLinksByType,
+  getGraphLinkTypeCounts,
+} from "./peopleFilters";
 
 // Canvas renderer touches `window`, so it must not be server-rendered.
 const ForceGraph2D = dynamic(() => import("react-force-graph-2d"), {
@@ -14,6 +26,7 @@ const ForceGraph2D = dynamic(() => import("react-force-graph-2d"), {
 });
 
 const BG_COLOR = "#0b0f17";
+const PANEL_BG = "#0e1320";
 
 // Velocity deadzone threshold. Nodes moving slower than this get braked toward
 // rest (see forceDeadzone); above it they move freely. Raise to suppress drift,
@@ -34,7 +47,7 @@ const DEADZONE_DAMP = 0.5;
 // then, so touching the velocity there does nothing.)
 //
 // Instead of hard-stopping below the threshold (which looks rigid), we scale
-// velocity down — more the slower the node is already going — so residual
+// velocity down — more the slower a node is already going — so residual
 // jitter eases to a standstill over a few frames while real forces above the
 // threshold pass through untouched.
 function forceDeadzone(minVelocity, damp) {
@@ -61,7 +74,7 @@ const getId = (v) => (v && typeof v === "object" ? v.id : v);
 const uniq = (arr) => Array.from(new Set(arr));
 
 function hexToRgba(hex, alpha = 1) {
-  let h = hex.replace("#", "");
+  let h = String(hex || "#ffffff").replace("#", "");
   if (h.length === 3)
     h = h
       .split("")
@@ -79,37 +92,420 @@ const escapeHtml = (s) =>
     (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c],
   );
 
+function normalizeLinkTypes(value) {
+  if (!Array.isArray(value)) return GRAPH_LINK_TYPES;
+  const picked = GRAPH_LINK_TYPES.filter((type) => value.includes(type));
+  if (picked.length === GRAPH_LINK_TYPES.length) return GRAPH_LINK_TYPES;
+  if (picked.length === 0 && value.length > 0) return GRAPH_LINK_TYPES;
+  return picked;
+}
+
+function useIsMobile() {
+  const [isMobile, setIsMobile] = useState(false);
+
+  useEffect(() => {
+    const query = window.matchMedia("(max-width: 767px)");
+    const update = () => setIsMobile(query.matches);
+    update();
+    if (typeof query.addEventListener === "function") {
+      query.addEventListener("change", update);
+      return () => query.removeEventListener("change", update);
+    }
+    query.addListener(update);
+    return () => query.removeListener(update);
+  }, []);
+
+  return isMobile;
+}
+
+function SearchField({
+  value,
+  onChange,
+  placeholder,
+  ariaLabel,
+  clearLabel,
+}) {
+  return (
+    <div className="relative">
+      <FaSearch
+        className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-white/65"
+        aria-hidden="true"
+      />
+      <input
+        type="search"
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        placeholder={placeholder}
+        aria-label={ariaLabel}
+        className="w-full rounded-lg border border-white/10 bg-white/[0.06] py-2.5 pl-9 pr-9 text-left text-sm text-white placeholder:text-white/55 transition-colors focus:border-amber-300/60 focus:outline-none focus:ring-2 focus:ring-amber-300/20 [&::-webkit-search-cancel-button]:hidden"
+      />
+      {value && (
+        <button
+          type="button"
+          onClick={() => onChange("")}
+          className="absolute right-2.5 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded text-white/65 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/70"
+          aria-label={clearLabel}
+        >
+          <FaTimes className="h-3.5 w-3.5" aria-hidden="true" />
+        </button>
+      )}
+    </div>
+  );
+}
+
+function SectionHeading({ children, aside }) {
+  return (
+    <h3 className="mb-2 flex items-center justify-between gap-2 text-[11px] font-semibold uppercase tracking-wide text-white/65">
+      <span>{children}</span>
+      {aside && <span className="font-medium normal-case tracking-normal">{aside}</span>}
+    </h3>
+  );
+}
+
+function GraphSidebarContent({
+  ui,
+  query,
+  onQueryChange,
+  searchPlaceholder,
+  searchAriaLabel,
+  tabOptions = [],
+  activeTab,
+  onTabChange,
+  subtypeOptions = [],
+  activeSubtype,
+  onSubtypeChange,
+  showSubtypeFilters,
+  departments = [],
+  selection,
+  onSelectDepartment,
+  activeLinkTypeSet,
+  linkTypeCounts,
+  onToggleLinkType,
+  peopleNodes = [],
+  totalPeopleCount = 0,
+  selectedId,
+  onSelectNode,
+  showPeopleList = true,
+  hasMorePeople = false,
+  onShowMorePeople,
+  statsText,
+  hasFilters,
+  onClearFilters,
+  hideSearch = false,
+  hideHeader = false,
+  mobileList = false,
+}) {
+  const linkLabels = {
+    projects: ui?.sharedProjects || "Shared projects",
+    publications: ui?.sharedPublications || "Shared publications",
+    teams: ui?.sharedTeams || "Shared teams",
+  };
+
+  return (
+    <div className="flex h-full min-h-0 flex-1 flex-col">
+      <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-4 [scrollbar-width:thin] [scrollbar-color:rgba(255,255,255,0.18)_transparent] [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-[rgba(255,255,255,0.18)] lg:p-5">
+        {!hideHeader && (
+          <header>
+            <h2 className="text-base font-semibold tracking-tight text-white">
+              {ui?.graphTitle || "AIRI People Graph"}
+            </h2>
+            <p className="mt-1 text-[11px] leading-relaxed text-white/65">
+              {ui?.graphLegendHint ||
+                "size = connections, glow = citations, ring = publications"}
+            </p>
+            <p className="mt-2 text-[11px] text-white/60" aria-live="polite">
+              {statsText}
+            </p>
+          </header>
+        )}
+
+        {!hideSearch && (
+          <SearchField
+            value={query}
+            onChange={onQueryChange}
+            placeholder={searchPlaceholder}
+            ariaLabel={searchAriaLabel}
+            clearLabel={ui?.clearSearch || "Clear search"}
+          />
+        )}
+
+        <section>
+          <SectionHeading>{ui?.roleFilter || "Role"}</SectionHeading>
+          <div className="flex flex-wrap gap-1.5">
+            {tabOptions.map((option) => {
+              const isActive = activeTab === option.id;
+              return (
+                <button
+                  key={option.id}
+                  type="button"
+                  onClick={() => onTabChange(option.id)}
+                  aria-pressed={isActive}
+                  className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/70 ${
+                    isActive
+                      ? "bg-amber-300 text-[#0b0f17]"
+                      : "bg-white/[0.06] text-white/70 hover:bg-white/10 hover:text-white"
+                  }`}
+                >
+                  <span>{option.label}</span>
+                  <span
+                    className={`tabular-nums ${
+                      isActive ? "text-[#0b0f17]/70" : "text-white/65"
+                    }`}
+                  >
+                    {option.count}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          {showSubtypeFilters && subtypeOptions.length > 0 && (
+            <div className="mt-3">
+              <SectionHeading>{ui?.category || "Category"}</SectionHeading>
+              <div className="flex flex-wrap gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => onSubtypeChange("")}
+                  aria-pressed={!activeSubtype}
+                  className={`rounded-full px-2.5 py-1 text-[11px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/70 ${
+                    !activeSubtype
+                      ? "bg-white/15 text-white ring-1 ring-white/20"
+                      : "bg-white/[0.04] text-white/60 hover:bg-white/10 hover:text-white"
+                  }`}
+                >
+                  {ui?.allCategories || "All categories"}
+                </button>
+                {subtypeOptions.map((option) => {
+                  const isActive = activeSubtype === option.value;
+                  return (
+                    <button
+                      key={option.value}
+                      type="button"
+                      title={option.fullLabel || option.label}
+                      onClick={() => onSubtypeChange(option.value)}
+                      aria-pressed={isActive}
+                      className={`rounded-full px-2.5 py-1 text-[11px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/70 ${
+                        isActive
+                          ? "bg-white/15 text-white ring-1 ring-white/20"
+                          : "bg-white/[0.04] text-white/60 hover:bg-white/10 hover:text-white"
+                      }`}
+                    >
+                      {option.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </section>
+
+        <section>
+          <SectionHeading>{ui?.departmentsLegend || "Departments"}</SectionHeading>
+          {departments.length > 0 ? (
+            <ul className="space-y-0.5">
+              {departments.map((department) => {
+                const isActive =
+                  selection?.type === "department" &&
+                  selection.label === department.label;
+                return (
+                  <li key={department.key || "unassigned"}>
+                    <button
+                      type="button"
+                      onClick={() => onSelectDepartment(department)}
+                      aria-pressed={isActive}
+                      className={`flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/70 ${
+                        isActive
+                          ? "bg-white/10 text-white ring-1 ring-white/15"
+                          : "text-white/70 hover:bg-white/5 hover:text-white"
+                      }`}
+                    >
+                      <span
+                        className="inline-block h-2.5 w-2.5 shrink-0 rounded-full"
+                        style={{ backgroundColor: department.color }}
+                        aria-hidden="true"
+                      />
+                      <span className="min-w-0 flex-1 truncate">
+                        {department.label}
+                      </span>
+                      <span className="shrink-0 text-[11px] tabular-nums text-white/65">
+                        {department.memberIds.size}
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          ) : (
+            <p className="text-xs text-white/65">
+              {ui?.noGraphMatches || "No people match the current filters."}
+            </p>
+          )}
+        </section>
+
+        <section>
+          <SectionHeading>{ui?.relationships || "Relationships"}</SectionHeading>
+          <div className="space-y-0.5">
+            {GRAPH_LINK_TYPES.map((type) => (
+              <label
+                key={type}
+                className="flex cursor-pointer items-center justify-between gap-2 rounded-md px-1.5 py-1.5 text-xs text-white/70 transition-colors hover:bg-white/5 hover:text-white"
+              >
+                <span className="flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    checked={activeLinkTypeSet.has(type)}
+                    onChange={() => onToggleLinkType(type)}
+                    className="h-3.5 w-3.5 rounded border-white/20 bg-white/10 accent-amber-300"
+                  />
+                  <span>{linkLabels[type]}</span>
+                </span>
+                <span className="text-[11px] tabular-nums text-white/65">
+                  {linkTypeCounts[type] || 0}
+                </span>
+              </label>
+            ))}
+          </div>
+        </section>
+
+        {showPeopleList && (
+          <section>
+            <SectionHeading
+              aside={`${peopleNodes.length}${hasMorePeople ? ` / ${totalPeopleCount}` : ""}`}
+            >
+              {ui?.peopleSection || "People"}
+            </SectionHeading>
+            {peopleNodes.length > 0 ? (
+              <ul
+                className={`space-y-0.5 ${
+                  mobileList
+                    ? ""
+                    : "max-h-56 overflow-y-auto pr-1 [scrollbar-width:thin] [scrollbar-color:rgba(255,255,255,0.18)_transparent] [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-[rgba(255,255,255,0.18)]"
+                }`}
+                aria-label={ui?.peopleSection || "People"}
+              >
+                {peopleNodes.map((node) => (
+                  <li key={node.id}>
+                    <button
+                      type="button"
+                      onClick={() => onSelectNode(node)}
+                      aria-pressed={selectedId === node.id}
+                      className={`flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/70 ${
+                        selectedId === node.id
+                          ? "bg-white/10 ring-1 ring-white/15"
+                          : "hover:bg-white/5"
+                      }`}
+                    >
+                      <span
+                        className="inline-block h-2 w-2 shrink-0 rounded-full"
+                        style={{ backgroundColor: node.color }}
+                        aria-hidden="true"
+                      />
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-xs font-medium text-white/85">
+                          {node.name}
+                        </span>
+                        {(node.title || node.departmentName) && (
+                          <span className="block truncate text-[11px] text-white/65">
+                            {node.title || node.departmentName}
+                          </span>
+                        )}
+                      </span>
+                      <span className="shrink-0 text-[10px] tabular-nums text-white/65">
+                        {node.degree || 0}
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-xs text-white/65">
+                {ui?.noGraphMatches || "No people match the current filters."}
+              </p>
+            )}
+            {hasMorePeople && (
+              <button
+                type="button"
+                onClick={onShowMorePeople}
+                className="mt-2 w-full rounded-md border border-white/10 px-3 py-1.5 text-xs font-medium text-white/70 transition-colors hover:bg-white/5 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/70"
+              >
+                {formatUi(ui?.showMorePeople || "Show more people ({count})", {
+                  count: totalPeopleCount - peopleNodes.length,
+                })}
+              </button>
+            )}
+          </section>
+        )}
+      </div>
+
+      {hasFilters && (
+        <div className="border-t border-white/10 px-4 py-3">
+          <button
+            type="button"
+            onClick={onClearFilters}
+            className="text-xs font-medium text-amber-300 underline underline-offset-2 transition-colors hover:text-amber-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/70"
+          >
+            {ui?.clearAllFilters || "Clear all filters"}
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function PeopleGraphClient({
   nodes: allNodes = [],
   links: allLinks = [],
   activeTab = "all",
   activeSubtype = "",
   filterQuery = "",
+  query = "",
   formerIds,
   ui,
   locale = "en",
+  tabOptions = [],
+  subtypeOptions = [],
+  showSubtypeFilters = false,
+  searchPlaceholder = "",
+  searchAriaLabel = "",
+  onTabChange,
+  onSubtypeChange,
+  onQueryChange,
   onClearFilters,
 }) {
   const fgRef = useRef(null);
   const containerRef = useRef(null);
   const didFitRef = useRef(false);
+  const labelBoxesRef = useRef([]);
+  const isMobile = useIsMobile();
 
   const [size, setSize] = useState({ width: 0, height: 0 });
   const [hoverId, setHoverId] = useState(null);
   const [hoverLink, setHoverLink] = useState(null);
+  const [mobileListLimit, setMobileListLimit] = useState(40);
   // Persist the parts of the graph view the user intentionally selected.
   const [selectedId, setSelectedId] = usePageState("graphSelectedId", null);
-  const [selection, setSelection] = usePageState("graphSelection", null); // {type:'department'|'project', label, memberIds:Set}
-  const [query, setQuery] = usePageState("graphQuery", "");
-  const [searchFocused, setSearchFocused] = useState(false);
-  const [showLegend, setShowLegend] = usePageState("graphLegend", false);
+  const [selection, setSelection] = usePageState("graphSelection", null); // {type:'department'|'project'|'team', label, memberIds:Set}
+  const [mobileView, setMobileView] = usePageState("graphMobileView", "list");
+  const [storedLinkTypes, setStoredLinkTypes] = usePageState(
+    "graphLinkTypes",
+    GRAPH_LINK_TYPES
+  );
+
+  const activeLinkTypes = useMemo(
+    () => normalizeLinkTypes(storedLinkTypes),
+    [storedLinkTypes]
+  );
+  const activeLinkTypeSet = useMemo(
+    () => new Set(activeLinkTypes),
+    [activeLinkTypes]
+  );
 
   const formerIdSet = useMemo(() => {
     if (formerIds instanceof Set) return formerIds;
     return new Set(formerIds || []);
   }, [formerIds]);
 
-  const { nodes, links } = useMemo(
+  const { nodes, links: baseLinks } = useMemo(
     () =>
       filterGraphData(allNodes, allLinks, {
         tab: activeTab,
@@ -120,10 +516,25 @@ export default function PeopleGraphClient({
     [allNodes, allLinks, activeTab, activeSubtype, filterQuery, formerIdSet]
   );
 
+  const links = useMemo(
+    () => filterGraphLinksByType(baseLinks, activeLinkTypes),
+    [baseLinks, activeLinkTypes]
+  );
+
+  const linkTypeCounts = useMemo(
+    () => getGraphLinkTypeCounts(baseLinks),
+    [baseLinks]
+  );
+
   // Re-fit the view when the filtered subset changes.
   useEffect(() => {
     didFitRef.current = false;
   }, [nodes, links]);
+
+  // Reset mobile paging whenever the filters change.
+  useEffect(() => {
+    setMobileListLimit(40);
+  }, [activeTab, activeSubtype, filterQuery]);
 
   const graphData = useMemo(() => ({ nodes, links }), [nodes, links]);
 
@@ -157,11 +568,11 @@ export default function PeopleGraphClient({
 
   const maxPub = useMemo(
     () => nodes.reduce((mx, n) => Math.max(mx, n.publicationCount || 0), 0),
-    [nodes],
+    [nodes]
   );
   const maxCitations = useMemo(
     () => nodes.reduce((mx, n) => Math.max(mx, n.citationCount || 0), 0),
-    [nodes],
+    [nodes]
   );
 
   // Scale node radius down as the graph grows so nodes don't overlap.
@@ -171,53 +582,51 @@ export default function PeopleGraphClient({
     return (node) => (3 + Math.sqrt(node.degree || 0) * 1.6) * scale;
   }, [nodes.length]);
 
-  const departmentsIndex = useMemo(() => {
+  const departments = useMemo(() => {
     const m = new Map();
-    nodes.forEach((n) => {
-      if (!n.departmentName) return;
-      if (!m.has(n.departmentName)) {
-        m.set(n.departmentName, {
-          name: n.departmentName,
-          color: n.color,
+    nodes.forEach((node) => {
+      const key = node.departmentName || "";
+      if (!m.has(key)) {
+        m.set(key, {
+          key,
+          label: node.departmentName || ui?.noDepartment || "No department",
+          color: node.color,
           memberIds: new Set(),
         });
       }
-      m.get(n.departmentName).memberIds.add(n.id);
+      m.get(key).memberIds.add(node.id);
     });
-    return m;
-  }, [nodes]);
+    return Array.from(m.values()).sort((a, b) =>
+      a.label.localeCompare(b.label, locale === "ro" ? "ro" : "en", {
+        sensitivity: "base",
+      })
+    );
+  }, [nodes, locale, ui?.noDepartment]);
 
-  const projectsIndex = useMemo(() => {
-    const m = new Map();
-    nodes.forEach((n) => {
-      (n.projects || []).forEach((p) => {
-        if (!m.has(p.id))
-          m.set(p.id, { id: p.id, title: p.title, memberIds: new Set() });
-        m.get(p.id).memberIds.add(n.id);
-      });
-    });
-    return m;
-  }, [nodes]);
-
-  const teamsIndex = useMemo(() => {
-    const m = new Map();
-    nodes.forEach((n) => {
-      (n.teams || []).forEach((t) => {
-        if (!m.has(t.id))
-          m.set(t.id, { id: t.id, title: t.title, memberIds: new Set() });
-        m.get(t.id).memberIds.add(n.id);
-      });
-    });
-    return m;
-  }, [nodes]);
-
-  const departmentList = useMemo(
+  const sortedNodes = useMemo(
     () =>
-      Array.from(departmentsIndex.values())
-        .map((department) => [department.name, department.color])
-        .sort((a, b) => a[0].localeCompare(b[0])),
-    [departmentsIndex],
+      [...nodes].sort((a, b) =>
+        String(a.name || "").localeCompare(String(b.name || ""), locale === "ro" ? "ro" : "en", {
+          sensitivity: "base",
+        })
+      ),
+    [nodes, locale]
   );
+
+  const hubIds = useMemo(() => {
+    const sorted = [...nodes].sort(
+      (a, b) =>
+        (b.degree || 0) - (a.degree || 0) ||
+        (b.citationCount || 0) - (a.citationCount || 0)
+    );
+    const maxHubs = isMobile ? 8 : 14;
+    const minHubs = isMobile ? 4 : 6;
+    const limit = Math.min(
+      maxHubs,
+      Math.max(minHubs, Math.round(nodes.length * 0.05))
+    );
+    return new Set(sorted.slice(0, limit).map((node) => node.id));
+  }, [nodes, isMobile]);
 
   const borderAlpha = (node) => {
     const pub = node.publicationCount || 0;
@@ -225,8 +634,8 @@ export default function PeopleGraphClient({
     return 0.25 + 0.75 * (pub / maxPub);
   };
 
-  // What is currently emphasized. Precedence: link hover > node hover > search
-  // selection (dept/project) > clicked person.
+  // What is currently emphasized. Precedence: link hover > node hover >
+  // department selection > clicked person.
   const highlight = useMemo(() => {
     if (hoverLink) {
       const s = getId(hoverLink.source);
@@ -237,7 +646,8 @@ export default function PeopleGraphClient({
       const set = selection.memberIds;
       return {
         nodes: set,
-        isLink: (l) => set.has(getId(l.source)) && set.has(getId(l.target)),
+        isLink: (l) =>
+          set.has(getId(l.source)) && set.has(getId(l.target)),
       };
     }
     const focusId = hoverId ?? selectedId;
@@ -253,17 +663,20 @@ export default function PeopleGraphClient({
     return null;
   }, [hoverLink, hoverId, selection, selectedId, neighborIds]);
 
-  // Size tracking.
+  const showCanvas = !isMobile || mobileView === "graph";
+  const mobileList = isMobile && mobileView === "list";
+
+  // Size tracking for the canvas container (it mounts/unmounts on mobile view switches).
   useEffect(() => {
     const el = containerRef.current;
-    if (!el) return;
+    if (!el) return undefined;
     const ro = new ResizeObserver((entries) => {
       const rect = entries[0].contentRect;
       setSize({ width: rect.width, height: rect.height });
     });
     ro.observe(el);
     return () => ro.disconnect();
-  }, []);
+  }, [showCanvas]);
 
   // Localize inter-node forces. The default charge (many-body) force has
   // infinite range, so reheating the sim during a drag pushes every node
@@ -287,7 +700,7 @@ export default function PeopleGraphClient({
         "collide",
         forceCollide((n) => nodeRadius(n) + 2)
           .strength(0.6)
-          .iterations(2),
+          .iterations(2)
       );
       // Drop the global centering force. It re-translates every node each tick
       // to keep the centroid centered, so dragging one node drifts the whole
@@ -302,16 +715,23 @@ export default function PeopleGraphClient({
     };
     configure();
     return () => cancelAnimationFrame(raf);
-  }, [graphData, nodeRadius]);
+  }, [graphData, nodeRadius, showCanvas]);
+
+  const fitView = useCallback(
+    (duration = 500) => {
+      if (!nodes.length) return;
+      fgRef.current?.zoomToFit(duration, 50);
+      didFitRef.current = true;
+    },
+    [nodes.length]
+  );
 
   const focusNode = (node) => {
     if (!node) return;
     setSelection(null);
     setSelectedId(node.id);
-    setQuery("");
-    setSearchFocused(false);
     const fg = fgRef.current;
-    if (fg && typeof node.x === "number") {
+    if (fg && typeof node.x === "number" && typeof node.y === "number") {
       fg.centerAt(node.x, node.y, 800);
       fg.zoom(3.2, 800);
     }
@@ -320,36 +740,48 @@ export default function PeopleGraphClient({
   const applyGroupSelection = (sel) => {
     setSelectedId(null);
     setSelection(sel);
-    setQuery("");
-    setSearchFocused(false);
     const fg = fgRef.current;
     if (fg && sel.memberIds.size) {
       fg.zoomToFit(700, 70, (n) => sel.memberIds.has(n.id));
     }
   };
 
-  const matches = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    if (!q) return { people: [], departments: [], projects: [], teams: [] };
-    return {
-      people: nodes.filter((n) => n.name.toLowerCase().includes(q)).slice(0, 6),
-      departments: Array.from(departmentsIndex.values())
-        .filter((d) => d.name.toLowerCase().includes(q))
-        .slice(0, 4),
-      projects: Array.from(projectsIndex.values())
-        .filter((p) => (p.title || "").toLowerCase().includes(q))
-        .slice(0, 5),
-      teams: Array.from(teamsIndex.values())
-        .filter((t) => (t.title || "").toLowerCase().includes(q))
-        .slice(0, 4),
-    };
-  }, [query, nodes, departmentsIndex, projectsIndex, teamsIndex]);
+  const handleSelectDepartment = (department) => {
+    const isActive =
+      selection?.type === "department" &&
+      selection.label === department.label;
+    if (isActive) {
+      setSelection(null);
+      return;
+    }
+    applyGroupSelection({
+      type: "department",
+      label: department.label,
+      memberIds: department.memberIds,
+    });
+  };
 
-  const hasMatches =
-    matches.people.length ||
-    matches.departments.length ||
-    matches.projects.length ||
-    matches.teams.length;
+  const toggleLinkType = (type) => {
+    const current = new Set(activeLinkTypes);
+    if (current.has(type)) current.delete(type);
+    else current.add(type);
+    setStoredLinkTypes(
+      GRAPH_LINK_TYPES.filter((candidate) => current.has(candidate))
+    );
+  };
+
+  const zoomBy = (factor) => {
+    const fg = fgRef.current;
+    if (!fg) return;
+    const current = typeof fg.zoom === "function" ? fg.zoom() : 1;
+    fg.zoom((typeof current === "number" && current > 0 ? current : 1) * factor, 300);
+  };
+
+  const clearFiltersAndSelection = () => {
+    setSelectedId(null);
+    setSelection(null);
+    onClearFilters?.();
+  };
 
   const selectedNode = selectedId != null ? nodeById.get(selectedId) : null;
   const selectedNeighbors = useMemo(() => {
@@ -366,6 +798,8 @@ export default function PeopleGraphClient({
     if (!Number.isFinite(node.x) || !Number.isFinite(node.y)) return;
     const r = nodeRadius(node);
     const dim = highlight != null && !highlight.nodes.has(node.id);
+    const isSelected = node.id === selectedId;
+    const isHovered = node.id === hoverId;
 
     // Citation glow (impact halo) — independent of connectivity.
     const cit = node.citationCount || 0;
@@ -377,7 +811,7 @@ export default function PeopleGraphClient({
         r * 0.6,
         node.x,
         node.y,
-        glowR,
+        glowR
       );
       grad.addColorStop(0, hexToRgba(node.color, 0.4));
       grad.addColorStop(1, hexToRgba(node.color, 0));
@@ -399,7 +833,15 @@ export default function PeopleGraphClient({
       ctx.stroke();
     }
 
-    if (node.id === selectedId) {
+    if (isHovered && !isSelected) {
+      ctx.beginPath();
+      ctx.arc(node.x, node.y, r + 1.5 / globalScale, 0, 2 * Math.PI);
+      ctx.lineWidth = 1.5 / globalScale;
+      ctx.strokeStyle = hexToRgba("#ffffff", 0.55);
+      ctx.stroke();
+    }
+
+    if (isSelected) {
       ctx.beginPath();
       ctx.arc(node.x, node.y, r + 3 / globalScale, 0, 2 * Math.PI);
       ctx.lineWidth = 2.5 / globalScale;
@@ -407,23 +849,77 @@ export default function PeopleGraphClient({
       ctx.stroke();
     }
 
-    if (!dim && globalScale >= 1.6) {
-      const fs = 11 / globalScale;
-      ctx.font = `${fs}px ui-sans-serif, system-ui, sans-serif`;
-      ctx.textAlign = "center";
-      ctx.textBaseline = "top";
-      ctx.fillStyle = hexToRgba("#ffffff", 0.92);
-      ctx.fillText(node.name, node.x, node.y + r + 1 / globalScale);
+    const labelAll = nodes.length <= 16;
+    const highlightLabels =
+      highlight != null &&
+      highlight.nodes.has(node.id) &&
+      highlight.nodes.size <= 20;
+    const shouldLabel =
+      !dim &&
+      (labelAll ||
+        globalScale >= 1.6 ||
+        isSelected ||
+        isHovered ||
+        hubIds.has(node.id) ||
+        highlightLabels);
 
-      if (globalScale >= 3 && (node.title || node.departmentName)) {
-        const fs2 = 8 / globalScale;
-        ctx.font = `${fs2}px ui-sans-serif, system-ui, sans-serif`;
-        ctx.fillStyle = hexToRgba("#ffffff", 0.5);
-        ctx.fillText(
-          node.title || node.departmentName,
-          node.x,
-          node.y + r + fs + 2 / globalScale,
+    if (shouldLabel) {
+      const emphasize = isSelected || isHovered;
+      const primarySize = emphasize ? 12 : 10.5;
+      const labelOffset = 2 / globalScale;
+      const y = node.y + r + labelOffset;
+      const primaryFont = `${emphasize ? 600 : 500} ${primarySize / globalScale}px ui-sans-serif, system-ui, -apple-system, sans-serif`;
+      ctx.font = primaryFont;
+      const textWidth = ctx.measureText(node.name).width;
+      const hasSecondLine = Boolean(
+        (globalScale >= 3 || emphasize) && (node.title || node.departmentName)
+      );
+      const box = {
+        left: node.x - textWidth / 2 - 3 / globalScale,
+        right: node.x + textWidth / 2 + 3 / globalScale,
+        top: y - 2 / globalScale,
+        bottom: y + (primarySize + (hasSecondLine ? 11 : 0)) / globalScale,
+      };
+      const overlaps = labelBoxesRef.current.some(
+        (other) =>
+          box.left < other.right &&
+          box.right > other.left &&
+          box.top < other.bottom &&
+          box.bottom > other.top
+      );
+
+      if (emphasize || !overlaps) {
+        labelBoxesRef.current.push(box);
+        const drawText = (text, atY, size, weight, alpha) => {
+          const fontPx = size / globalScale;
+          ctx.font = `${weight} ${fontPx}px ui-sans-serif, system-ui, -apple-system, sans-serif`;
+          ctx.textAlign = "center";
+          ctx.textBaseline = "top";
+          ctx.lineJoin = "round";
+          ctx.lineWidth = 3 / globalScale;
+          ctx.strokeStyle = hexToRgba(BG_COLOR, 0.85);
+          ctx.strokeText(text, node.x, atY);
+          ctx.fillStyle = hexToRgba("#ffffff", alpha);
+          ctx.fillText(text, node.x, atY);
+        };
+
+        drawText(
+          node.name,
+          y,
+          primarySize,
+          emphasize ? 600 : 500,
+          emphasize ? 0.98 : 0.88
         );
+
+        if (hasSecondLine) {
+          drawText(
+            node.title || node.departmentName,
+            y + (primarySize + 2) / globalScale,
+            9,
+            400,
+            0.58
+          );
+        }
       }
     }
   };
@@ -455,223 +951,132 @@ export default function PeopleGraphClient({
     if (link.sharedProjects > 0) {
       const titles = uniq(link.sharedProjectTitles).filter(Boolean);
       parts.push(
-        `${link.sharedProjects} shared project${link.sharedProjects > 1 ? "s" : ""}` +
-          (titles.length ? `: ${titles.join(", ")}` : ""),
+        `${formatUi(
+          link.sharedProjects === 1
+            ? ui?.sharedProjectOne || "1 shared project"
+            : ui?.sharedProjects || "{count} shared projects",
+          { count: link.sharedProjects }
+        )}${titles.length ? `: ${titles.join(", ")}` : ""}`
       );
     }
     if (link.sharedPublications > 0) {
-      const titles = uniq(link.sharedPublicationTitles)
-        .filter(Boolean)
-        .slice(0, 3);
-      const more = uniq(link.sharedPublicationTitles).length - titles.length;
+      const titles = uniq(link.sharedPublicationTitles).filter(Boolean);
+      const shown = titles.slice(0, 3);
+      const more = titles.length - shown.length;
       parts.push(
-        `${link.sharedPublications} shared publication${link.sharedPublications > 1 ? "s" : ""}` +
-          (titles.length
-            ? `: ${titles.join(", ")}${more > 0 ? ` +${more} more` : ""}`
-            : ""),
+        `${formatUi(
+          link.sharedPublications === 1
+            ? ui?.sharedPublicationOne || "1 shared publication"
+            : ui?.sharedPublications || "{count} shared publications",
+          { count: link.sharedPublications }
+        )}${
+          shown.length
+            ? `: ${shown.join(", ")}${
+                more > 0
+                  ? ` ${formatUi(ui?.moreItems || "+{count} more", { count: more })}`
+                  : ""
+              }`
+            : ""
+        }`
       );
     }
     if (link.sharedTeams > 0) {
       const titles = uniq(link.sharedTeamNames).filter(Boolean);
       parts.push(
-        `${link.sharedTeams} shared team${link.sharedTeams > 1 ? "s" : ""}` +
-          (titles.length ? `: ${titles.join(", ")}` : ""),
+        `${formatUi(
+          link.sharedTeams === 1
+            ? ui?.sharedTeamOne || "1 shared team"
+            : ui?.sharedTeams || "{count} shared teams",
+          { count: link.sharedTeams }
+        )}${titles.length ? `: ${titles.join(", ")}` : ""}`
       );
     }
-    return `<div style="max-width:280px;padding:6px 8px;border-radius:6px;background:#0e1320;color:#fff;font-size:12px;line-height:1.4;border:1px solid rgba(255,255,255,0.15)">
+    return `<div style="max-width:280px;padding:6px 8px;border-radius:6px;background:${PANEL_BG};color:#fff;font-size:12px;line-height:1.4;border:1px solid rgba(255,255,255,0.15)">
       <div style="font-weight:600;margin-bottom:2px">${escapeHtml(a)} &harr; ${escapeHtml(b)}</div>
       <div style="color:rgba(255,255,255,0.7)">${escapeHtml(parts.join(" · "))}</div>
     </div>`;
   };
 
-  return (
-    <main
-      className="relative w-full h-full overflow-hidden"
-      style={{ background: BG_COLOR }}
-    >
-      {/* Title + hint */}
-      <div className="pointer-events-none absolute left-5 top-4 z-10 hidden max-w-[calc(100vw-23rem)] text-white sm:block">
-        <h1 className="text-lg font-semibold">{ui?.graphTitle || "AIRI People Graph"}</h1>
-        <p className="text-xs text-white/50">
-          {nodes.length === allNodes.length
-            ? formatUi(
-                ui?.graphCounts ||
-                  "{people} people · {links} collaborations",
-                { people: nodes.length, links: links.length }
-              )
-            : formatUi(ui?.graphShowing || "Showing {count} of {total} people", {
-                count: nodes.length,
-                total: allNodes.length,
-              })}{" "}
-          ·{" "}
-          {ui?.graphLegendHint ||
-            "size = connections, glow = citations, ring = publications"}
-        </p>
-      </div>
+  const nodeLabel = (node) => {
+    const title = node.title
+      ? `<div style="color:rgba(255,255,255,0.72)">${escapeHtml(node.title)}</div>`
+      : "";
+    const dept = node.departmentName
+      ? `<div style="color:rgba(255,255,255,0.55)">${escapeHtml(node.departmentName)}</div>`
+      : "";
+    return `<div style="max-width:240px;padding:6px 8px;border-radius:6px;background:${PANEL_BG};color:#fff;font-size:12px;line-height:1.35;border:1px solid rgba(255,255,255,0.15)">
+      <div style="font-weight:600">${escapeHtml(node.name)}</div>${title}${dept}
+    </div>`;
+  };
 
-      {/* Search (people + departments + projects) */}
-      <div className="absolute left-5 right-5 top-4 z-20 sm:left-auto sm:w-80">
-        <input
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          onFocus={() => setSearchFocused(true)}
-          onBlur={() => setTimeout(() => setSearchFocused(false), 150)}
-          placeholder={ui?.graphSearch || "Jump to person, department or project…"}
-          aria-label={ui?.graphSearch || "Jump to person, department or project"}
-          className="w-full rounded-md border border-white/15 bg-[#0e1320]/90 px-3 py-2 text-sm text-white placeholder-white/40 outline-none focus:border-white/40"
-        />
-        {searchFocused && hasMatches > 0 && (
-          <div className="mt-1 max-h-80 overflow-y-auto rounded-md border border-white/10 bg-[#0e1320]/95 py-1 shadow-xl">
-            {matches.people.length > 0 && (
-              <SearchGroup label="People">
-                {matches.people.map((n) => (
-                  <SearchRow
-                    key={`p${n.id}`}
-                    color={n.color}
-                    label={n.name}
-                    hint={n.departmentName}
-                    onSelect={() => focusNode(n)}
-                  />
-                ))}
-              </SearchGroup>
-            )}
-            {matches.departments.length > 0 && (
-              <SearchGroup label="Departments">
-                {matches.departments.map((d) => (
-                  <SearchRow
-                    key={`d${d.name}`}
-                    color={d.color}
-                    label={d.name}
-                    hint={`${d.memberIds.size} people`}
-                    onSelect={() =>
-                      applyGroupSelection({
-                        type: "department",
-                        label: d.name,
-                        memberIds: d.memberIds,
-                      })
-                    }
-                  />
-                ))}
-              </SearchGroup>
-            )}
-            {matches.projects.length > 0 && (
-              <SearchGroup label="Projects">
-                {matches.projects.map((p) => (
-                  <SearchRow
-                    key={`pr${p.id}`}
-                    color="#ffd43b"
-                    label={p.title}
-                    hint={`${p.memberIds.size} people`}
-                    onSelect={() =>
-                      applyGroupSelection({
-                        type: "project",
-                        label: p.title,
-                        memberIds: p.memberIds,
-                      })
-                    }
-                  />
-                ))}
-              </SearchGroup>
-            )}
-            {matches.teams.length > 0 && (
-              <SearchGroup label="Teams">
-                {matches.teams.map((t) => (
-                  <SearchRow
-                    key={`t${t.id}`}
-                    color="#74c0fc"
-                    label={t.title}
-                    hint={`${t.memberIds.size} people`}
-                    onSelect={() =>
-                      applyGroupSelection({
-                        type: "team",
-                        label: t.title,
-                        memberIds: t.memberIds,
-                      })
-                    }
-                  />
-                ))}
-              </SearchGroup>
-            )}
-          </div>
-        )}
-      </div>
+  const statsText =
+    nodes.length === allNodes.length
+      ? formatUi(ui?.graphStatsAll || "{people} people · {links} collaborations", {
+          people: nodes.length,
+          links: links.length,
+        })
+      : formatUi(
+          ui?.graphStats || "{shown} of {total} people · {links} collaborations",
+          { shown: nodes.length, total: allNodes.length, links: links.length }
+        );
 
-      {/* Active group-selection banner */}
-      {selection && (
-        <div className="absolute left-1/2 top-16 z-10 flex max-w-[calc(100vw-2.5rem)] -translate-x-1/2 items-center gap-1.5 rounded-full border border-white/15 bg-[#0e1320]/90 px-4 py-1.5 text-xs text-white/80 lg:top-4">
-          <span className="shrink-0 text-white/40">
-            {selection.type === "project"
-              ? "Project"
-              : selection.type === "team"
-                ? "Team"
-                : "Department"}
-            :
-          </span>
-          <span className="truncate font-medium">{selection.label}</span>
-          <span className="shrink-0 text-white/40">
-            ({selection.memberIds.size})
-          </span>
-          <button
-            onClick={() => setSelection(null)}
-            className="ml-1.5 shrink-0 text-white/50 hover:text-white"
-            aria-label="Clear"
-          >
-            ✕
-          </button>
-        </div>
-      )}
+  const hasFilters =
+    activeTab !== "all" ||
+    Boolean(activeSubtype) ||
+    filterQuery.trim().length > 0;
 
-      {/* Legend */}
-      <div className="absolute bottom-4 left-5 z-10">
-        <button
-          onClick={() => setShowLegend((s) => !s)}
-          className="rounded-md border border-white/15 bg-[#0e1320]/90 px-3 py-1.5 text-xs text-white/70 hover:text-white"
-        >
-          {showLegend
-            ? ui?.hideDepartments || "Hide departments"
-            : ui?.showDepartments || "Show departments"}
-        </button>
-        {showLegend && (
-          <div className="mt-2 max-h-64 w-64 overflow-y-auto rounded-md border border-white/10 bg-[#0e1320]/95 p-3">
-            <ul className="space-y-1">
-              {departmentList.map(([name, color]) => {
-                const dept = departmentsIndex.get(name);
-                return (
-                  <li key={name}>
-                    <button
-                      onClick={() =>
-                        dept &&
-                        applyGroupSelection({
-                          type: "department",
-                          label: name,
-                          memberIds: dept.memberIds,
-                        })
-                      }
-                      className="flex w-full items-center gap-2 rounded px-1 py-0.5 text-left text-xs text-white/70 hover:bg-white/10"
-                    >
-                      <span
-                        className="inline-block h-2.5 w-2.5 shrink-0 rounded-full"
-                        style={{ backgroundColor: color }}
-                      />
-                      <span className="truncate">{name}</span>
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
-        )}
-      </div>
+  const visiblePeopleNodes = mobileList
+    ? sortedNodes.slice(0, mobileListLimit)
+    : sortedNodes;
+  const hasMorePeople = mobileList && sortedNodes.length > mobileListLimit;
 
+  const selectionTypeLabel =
+    selection?.type === "project"
+      ? ui?.projectLabel || "Project"
+      : selection?.type === "team"
+        ? ui?.teamLabel || "Team"
+        : ui?.departmentLabel || "Department";
+
+  const sidebarProps = {
+    ui,
+    query,
+    onQueryChange,
+    searchPlaceholder,
+    searchAriaLabel,
+    tabOptions,
+    activeTab,
+    onTabChange,
+    subtypeOptions,
+    activeSubtype,
+    onSubtypeChange,
+    showSubtypeFilters,
+    departments,
+    selection,
+    onSelectDepartment: handleSelectDepartment,
+    activeLinkTypeSet,
+    linkTypeCounts,
+    onToggleLinkType: toggleLinkType,
+    totalPeopleCount: sortedNodes.length,
+    selectedId,
+    onSelectNode: focusNode,
+    statsText,
+    hasFilters,
+    onClearFilters: clearFiltersAndSelection,
+  };
+
+  const renderGraphStage = () => (
+    <>
       <div ref={containerRef} className="absolute inset-0">
-        {size.width > 0 && (
+        {showCanvas && size.width > 0 && size.height > 0 && (
           <ForceGraph2D
-            ref={fgRef}
             width={size.width}
             height={size.height}
             graphData={graphData}
             backgroundColor={BG_COLOR}
-            nodeLabel={(n) => n.name}
+            nodeLabel={nodeLabel}
+            onRenderFramePre={() => {
+              labelBoxesRef.current = [];
+            }}
             nodeCanvasObject={drawNode}
             nodePointerAreaPaint={paintPointerArea}
             linkColor={linkColor}
@@ -689,22 +1094,80 @@ export default function PeopleGraphClient({
             onEngineStop={() => {
               if (!didFitRef.current) {
                 didFitRef.current = true;
-                fgRef.current?.zoomToFit(500, 50);
+                fitView(500);
               }
             }}
           />
         )}
       </div>
 
+      {selection && (
+        <div className="absolute left-3 top-3 z-10 flex max-w-[calc(100%-4.5rem)] items-center gap-1.5 rounded-full border border-white/15 bg-[#0e1320]/90 px-3 py-1.5 text-xs text-white/80 shadow-lg backdrop-blur">
+          <span className="shrink-0 text-white/65">{selectionTypeLabel}:</span>
+          <span className="truncate font-medium">{selection.label}</span>
+          <span className="shrink-0 text-white/65">
+            ({selection.memberIds.size})
+          </span>
+          <button
+            type="button"
+            onClick={() => setSelection(null)}
+            className="ml-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-white/60 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/70"
+            aria-label={ui?.clearSelection || "Clear selection"}
+            title={ui?.clearSelection || "Clear selection"}
+          >
+            <FaTimes className="h-2.5 w-2.5" aria-hidden="true" />
+          </button>
+        </div>
+      )}
+
+      {nodes.length > 0 && (
+        <div
+          role="group"
+          aria-label={ui?.graphZoomControls || "Graph zoom controls"}
+          className="absolute right-3 top-3 z-10 flex flex-col overflow-hidden rounded-lg border border-white/15 bg-[#0e1320]/90 shadow-lg backdrop-blur"
+        >
+          <button
+            type="button"
+            onClick={() => zoomBy(1.35)}
+            className="flex h-8 w-8 items-center justify-center border-b border-white/10 text-white/70 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-amber-300/70"
+            aria-label={ui?.zoomIn || "Zoom in"}
+            title={ui?.zoomIn || "Zoom in"}
+          >
+            <FaPlus className="h-3 w-3" aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            onClick={() => zoomBy(1 / 1.35)}
+            className="flex h-8 w-8 items-center justify-center border-b border-white/10 text-white/70 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-amber-300/70"
+            aria-label={ui?.zoomOut || "Zoom out"}
+            title={ui?.zoomOut || "Zoom out"}
+          >
+            <FaMinus className="h-3 w-3" aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            onClick={() => fitView(500)}
+            className="flex h-8 w-8 items-center justify-center text-white/70 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-amber-300/70"
+            aria-label={ui?.fitView || "Fit graph to view"}
+            title={ui?.fitView || "Fit graph to view"}
+          >
+            <FaExpand className="h-3 w-3" aria-hidden="true" />
+          </button>
+        </div>
+      )}
+
       {nodes.length === 0 && (
         <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center p-6">
-          <div className="pointer-events-auto max-w-sm rounded-lg border border-white/10 bg-[#0e1320]/90 px-4 py-3 text-center text-sm text-white/70" role="status">
+          <div
+            className="pointer-events-auto max-w-sm rounded-lg border border-white/10 bg-[#0e1320]/90 px-4 py-3 text-center text-sm text-white/70"
+            role="status"
+          >
             <p>{ui?.noGraphMatches || "No people match the current filters."}</p>
             {onClearFilters && (
               <button
                 type="button"
-                onClick={onClearFilters}
-                className="mt-3 rounded-md border border-white/15 px-3 py-1.5 text-xs font-medium text-white/80 hover:bg-white/10 hover:text-white"
+                onClick={clearFiltersAndSelection}
+                className="mt-3 rounded-md border border-white/15 px-3 py-1.5 text-xs font-medium text-white/80 hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/70"
               >
                 {ui?.clearAllFilters || "Clear all filters"}
               </button>
@@ -712,48 +1175,130 @@ export default function PeopleGraphClient({
           </div>
         </div>
       )}
-
-      {selectedNode && (
-        <PersonDetailPanel
-          node={selectedNode}
-          neighbors={selectedNeighbors}
-          onClose={() => setSelectedId(null)}
-          onSelectNeighbor={(n) => focusNode(n)}
-          ui={ui}
-          locale={locale}
-        />
-      )}
-    </main>
+    </>
   );
-}
 
-function SearchGroup({ label, children }) {
-  return (
-    <div className="py-0.5">
-      <div className="px-3 py-1 text-[10px] font-semibold uppercase tracking-wide text-white/35">
-        {label}
-      </div>
-      {children}
-    </div>
-  );
-}
+  const detailPanel = selectedNode ? (
+    <PersonDetailPanel
+      node={selectedNode}
+      neighbors={selectedNeighbors}
+      onClose={() => setSelectedId(null)}
+      onSelectNeighbor={(neighbor) => focusNode(neighbor)}
+      ui={ui}
+      locale={locale}
+    />
+  ) : null;
 
-function SearchRow({ color, label, hint, onSelect }) {
   return (
-    <button
-      onMouseDown={onSelect}
-      className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-sm text-white/80 hover:bg-white/10"
+    <section
+      aria-label={ui?.graphTitle || "AIRI People Graph"}
+      className="relative overflow-hidden rounded-2xl border border-white/10 bg-[#0b0f17] text-white shadow-xl"
     >
-      <span
-        className="inline-block h-2 w-2 shrink-0 rounded-full"
-        style={{ backgroundColor: color }}
-      />
-      <span className="truncate">{label}</span>
-      {hint && (
-        <span className="ml-auto shrink-0 truncate pl-2 text-xs text-white/35">
-          {hint}
-        </span>
+      {isMobile ? (
+        <div className="flex flex-col">
+          <div className="flex items-center justify-between gap-3 border-b border-white/10 bg-[#0e1320]/50 px-4 py-3">
+            <div className="min-w-0">
+              <h2 className="text-sm font-semibold text-white">
+                {ui?.graphTitle || "AIRI People Graph"}
+              </h2>
+              <p className="mt-0.5 text-[11px] text-white/65" aria-live="polite">
+                {statsText}
+              </p>
+            </div>
+            <div
+              role="group"
+              aria-label={ui?.explorerView || "Explorer view"}
+              className="inline-flex shrink-0 rounded-lg border border-white/10 bg-white/5 p-0.5"
+            >
+              <button
+                type="button"
+                onClick={() => setMobileView("list")}
+                aria-pressed={mobileView !== "graph"}
+                className={`rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/70 ${
+                  mobileView !== "graph"
+                    ? "bg-white/15 text-white"
+                    : "text-white/65 hover:text-white"
+                }`}
+              >
+                {ui?.listView || "List"}
+              </button>
+              <button
+                type="button"
+                onClick={() => setMobileView("graph")}
+                aria-pressed={mobileView === "graph"}
+                className={`rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/70 ${
+                  mobileView === "graph"
+                    ? "bg-white/15 text-white"
+                    : "text-white/65 hover:text-white"
+                }`}
+              >
+                {ui?.graphMode || "Graph"}
+              </button>
+            </div>
+          </div>
+
+          {mobileView === "graph" ? (
+            <>
+              <div className="border-b border-white/10 p-3">
+                <SearchField
+                  value={query}
+                  onChange={onQueryChange}
+                  placeholder={searchPlaceholder}
+                  ariaLabel={searchAriaLabel}
+                  clearLabel={ui?.clearSearch || "Clear search"}
+                />
+              </div>
+              <details className="border-b border-white/10 bg-[#0e1320]/50">
+                <summary className="cursor-pointer px-4 py-2.5 text-xs font-medium text-white/70 transition-colors hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-amber-300/70">
+                  {ui?.filtersAndDepartments || "Filters & departments"}
+                </summary>
+                <div className="max-h-[45vh] overflow-y-auto border-t border-white/10 [scrollbar-width:thin] [scrollbar-color:rgba(255,255,255,0.18)_transparent] [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-[rgba(255,255,255,0.18)]">
+                  <GraphSidebarContent
+                    {...sidebarProps}
+                    hideSearch
+                    hideHeader
+                    showPeopleList={false}
+                    mobileList
+                  />
+                </div>
+              </details>
+              <div className="relative h-[62vh] min-h-[420px]">
+                {renderGraphStage()}
+              </div>
+            </>
+          ) : (
+            <div className="min-h-0">
+              <GraphSidebarContent
+                {...sidebarProps}
+                hideHeader
+                showPeopleList
+                mobileList
+                peopleNodes={visiblePeopleNodes}
+                hasMorePeople={hasMorePeople}
+                onShowMorePeople={() =>
+                  setMobileListLimit((limit) => limit + 40)
+                }
+              />
+            </div>
+          )}
+        </div>
+      ) : (
+        <div className="grid h-[calc(100dvh-16rem)] min-h-[620px] max-h-[900px] grid-cols-[280px_minmax(0,1fr)] xl:grid-cols-[300px_minmax(0,1fr)]">
+          <aside className="flex min-h-0 flex-col border-r border-white/10 bg-[#0e1320]/60">
+            <GraphSidebarContent
+              {...sidebarProps}
+              showPeopleList
+              peopleNodes={visiblePeopleNodes}
+              mobileList={false}
+            />
+          </aside>
+          <div className="relative min-h-0 min-w-0 overflow-hidden bg-[#0b0f17]">
+            {renderGraphStage()}
+          </div>
+        </div>
       )}
-    </button>
+
+      {detailPanel}
+    </section>
   );
 }

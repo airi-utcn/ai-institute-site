@@ -5,8 +5,8 @@ specific content types.
 
 ## Sign in
 
-- Local: <http://localhost:1337/strapi/admin>
-- Production: ask a maintainer for the address and an account.
+- Local development: <http://localhost:1337/admin> (`admin@example.test` / `DevAdmin123!`)
+- Other environments: use the admin address and account provided by the maintainers.
 
 What you can see depends on your role. If a content type is missing from your menu, check your
 permissions first.

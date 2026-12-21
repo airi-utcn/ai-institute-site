@@ -56,11 +56,11 @@ or `dev-seed/` for production.
 
 ### What is seeded
 
-The database snapshot keeps the production content structure: thousands of
+The database snapshot contains a broad slice of site content: thousands of
 publications, people, projects, events, translations, drafts, graph links and
 single types. What it does **not** contain:
 
-- admin users, sessions, API tokens or webhooks from production
+- admin users, sessions, API tokens or webhooks from the live site
 - real reservations or analytics events
 
 `dev-seed/media-starter.tar.gz` contains a small curated set of real logos,
@@ -187,22 +187,20 @@ development-only areas are:
   container.
 - `DEV_UPLOADS_DIR` — where setup extracts seed media (default `.dev/uploads`)
 
-For production, set real values for all secrets (`openssl rand -base64 32`),
-real SMTP, a real OIDC provider, and **do not** commit `.env`. Use
-`compose.prod.yaml` on the server and `compose.yaml` for local production
-simulation.
+Keep local secrets in `.env` and never commit it. For a deployed environment,
+replace every placeholder secret and configure real SMTP and OIDC settings; see
+`.env.example` for the full reference.
 
 ## Maintaining the development seed
 
-`dev-seed/` is maintained by a script, not by hand. See
-[`scripts/dev-seed/README.md`](scripts/dev-seed/README.md) for:
+`dev-seed/` is maintained by a script, not by hand. Regular contributors only
+need the committed snapshot and `./scripts/dev/setup.sh`. Maintainers refreshing
+the seed should see [`scripts/dev-seed/README.md`](scripts/dev-seed/README.md)
+for:
 - how to regenerate the sanitized dump + starter media from a production-like
   local database (`node scripts/dev-seed/build-seed.mjs`)
 - how sanitization works (`scripts/dev-seed/sanitize.sql`)
 - how to adjust media budgets/starter selection
-
-Refreshing the seed is a maintainer task; regular contributors can use the
-committed snapshot and never need production access.
 
 ## Troubleshooting
 
@@ -237,7 +235,11 @@ docker compose -f compose.dev.yaml down -v
 
 ## Need more help?
 
-- [README](./README.md) — project overview and docs links
+- [README](./README.md) — project overview
+- [Documentation index](./docs/README.md) — all guides and component docs
 - [CONTRIBUTING](./CONTRIBUTING.md) — workflow and standards
-- [docs/authentication.md](./docs/authentication.md) — production OIDC setup
-- [SNIPEIT_DOCS.md](./SNIPEIT_DOCS.md) — equipment reservation architecture
+- [docs/authentication.md](./docs/authentication.md) — institutional login and OIDC options
+- [docs/snipeit-integration.md](./docs/snipeit-integration.md) — equipment reservation architecture
+- [docs/snipeit-user-manual.md](./docs/snipeit-user-manual.md) — inventory and reservation admin guide
+- [docs/StrapiAuthorDocs/](./docs/StrapiAuthorDocs/) — content editing guides
+- [scripts/dev-seed/README.md](./scripts/dev-seed/README.md) — maintainer seed workflow

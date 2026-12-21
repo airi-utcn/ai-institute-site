@@ -6,6 +6,9 @@ shows exactly what the saved draft would look like.
 
 ## How preview works
 
+> In the local dev stack, `./scripts/dev/setup.sh` configures `CLIENT_URL` and
+> `PREVIEW_SECRET` for both Strapi and the frontend automatically.
+
 - Preview requires `CLIENT_URL` and `PREVIEW_SECRET` to be configured on both
   Strapi and the frontend.
 - Starting a preview creates a signed, http-only cookie that is valid for one

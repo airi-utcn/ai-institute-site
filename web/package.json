@@ -17,7 +17,8 @@
     "test:timetable": "node --experimental-default-type=module --test tests/timetable.test.mjs",
     "test:people-directory": "node --experimental-default-type=module --test tests/people-directory.test.mjs",
     "test:project-phase": "node --experimental-default-type=module --test tests/project-phase.test.mjs",
-    "test:people-profile": "node --experimental-default-type=module --test tests/people-profile.test.mjs"
+    "test:people-profile": "node --experimental-default-type=module --test tests/people-profile.test.mjs",
+    "test:laboratory-tabs": "node --experimental-default-type=module --test tests/laboratory-url-state.test.mjs"
   },
   "dependencies": {
     "d3-force": "^3.0.0",

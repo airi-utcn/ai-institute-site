@@ -1,5 +1,6 @@
 'use client';
 
+import { useEffect, useRef } from 'react';
 import Link from 'next/link';
 import dynamic from 'next/dynamic';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -38,7 +39,7 @@ import PersonChip from '@/components/shared/PersonChip';
 import ContentCard from '@/components/ContentCard';
 import PeopleTeamsSection from '@/components/shared/PeopleTeamsSection';
 import { getPeopleCount } from '@/lib/people';
-import { usePageState } from '@/lib/usePageState';
+import { useLaboratoryTab } from './useLaboratoryTab';
 import { TabButton, TabList } from '@/components/shared/Tabs';
 import { EmptyState, LoadingState } from '@/components/shared/States';
 import PublicationCard from '@/components/publication/PublicationCard';
@@ -128,8 +129,32 @@ export default function LaboratoryDetailClient({
   graphHelp = null,
   initialTab = 'overview',
 }) {
-  const [activeTab, setActiveTab] = usePageState('tab', initialTab);
+  const [activeTab, setActiveTab] = useLaboratoryTab(initialTab);
+  const activeTabRef = useRef(null);
   const locale = useLocale();
+
+  // Keep the selected tab visible without scrolling the page vertically.
+  useEffect(() => {
+    const tabElement = activeTabRef.current;
+    const container = tabElement?.parentElement;
+    if (!tabElement || !container) return;
+
+    const containerRect = container.getBoundingClientRect();
+    const tabRect = tabElement.getBoundingClientRect();
+    const padding = 8;
+
+    if (tabRect.left < containerRect.left) {
+      container.scrollBy({
+        left: tabRect.left - containerRect.left - padding,
+        behavior: 'smooth',
+      });
+    } else if (tabRect.right > containerRect.right) {
+      container.scrollBy({
+        left: tabRect.right - containerRect.right + padding,
+        behavior: 'smooth',
+      });
+    }
+  }, [activeTab]);
 
   const t = (key) => {
     let val = DEFAULT_TEXTS[key] ?? key;
@@ -304,25 +329,30 @@ export default function LaboratoryDetailClient({
 
       {/* Navigation tabs */}
       <div className="border-b border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-3">
           <TabList
             label="Laboratory sections"
-            className="flex -mb-px overflow-x-auto"
+            className="flex w-full flex-nowrap items-center justify-start gap-1 overflow-x-auto rounded-xl border border-gray-200 bg-gray-100/80 p-1 shadow-inner [scrollbar-width:none] dark:border-gray-800 dark:bg-gray-900/60 sm:flex-wrap sm:overflow-visible [&::-webkit-scrollbar]:hidden"
           >
-            {TABS.map((tab) => (
-              <TabButton
-                key={tab.id}
-                variant="underline"
-                active={activeTab === tab.id}
-                onSelect={setActiveTab}
-                value={tab.id}
-                idPrefix="lab"
-                panelId="lab-tabpanel"
-                icon={tab.icon}
-                label={tab.label}
-                count={tab.count}
-              />
-            ))}
+            {TABS.map((tab) => {
+              const isActive = activeTab === tab.id;
+
+              return (
+                <TabButton
+                  key={tab.id}
+                  ref={isActive ? activeTabRef : undefined}
+                  variant="segmented"
+                  active={isActive}
+                  onSelect={setActiveTab}
+                  value={tab.id}
+                  idPrefix="lab"
+                  panelId="lab-tabpanel"
+                  icon={tab.icon}
+                  label={tab.label}
+                  count={tab.count}
+                />
+              );
+            })}
           </TabList>
         </div>
       </div>

@@ -16,6 +16,7 @@ import {
   getSingleType,
 } from "@/lib/strapi";
 import LaboratoryDetailClient from "./LaboratoryDetailClient";
+import { parseLaboratoryTab } from "./laboratoryUrlState";
 import { JsonLd, laboratoryJsonLd } from "@/lib/jsonld";
 import { getLocale } from "@/lib/locale";
 
@@ -54,7 +55,7 @@ export async function generateMetadata({ params }) {
 }
 
 export default async function LaboratoryPage({ params, searchParams }) {
-  const [{ slug }, { tab }] = await Promise.all([params, searchParams]);
+  const [{ slug }, query] = await Promise.all([params, searchParams]);
   const locale = await getLocale();
 
   const labDataPromise = getLaboratoryBySlug(slug, locale);
@@ -101,7 +102,7 @@ export default async function LaboratoryPage({ params, searchParams }) {
         results={results}
         news={news}
         graphHelp={graphHelp}
-        initialTab={tab === "results" || tab === "news" ? tab : "overview"}
+        initialTab={parseLaboratoryTab(query)}
       />
     </>
   );

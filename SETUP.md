@@ -1,384 +1,243 @@
 # Development Setup Guide
 
-This guide covers detailed setup instructions and troubleshooting for developing the AI Institute website.
+This guide gets a new developer from a fresh clone to a populated local site
+with one command, and explains how to test production-like behaviour locally.
 
-## Table of Contents
+## Prerequisites
 
-- [Environment Setup](#environment-setup)
-- [Running with Docker](#running-with-docker)
-- [Local Development](#local-development)
-- [Database and Migrations](#database-and-migrations)
-- [Strapi Development](#strapi-development)
-- [Next.js Development](#nextjs-development)
-- [Troubleshooting](#troubleshooting)
-
-## Environment Setup
-
-### Prerequisites
-
-Ensure you have the following installed:
-- **Docker Desktop** (or Docker Engine + Docker Compose)
-- **Node.js 18+** and npm
+- **Docker Engine / Docker Desktop** with Docker Compose v2 (`docker compose`)
 - **Git**
-- A code editor (VS Code recommended)
+- `curl` and `tar` (for the verification script and seed extraction; standard on Linux/macOS/WSL)
+- Node.js is **not** required for container-only development. Install Node 22
+  only if you want to run Strapi/Next or their tests directly on the host.
 
-### Environment Variables
+Windows users should run the commands from WSL or Git Bash.
 
-1. Copy the example environment file:
-   ```bash
-   cp .env.example .env
-   ```
-
-2. Update the following variables in `.env`:
-
-   **For Development:**
-   - Update only the STRAPI_API_TOKEN with the key found in the admin pannel of Strapi (Settings -> API Tokens -> Read Only)
-
-   **For Production:**
-   - Generate secure secrets for all Strapi keys:
-     ```bash
-     # Generate random strings
-     openssl rand -base64 32
-     ```
-   - Update `PUBLIC_STRAPI_URL` to your production domain
-   - Use strong database passwords
-   - Set `NODE_ENV=production`
-   - Update STRAPI_API_TOKEN same as in dev env.
-
-## Running with Docker
-
-This project has **three Docker Compose configurations** with different purposes:
-
-| File | Purpose |
-|---|---|
-| `compose.yaml` | Simulates the **production environment** — full image builds, `npm start` / `next start`. Use this to verify production-like behavior. |
-| `compose.dev.yaml` | **Active development** — lightweight dev images with `strapi develop` and `next dev --turbopack`. File changes are synced instantly via Docker Compose Watch; no rebuilds needed. |
-| `compose.prod.yaml` | **Server deployment** — pulls prebuilt images from GHCR; used on the production host. |
-
-### Active Development (Recommended)
-
-Use Docker Compose Watch for day-to-day development. It syncs your local source files directly into the running containers, so Strapi's built-in watcher and Next.js's Turbopack HMR pick up changes instantly — **no image rebuilds required**.
+## Quick start
 
 ```bash
-# First time: build dev images and start the watch loop
-docker compose -f compose.dev.yaml watch
+git clone git@github.com:airi-utcn/ai-institute-site.git
+cd ai-institute-site
+./scripts/dev/setup.sh
+```
 
-# Ctrl+C stops the watch loop. Bring the stack down with:
-docker compose -f compose.dev.yaml down
+The script is idempotent and safe to re-run. On a fresh checkout it:
 
-# View logs while watching (separate terminal)
+1. Creates `.env` from `.env.example` and fills in random local secrets.
+2. Builds the development images and starts Postgres, Mailpit, MySQL and Snipe-IT.
+3. Restores the sanitized content snapshot from `dev-seed/seed.sql.gz`.
+4. Extracts the real media starter pack and lightweight placeholders into
+   `.dev/uploads` (so it never touches a maintainer's production-like
+   `server/public/uploads`).
+5. Creates the local Snipe-IT admin, sample equipment assets and an API key.
+6. Starts Strapi, creates a local admin account, a Content API token and a
+   revalidation webhook, then starts Next.js.
+7. Waits for health checks and prints the URLs and credentials.
+
+Then open **http://localhost:3000**. Run the smoke checks at any time:
+
+```bash
+./scripts/dev/verify.sh
+```
+
+### Local URLs and accounts
+
+| Service | URL | Credentials |
+|---|---|---|
+| Site | http://localhost:3000 | — |
+| Equipment | http://localhost:3000/equipment | reservation login: any `@example.test` email, e.g. `dev@example.test` |
+| Strapi admin | http://localhost:1337/admin | `admin@example.test` / `DevAdmin123!` |
+| Strapi API | http://localhost:1337/api | public read endpoints; see `.env` for the local API token |
+| Snipe-IT | http://localhost:8000 | `admin` / `DevAdmin123!` |
+| Mailpit (caught email) | http://localhost:8025 | — |
+
+These accounts and keys are **development-only**. Never reuse the local `.env`
+or `dev-seed/` for production.
+
+### What is seeded
+
+The database snapshot keeps the production content structure: thousands of
+publications, people, projects, events, translations, drafts, graph links and
+single types. What it does **not** contain:
+
+- admin users, sessions, API tokens or webhooks from production
+- real reservations or analytics events
+
+`dev-seed/media-starter.tar.gz` contains a small curated set of real logos,
+portraits, hero/content images and publication PDFs (real PDFs are included so
+publication pages and download flows can be tested). Every other media path
+referenced by the content gets a tiny valid placeholder (1x1 image, short PDF,
+test MP4, etc.). To use the full real uploads folder on a maintainer machine,
+set `DEV_UPLOADS_DIR=./server/public/uploads` in `.env` (setup respects existing
+files and will not move or overwrite real uploads).
+
+## Day-to-day development
+
+Source directories are bind-mounted into the containers, so changes on the host
+hot-reload in Strapi (`strapi develop`) and Next.js (`next dev --turbopack`).
+Content-Type Builder changes made in Strapi admin are written back to
+`server/src` on the host.
+
+```bash
+# View logs
 docker compose -f compose.dev.yaml logs -f strapi
 docker compose -f compose.dev.yaml logs -f nextjs
+
+# Stop the stack (keeps the database and uploads)
+docker compose -f compose.dev.yaml down
+
+# Start it again
+docker compose -f compose.dev.yaml up -d
+
+# Stop and delete containers; local dev volumes are kept by 'down',
+# use -v only if you also want to delete the seeded database and Snipe-IT data
+docker compose -f compose.dev.yaml down -v
 ```
 
-What gets synced automatically:
-- `server/src/` and `server/config/` → Strapi (reloads on save)
-- `web/src/` and `web/public/` → Next.js (HMR on save)
-- Either `package.json` → triggers a container rebuild (rare)
-
-### Production Simulation
-
-Use the default `compose.yaml` to test the full production build locally (full image builds, admin bundle compiled ahead of time, `npm start`).
+### Reset or refresh the seed
 
 ```bash
-# Build and start containers (can be run from anywhere in the project)
-docker compose up --build
-
-# Wait for Strapi to initialize (check logs for "Server started")
-# Then open http://localhost:1337 and create admin user. If it redirects wrong, try again
-# The frontend will be at http://localhost:3000
-
-# Start previously built containers (no rebuild)
-docker compose up
-
-# Stop containers (Ctrl+C, then)
-docker compose down
-
-# Rebuild after changes
-docker compose up --build
-
-# View logs
-docker compose logs -f strapi
-docker compose logs -f nextjs
+# Replace Postgres content and dev uploads with the committed seed again
+./scripts/dev/setup.sh --reseed
 ```
 
-### Accessing Containers
+`--reseed` does not reset Snipe-IT or Mailpit. If you need a clean Snipe-IT
+too, remove its volumes (`docker compose -f compose.dev.yaml down -v`) and run
+setup again. Setup will not silently overwrite an existing local database if
+`dev-seed/` changes; it prints a warning and asks you to run `--reseed`.
+
+## Testing production-like issues locally
+
+- **Content pages / APIs / search / graph:** the seed contains the full content
+  graph, so reproduce issues against real slugs and relations. Strapi API:
+  `curl http://localhost:1337/api/publications?pagination[pageSize]=1`.
+- **Emails:** Mailpit catches everything sent by Strapi/Snipe-IT at
+  http://localhost:8025. Development uses Mailpit as SMTP with no auth;
+  draft-notification cron is disabled by default
+  (`DRAFT_NOTIFICATION_CRON_ENABLED=false`).
+- **Institutional login / reservations:** a local-only OIDC provider is mounted
+  at `/api/dev-oidc` inside the Next.js app (`AUTH_DEV_MODE=true`,
+  `AUTH_OIDC_ISSUER=http://localhost:3000/api/dev-oidc`). Sign in on
+  `/equipment` with any `@example.test` address; the full authorization-code +
+  PKCE + ID-token verification flow runs against the real app code. It is
+  disabled when `NODE_ENV=production` or `AUTH_DEV_MODE=false`.
+- **Snipe-IT synchronization:** three sample assets (`AIRI-DEV-001` … `003`) are
+  imported as "Ready to Deploy". Submit a reservation in the site, approve/
+  check it out in Strapi admin → Reservations, then verify the status in
+  Snipe-IT.
+- **Previews / revalidation:** setup creates a local webhook pointing to
+  `http://nextjs:3000/api/revalidate` with the dev `REVALIDATION_SECRET`.
+- **Production builds:** `compose.yaml` still builds/starts the production
+  simulation (`npm start` / `next start`). It reuses the local Postgres volume
+  and reads `DEV_UPLOADS_DIR` from `.env`, so stop `compose.dev.yaml` first:
+  ```bash
+  docker compose -f compose.dev.yaml down
+  docker compose up --build
+  ```
+  The production simulation does not enable the dev OIDC provider.
+
+### Running tests
+
+Unit tests live in `web/tests` and `server/tests` and have package scripts:
 
 ```bash
-# Enter Strapi container
-docker exec -it ai-institute-site-strapi-1 /bin/sh
-
-# Enter Next.js container
-docker exec -it ai-institute-site-web-1 /bin/sh
-
-# View database
-docker exec -it ai-institute-site-postgres-1 psql -U strapi -d strapi
+# On the host (Node 22 + npm install already done) or inside a container
+cd web && npm run test:publication-query      # see web/package.json for all scripts
+cd ../server && npm run test:analytics        # see server/package.json for all scripts
 ```
 
-## Local Development
-
-Running services locally gives faster iteration, and allows Strapi schema changes, which will not be persisted if ran in containers. 
-Do keep in mind, you can really only work on services independently, so you can't test API calls and such. 
-
-### Backend (Strapi)
+You can also run them inside the running containers without a host install:
 
 ```bash
-cd server
-
-# Install dependencies
-npm install
-
-# Run in development mode (with auto-reload)
-npm run develop
-
-# Build admin panel
-npm run build
-
-# Run in production mode
-npm start
+docker compose -f compose.dev.yaml exec nextjs npm run test:publication-query
+docker compose -f compose.dev.yaml exec strapi npm run test:analytics
 ```
 
-**Strapi will be available at:**
-- Admin: http://localhost:1337/strapi/admin
-- API: http://localhost:1337/api
+## Strapi development notes
 
-### Frontend (Next.js)
+- **Draft & publish:** un-published documents have `publishedAt=null`; use
+  `status=draft` with an authenticated token for admin-side requests. Public
+  traffic must never send a status parameter.
+- **Schema changes:** edit files in `server/src/api/*/content-types/` or use
+  Content-Type Builder. The bind mount writes changes back to the host.
+  Restart Strapi after content-type edits if it does not reload on its own.
+  Adding an npm dependency requires rebuilding:
+  `docker compose -f compose.dev.yaml build strapi`.
+- **Database migrations:** application data migrations live in
+  `server/database/migrations/` and run when Strapi starts.
+- **API testing:** public reads work without a token; authenticated calls use
+  `Authorization: Bearer $STRAPI_API_TOKEN` from `.env`.
 
-```bash
-cd web
+## Environment variables
 
-# Install dependencies
-npm install
+`.env.example` documents every setting with development defaults. The
+development-only areas are:
 
-# Run development server
-npm run dev
+- `AUTH_DEV_MODE`, `AUTH_OIDC_ISSUER`, `AUTH_CLIENT_ID`,
+  `AUTH_CLIENT_SECRET`, `AUTH_ALLOWED_EMAIL_DOMAINS` — local OIDC provider
+- `SMTP_HOST=mailpit`, `SMTP_PORT=1025`, empty username/password — caught email
+- `DRAFT_NOTIFICATION_CRON_ENABLED=false`, `ANALYTICS_PLUGIN_ENABLED=false`,
+  `ANALYTICS_ENABLED=false` — no cron/email/analytics side effects by default
+- `DEV_*_PORT` variables — optional loopback port overrides
+  (`DEV_NEXT_PORT`, `DEV_STRAPI_PORT`, `DEV_POSTGRES_PORT`,
+  `DEV_SNIPEIT_PORT`, `DEV_MAILPIT_UI_PORT`, `DEV_MAILPIT_SMTP_PORT`).
+  If you change `DEV_NEXT_PORT`, also update `AUTH_URL`,
+  `AUTH_REDIRECT_URI` and `AUTH_OIDC_ISSUER` to match the host port;
+  `AUTH_DEV_INTERNAL_URL` keeps server-side token/discovery calls inside the
+  container.
+- `DEV_UPLOADS_DIR` — where setup extracts seed media (default `.dev/uploads`)
 
-# Build for production
-npm run build
+For production, set real values for all secrets (`openssl rand -base64 32`),
+real SMTP, a real OIDC provider, and **do not** commit `.env`. Use
+`compose.prod.yaml` on the server and `compose.yaml` for local production
+simulation.
 
-# Run production build
-npm start
+## Maintaining the development seed
 
-# Generate static export
-npm run export
-```
+`dev-seed/` is maintained by a script, not by hand. See
+[`scripts/dev-seed/README.md`](scripts/dev-seed/README.md) for:
+- how to regenerate the sanitized dump + starter media from a production-like
+  local database (`node scripts/dev-seed/build-seed.mjs`)
+- how sanitization works (`scripts/dev-seed/sanitize.sql`)
+- how to adjust media budgets/starter selection
 
-**Next.js will be available at:**
-- http://localhost:3000
-
-## Database and Migrations
-
-### Migrating Legacy Data
-
-The project includes a script to import JSON data into Strapi. Serves as a good start for testing purposes. 
-
-```bash
-# If using Docker:
-docker cp web/src/app/data ai-institute-site-strapi-1:/app/migration-data
-docker exec -it ai-institute-site-strapi-1 /bin/sh -c \
-  "MIGRATION_DATA_ROOT=/app/migration-data node /app/scripts/migrate-json.js"
-
-# If running Strapi locally:
-cd server
-MIGRATION_DATA_ROOT=../web/src/app/data node scripts/migrate-json.js
-```
-
-This script:
-- Imports people, projects, publications, resources, etc.
-- Automatically publishes content
-- Is idempotent (safe to run multiple times)
-
-### Migrating Internationalization & Static Content (i18n)
-
-To migrate all localized static text into Strapi single types across 11 languages (`en`, `ro`, `fr`, `de`, `es`, `it`, `el`, `tr`, `bg`, `lv`, `zh`):
-
-```bash
-# If running locally with Node:
-cd server
-npm run migrate:i18n
-
-# If using Docker (Development or Production):
-docker compose exec strapi npm run migrate:i18n
-
-# In production with compose.prod.yaml:
-docker compose -f compose.prod.yaml exec strapi npm run migrate:i18n
-```
-
-### Database Operations
-
-```bash
-# Reset database (Docker)
-docker compose down -v  # Removes volumes, data WILL be lost.
-docker compose up --build
-
-# Backup database (custom format — required for pg_restore)
-docker exec ai-institute-site-postgres-1 pg_dump -U strapi -Fc strapi > backup.dump
-
-# Restore database
-# IMPORTANT: use pg_restore (not psql) and always pass -U, otherwise PostgreSQL
-# tries to connect as your OS user (e.g. root) and throws "role root does not exist".
-docker exec -i ai-institute-site-postgres-1 pg_restore -U strapi -d strapi < backup.dump
-```
-
-## Strapi Development
-
-### Content Type Development
-
-Ideally, all changes should be made from the admin interface, but if you want to go "manual"...
-
-When creating or modifying content types:
-
-1. Edit files in `server/src/api/*/content-types/`
-2. Restart Strapi to apply changes:
-   ```bash
-   # Docker: requires rebuild
-   docker compose up --build
-
-   # Local: automatic reload in dev mode
-   npm run develop
-   ```
-
-3. Verify in admin panel
-4. Test API endpoints
-
-### Understanding Strapi States
-
-- **Draft** - Content exists but not published
-- **Published** - Content is live
-- Use `?status=draft` or `?status=published` in server-side API calls (Strapi v5). Public traffic must never send a status parameter.
-
-### API Testing
-
-```bash
-# Get all published projects
-curl http://localhost:1337/api/projects
-
-# Get projects with populated relations
-curl http://localhost:1337/api/projects?populate=*
-
-# Read draft content (requires an authenticated API token)
-curl -H "Authorization: Bearer $STRAPI_API_TOKEN" \
-  'http://localhost:1337/api/projects?status=draft'
-```
-
-### Admin Panel Tips
-
-- **First run:** Create an admin user at `/strapi/admin`
-- **Content types:** Manage in Content-Type Builder
-- **Permissions:** Configure in Settings > Roles
-- **Media:** Upload in Media Library
-
-## Next.js Development
-
-### Project Structure
-
-```
-web/src/
-├── app/              # App router pages
-│   ├── page.js      # Homepage
-│   ├── layout.js    # Root layout
-│   ├── about/       # About page
-│   ├── research/    # Research sections
-│   └── ...
-├── components/       # Reusable components
-└── lib/             # Utility functions
-    └── strapi.js    # Strapi API client
-```
-
-### Fetching Data from Strapi
-
-Check the Strapi.js file. Should give you info on how we roll at the moment. 
-
-### Environment Variables
-
-Next.js uses:
-- `PUBLIC_STRAPI_URL` - Strapi API endpoint
-- `STRAPI_API_TOKEN` - Authentication token (if required)
+Refreshing the seed is a maintainer task; regular contributors can use the
+committed snapshot and never need production access.
 
 ## Troubleshooting
 
-### Strapi Issues
+**A port is already in use.** Override the loopback port in `.env` using the
+`DEV_*_PORT` variables listed above (and update auth URLs if changing the Next
+port), then run `./scripts/dev/setup.sh` again.
 
-**Problem:** Schema changes not reflected
+**Strapi admin shows stale content / setup leaves my old database.** Setup does
+not overwrite an existing Postgres volume. Run `./scripts/dev/setup.sh --reseed`
+to replace it with the committed seed.
+
+**Schema changes aren't reflected.** Restart Strapi:
+`docker compose -f compose.dev.yaml restart strapi`. For dependency changes,
+run `docker compose -f compose.dev.yaml build strapi` then restart.
+
+**Media is broken / images are tiny placeholders.** That is expected for files
+outside the starter pack. Starter images/PDFs are real; the rest are generated
+placeholders. Add files to `.dev/uploads`, or point `DEV_UPLOADS_DIR` at a real
+uploads folder.
+
+**Snipe-IT has no assets / API errors.** Check `docker compose -f compose.dev.yaml logs snipe-it`. The setup script bootstraps the admin, Laravel Passport keys client and sample assets; if Snipe-IT data is stale, reset its volumes and re-run setup.
+
+**Reset everything.** Stop and remove volumes, then start fresh:
+
 ```bash
-# Solution: Rebuild containers
-docker compose down
-docker compose up --build
+docker compose -f compose.dev.yaml down -v
+./scripts/dev/setup.sh
 ```
 
-**Problem:** Can't access admin panel
-- `STRAPI_ADMIN_URL` is relative to `PUBLIC_STRAPI_URL`. With
-  `PUBLIC_STRAPI_URL=https://airi.utcluj.ro/strapi`, use `/admin` to get
-  `https://airi.utcluj.ro/strapi/admin`. Using `/strapi/admin` here produces
-  the doubled `/strapi/strapi/admin` path.
-- Verify container is running: `docker compose ps`
-- Check logs: `docker compose logs strapi`
+**Logs.** Always check service logs first:
+`docker compose -f compose.dev.yaml logs -f strapi nextjs snipe-it postgres`.
 
-**Problem:** API returns empty data
-- Verify content is published in admin panel
-- Check permissions in Settings > Roles > Public
-- Use the admin **Preview** action to inspect draft content
+## Need more help?
 
-### Next.js Issues
-
-**Problem:** Can't fetch data from Strapi
-- Verify `PUBLIC_STRAPI_URL` in `.env`
-- Check Strapi is running and accessible
-- Test API endpoint directly with curl
-- Check docker logs
-
-**Problem:** Build fails
-```bash
-# Clear cache and rebuild
-cd web
-rm -rf .next
-npm run build
-```
-
-### Docker Issues
-
-**Problem:** Port already in use
-```bash
-# Find what's using the port
-lsof -i :3000
-lsof -i :1337
-
-# Stop the process or change ports in compose.yaml
-```
-
-**Problem:** Out of disk space
-```bash
-# Remove all containers, images and networks that are not running right now.
-# Be advised, you'll have to build from scratch afterwards. 
-docker system prune -a
-
-# Remove volumes (WARNING: deletes database)
-docker compose down -v
-```
-
-### Database Issues
-
-**Problem:** Connection refused
-- Verify PostgreSQL container is running
-- Check `DATABASE_HOST` matches service name in compose.yaml
-- Wait a few seconds for PostgreSQL to fully start
-
-**Problem:** Migration script fails
-- Ensure data directory path is correct
-- Check file permissions
-- Verify Strapi is fully started before running migration
-
-## Development Tips
-
-1. **Hot Reload:** Use `npm run develop` for Strapi and `npm run dev` for Next.js
-2. **Logs:** Always check logs when something doesn't work
-3. **Docker Volumes:** Data persists in volumes even when containers stop
-4. **Schema Changes:** Always require Strapi restart/rebuild
-5. **Git:** Don't commit `.env`, `node_modules`, or build artifacts
-
-## Need More Help?
-
-- Check the [main README](./README.md)
-- Review [Strapi Documentation](https://docs.strapi.io/)
-- Review [Next.js Documentation](https://nextjs.org/docs)
-- Open an issue on GitHub
+- [README](./README.md) — project overview and docs links
+- [CONTRIBUTING](./CONTRIBUTING.md) — workflow and standards
+- [docs/authentication.md](./docs/authentication.md) — production OIDC setup
+- [SNIPEIT_DOCS.md](./SNIPEIT_DOCS.md) — equipment reservation architecture

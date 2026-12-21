@@ -4,6 +4,17 @@ The public site uses an institutional OIDC provider to protect equipment
 reservations. The equipment catalog itself stays public; signing in is required
 only when a user opens the reservation form or submits a reservation.
 
+> **Local development:** `./scripts/dev/setup.sh` enables a development-only
+> OIDC provider mounted at `/api/dev-oidc` inside the Next.js app
+> (`AUTH_DEV_MODE=true`, `AUTH_OIDC_ISSUER=http://localhost:3000/api/dev-oidc`,
+> `AUTH_CLIENT_ID=airi-dev-web`, `AUTH_CLIENT_SECRET=dev-oidc-secret`,
+> `AUTH_ALLOWED_EMAIL_DOMAINS=example.test`). Enter any `@example.test` email
+> (default `dev@example.test`) on the sign-in page. It exercises the real
+> authorization-code + PKCE + ID-token verification flow. The provider returns
+> 404 in production and whenever `AUTH_DEV_MODE` is not `true`; never deploy
+> with `AUTH_DEV_MODE=true`. The production sections below apply to real
+> deployments.
+
 The frontend works with **Microsoft Entra ID** or **Keycloak** (or any other
 standard OIDC provider). The only difference is configuration.
 

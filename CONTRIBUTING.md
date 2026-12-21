@@ -4,11 +4,12 @@ Thanks for your interest in contributing! This guide will help you get started w
 
 ## Getting Started
 
-1. **Fork the repository** and clone your fork locally
-2. Follow the setup instructions in [SETUP.md](./SETUP.md)
-3. Create a new branch for your work
-4. Make your changes and test thoroughly
-5. Submit a pull request
+1. **Fork the repository** (or clone the main repository if you have access) and clone it locally
+2. Run `./scripts/dev/setup.sh` — see [SETUP.md](./SETUP.md) for details
+3. Confirm the environment with `./scripts/dev/verify.sh`
+4. Create a new branch for your work
+5. Make your changes and test thoroughly (`SETUP.md` lists test commands; use `--reseed` to reset local content)
+6. Submit a pull request
 
 ## Task Management
 

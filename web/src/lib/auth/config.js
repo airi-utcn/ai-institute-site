@@ -150,6 +150,13 @@ export function getAuthConfig() {
     // Sent as kc_idp_hint so Keycloak skips its local login form.
     idpHint: clean(process.env.AUTH_OIDC_IDP_HINT),
     prompt: clean(process.env.AUTH_PROMPT),
+    // Development-only: server-side requests to the local /api/dev-oidc
+    // provider must stay inside the container (the browser-facing issuer may
+    // use another host port).
+    devInternalUrl:
+      clean(process.env.AUTH_DEV_MODE) === "true"
+        ? clean(process.env.AUTH_DEV_INTERNAL_URL)
+        : "",
   };
 }
 

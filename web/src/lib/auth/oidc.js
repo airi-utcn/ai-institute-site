@@ -41,10 +41,19 @@ export async function getOidcMetadata(config) {
   const cached = metadataCache.get(config.issuer);
   if (cached && cached.expiresAt > Date.now()) return cached.value;
 
-  const discoveryUrl = new URL(
-    ".well-known/openid-configuration",
-    `${config.issuer}/`
-  );
+  let discoveryUrl;
+  if (config.devInternalUrl) {
+    const issuerPath = new URL(config.issuer).pathname.replace(/\/+$/, "");
+    discoveryUrl = new URL(
+      `${issuerPath}/.well-known/openid-configuration`,
+      `${config.devInternalUrl.replace(/\/+$/, "")}/`
+    );
+  } else {
+    discoveryUrl = new URL(
+      ".well-known/openid-configuration",
+      `${config.issuer}/`
+    );
+  }
 
   let response;
   try {

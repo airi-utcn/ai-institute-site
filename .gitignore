@@ -69,3 +69,8 @@ docs/paper-graph-validation-*.md
 # python
 __pycache__/
 *.py[cod]
+
+# local development state (seed marker, generated uploads, temp env files)
+.dev/
+.env.*
+!.env.example

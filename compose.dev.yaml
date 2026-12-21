@@ -1,17 +1,17 @@
 # Development Docker Compose configuration
 #
-# Use `docker compose -f compose.dev.yaml watch` to start all services
-# with hot-reload and automatic file sync — no full image rebuilds needed.
+# Quick start: ./scripts/dev/setup.sh
+# Manual start after seeding: docker compose -f compose.dev.yaml up -d
 #
-# How `watch` works:
-#   - action: sync  → copies changed files straight into the running container
-#                     (HMR in strapi develop / next dev picks them up instantly)
-#   - action: rebuild → triggers a full container rebuild only for dependency changes
+# Source directories are bind-mounted so Strapi/Next hot reload as soon as
+# files change on the host, and schema edits made in Strapi's admin persist in
+# server/src. Uploads are served from DEV_UPLOADS_DIR (default ./.dev/uploads)
+# so seeding never touches a maintainer's production-like uploads folder.
 
 services:
   postgres:
     image: public.ecr.aws/docker/library/postgres:16
-    restart: always
+    restart: unless-stopped
     environment:
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
@@ -19,20 +19,34 @@ services:
     volumes:
       - pgdata:/var/lib/postgresql/data
     ports:
-      - "5432:5432"
+      - "127.0.0.1:${DEV_POSTGRES_PORT:-5432}:5432"
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+
+  mailpit:
+    image: axllent/mailpit:v1.21.8
+    restart: unless-stopped
+    environment:
+      MP_MAX_MESSAGES: "500"
+    ports:
+      - "127.0.0.1:${DEV_MAILPIT_UI_PORT:-8025}:8025"
+      - "127.0.0.1:${DEV_MAILPIT_SMTP_PORT:-1025}:1025"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8025/livez"]
       interval: 10s
       timeout: 5s
-      retries: 5
-      start_period: 10s
+      retries: 6
+      start_period: 5s
 
   strapi:
     build:
       context: ./server
       dockerfile: Dockerfile.dev
-    # No static build-time args needed — strapi develop builds the admin live.
-    restart: no
+    restart: unless-stopped
     environment:
       DATABASE_CLIENT: ${DATABASE_CLIENT}
       DATABASE_HOST: ${DATABASE_HOST}
@@ -41,10 +55,10 @@ services:
       DATABASE_USERNAME: ${DATABASE_USERNAME}
       DATABASE_PASSWORD: ${DATABASE_PASSWORD}
       NODE_ENV: development
-      PUBLIC_STRAPI_URL: ${PUBLIC_STRAPI_URL}
-      STRAPI_ADMIN_URL: ${STRAPI_ADMIN_URL}
+      PUBLIC_STRAPI_URL: ${PUBLIC_STRAPI_URL:-http://localhost:1337}
+      STRAPI_ADMIN_URL: ${STRAPI_ADMIN_URL:-/admin}
       CLIENT_URL: ${CLIENT_URL:-http://localhost:3000}
-      SNIPEIT_PUBLIC_URL: ${SNIPEIT_PUBLIC_URL}
+      SNIPEIT_PUBLIC_URL: ${SNIPEIT_PUBLIC_URL:-http://localhost:8000}
       PREVIEW_SECRET: ${PREVIEW_SECRET}
       ADMIN_JWT_SECRET: ${ADMIN_JWT_SECRET}
       JWT_SECRET: ${JWT_SECRET}
@@ -52,16 +66,18 @@ services:
       API_TOKEN_SALT: ${API_TOKEN_SALT}
       APP_KEYS: ${APP_KEYS}
       TRANSFER_TOKEN_SALT: ${TRANSFER_TOKEN_SALT}
-      SNIPEIT_URL: ${SNIPEIT_URL}
+      SNIPEIT_URL: ${SNIPEIT_URL:-http://snipe-it:80}
       SNIPEIT_API_KEY: ${SNIPEIT_API_KEY}
-      SMTP_HOST: ${SMTP_HOST}
-      SMTP_PORT: ${SMTP_PORT}
-      SMTP_USERNAME: ${SMTP_USERNAME}
-      SMTP_PASSWORD: ${SMTP_PASSWORD}
-      SMTP_DEFAULT_FROM: ${SMTP_DEFAULT_FROM}
-      SMTP_DEFAULT_REPLY_TO: ${SMTP_DEFAULT_REPLY_TO}
-      DRAFT_NOTIFICATION_ROLE: ${DRAFT_NOTIFICATION_ROLE}
-      DRAFT_NOTIFICATION_CRON: ${DRAFT_NOTIFICATION_CRON}
+      SMTP_HOST: ${SMTP_HOST:-mailpit}
+      SMTP_PORT: ${SMTP_PORT:-1025}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_DEFAULT_FROM: ${SMTP_DEFAULT_FROM:-AIRi Dev <dev@example.test>}
+      SMTP_DEFAULT_REPLY_TO: ${SMTP_DEFAULT_REPLY_TO:-dev@example.test}
+      DRAFT_NOTIFICATION_ROLE: ${DRAFT_NOTIFICATION_ROLE:-Editor}
+      DRAFT_NOTIFICATION_CRON: ${DRAFT_NOTIFICATION_CRON:-0 17 * * *}
+      DRAFT_NOTIFICATION_CRON_ENABLED: ${DRAFT_NOTIFICATION_CRON_ENABLED:-false}
+      ANALYTICS_PLUGIN_ENABLED: ${ANALYTICS_PLUGIN_ENABLED:-false}
       ANALYTICS_INGEST_SECRET: ${ANALYTICS_INGEST_SECRET:-}
       ANALYTICS_HASH_SECRET: ${ANALYTICS_HASH_SECRET:-}
       ANALYTICS_RAW_RETENTION_DAYS: ${ANALYTICS_RAW_RETENTION_DAYS:-365}
@@ -69,42 +85,32 @@ services:
       ANALYTICS_GEOIP_ENABLED: ${ANALYTICS_GEOIP_ENABLED:-true}
       ANALYTICS_DEBUG: ${ANALYTICS_DEBUG:-false}
     ports:
-      - "1337:1337"
+      - "127.0.0.1:${DEV_STRAPI_PORT:-1337}:1337"
     volumes:
-      - ./server/public/uploads:/app/public/uploads
-      # Adding another volume so Strapi can write schema changes to the codebase
-      # - ./server/src:/app/src
+      - ${DEV_UPLOADS_DIR:-./.dev/uploads}:/app/public/uploads
+      - ./server/src:/app/src
+      - ./server/config:/app/config
+      - ./server/database:/app/database
+      - ./server/scripts:/app/scripts
     depends_on:
       postgres:
         condition: service_healthy
-    develop:
-      watch:
-        # Sync application source into the container — strapi develop detects the
-        # change and hot-reloads without a container restart.
-        - action: sync
-          path: ./server/src
-          target: /app/src
-          ignore:
-            - node_modules/
-        - action: sync
-          path: ./server/config
-          target: /app/config
-          ignore:
-            - node_modules/
-        - action: sync
-          path: ./server/database
-          target: /app/database
-        # Rebuild the image when dependencies change (slow path, rarely needed).
-        - action: rebuild
-          path: ./server/package.json
-        - action: rebuild
-          path: ./server/package-lock.json
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:1337/_health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+      interval: 5s
+      timeout: 5s
+      retries: 24
+      start_period: 45s
 
   nextjs:
     build:
       context: ./web
       dockerfile: Dockerfile.dev
-    restart: no
+    restart: unless-stopped
     environment:
       NODE_ENV: development
       PORT: "3000"
@@ -115,8 +121,8 @@ services:
       REVALIDATION_ALLOW_QUERY_SECRET: ${REVALIDATION_ALLOW_QUERY_SECRET:-false}
       PREVIEW_SECRET: ${PREVIEW_SECRET}
       # Public URL used by the browser (same host, different port in dev)
-      PUBLIC_STRAPI_URL: ${PUBLIC_STRAPI_URL}
-      NEXT_PUBLIC_STRAPI_URL: ${NEXT_PUBLIC_STRAPI_URL:-${PUBLIC_STRAPI_URL}}
+      PUBLIC_STRAPI_URL: ${PUBLIC_STRAPI_URL:-http://localhost:1337}
+      NEXT_PUBLIC_STRAPI_URL: ${NEXT_PUBLIC_STRAPI_URL:-${PUBLIC_STRAPI_URL:-http://localhost:1337}}
       # Server-to-server URL inside the Docker network
       STRAPI_INTERNAL_URL: ${STRAPI_INTERNAL_URL:-http://strapi:1337}
       ANALYTICS_ENABLED: ${ANALYTICS_ENABLED:-false}
@@ -126,15 +132,18 @@ services:
       GRAPH_MESO_MIN_NODE_PAPERS: ${GRAPH_MESO_MIN_NODE_PAPERS:-3}
       GRAPH_MESO_MAX_NODES: ${GRAPH_MESO_MAX_NODES:-20}
       GRAPH_MESO_MIN_NODES: ${GRAPH_MESO_MIN_NODES:-8}
-      SNIPEIT_URL: ${SNIPEIT_URL}
-      SNIPEIT_PUBLIC_URL: ${SNIPEIT_PUBLIC_URL}
+      SNIPEIT_URL: ${SNIPEIT_URL:-http://snipe-it:80}
+      SNIPEIT_PUBLIC_URL: ${SNIPEIT_PUBLIC_URL:-http://localhost:8000}
       SNIPEIT_API_KEY: ${SNIPEIT_API_KEY}
       TIMETABLE_URL: ${TIMETABLE_URL:-https://timetable.utcluj.ro}
       TIMETABLE_PUBLIC_URL: ${TIMETABLE_PUBLIC_URL:-}
+      # Local OIDC provider mounted in the Next.js app for development.
+      AUTH_DEV_MODE: ${AUTH_DEV_MODE:-true}
+      AUTH_DEV_INTERNAL_URL: ${AUTH_DEV_INTERNAL_URL:-http://127.0.0.1:3000}
       AUTH_MICROSOFT_TENANT_ID: ${AUTH_MICROSOFT_TENANT_ID:-}
-      AUTH_OIDC_ISSUER: ${AUTH_OIDC_ISSUER:-}
-      AUTH_CLIENT_ID: ${AUTH_CLIENT_ID:-}
-      AUTH_CLIENT_SECRET: ${AUTH_CLIENT_SECRET:-}
+      AUTH_OIDC_ISSUER: ${AUTH_OIDC_ISSUER:-http://localhost:3000/api/dev-oidc}
+      AUTH_CLIENT_ID: ${AUTH_CLIENT_ID:-airi-dev-web}
+      AUTH_CLIENT_SECRET: ${AUTH_CLIENT_SECRET:-dev-oidc-secret}
       AUTH_URL: ${AUTH_URL:-http://localhost:3000}
       AUTH_REDIRECT_URI: ${AUTH_REDIRECT_URI:-http://localhost:3000/api/auth/callback}
       AUTH_SECRET: ${AUTH_SECRET}
@@ -143,40 +152,32 @@ services:
       AUTH_PROVIDER_NAME: "${AUTH_PROVIDER_NAME:-institutional account}"
       AUTH_PROVIDER_LABEL: "${AUTH_PROVIDER_LABEL:-Continue with institutional login}"
       AUTH_OIDC_IDP_HINT: ${AUTH_OIDC_IDP_HINT:-}
-      AUTH_ALLOWED_EMAIL_DOMAINS: ${AUTH_ALLOWED_EMAIL_DOMAINS:-}
+      AUTH_ALLOWED_EMAIL_DOMAINS: ${AUTH_ALLOWED_EMAIL_DOMAINS:-example.test}
       AUTH_ALLOWED_GROUPS: ${AUTH_ALLOWED_GROUPS:-}
       AUTH_ALLOWED_GROUP_IDS: ${AUTH_ALLOWED_GROUP_IDS:-}
       AUTH_PROMPT: ${AUTH_PROMPT:-}
       AUTH_SESSION_MAX_AGE_HOURS: ${AUTH_SESSION_MAX_AGE_HOURS:-12}
     ports:
-      - "3000:3000"
+      - "127.0.0.1:${DEV_NEXT_PORT:-3000}:3000"
+    volumes:
+      - ./web/src:/app/src
+      - ./web/public:/app/public
+      - ./web/next.config.mjs:/app/next.config.mjs
+      - ./web/tailwind.config.mjs:/app/tailwind.config.mjs
+      - ./web/postcss.config.mjs:/app/postcss.config.mjs
     depends_on:
-      - strapi
-    develop:
-      watch:
-        # Sync source and public assets — next dev / Turbopack picks up changes
-        # immediately via HMR without restarting the container.
-        - action: sync
-          path: ./web/src
-          target: /app/src
-          ignore:
-            - node_modules/
-        - action: sync
-          path: ./web/public
-          target: /app/public
-        # Sync config files that affect the dev server
-        - action: sync
-          path: ./web/next.config.mjs
-          target: /app/next.config.mjs
-        - action: sync
-          path: ./web/tailwind.config.mjs
-          target: /app/tailwind.config.mjs
-        - action: sync
-          path: ./web/postcss.config.mjs
-          target: /app/postcss.config.mjs
-        # Rebuild only when dependencies change
-        - action: rebuild
-          path: ./web/package.json
+      strapi:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:3000/').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+      interval: 10s
+      timeout: 10s
+      retries: 18
+      start_period: 60s
 
   mysql-snipeit:
     image: public.ecr.aws/docker/library/mysql:8.0
@@ -189,20 +190,23 @@ services:
     volumes:
       - mysql-snipeit-data:/var/lib/mysql
     healthcheck:
-      test: ["CMD-SHELL", "mysqladmin ping -h localhost -u root -p$$SNIPEIT_DB_ROOT_PASSWORD || exit 1"]
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -u root -p$$MYSQL_ROOT_PASSWORD || exit 1"]
       interval: 5s
       timeout: 5s
-      retries: 10
+      retries: 12
       start_period: 15s
 
   snipe-it:
     build:
       context: ./snipe-it
+      args:
+        SNIPE_IT_IMAGE: ${SNIPE_IT_IMAGE:-ghcr.io/airi-utcn/ai-institute-site/mirror/snipe-it:v8.8.3}
     restart: unless-stopped
     ports:
-      - "8000:80"
+      - "127.0.0.1:${DEV_SNIPEIT_PORT:-8000}:80"
     environment:
       APP_ENV: production
+      APP_DEBUG: "false"
       APP_URL: ${SNIPEIT_PUBLIC_URL:-http://localhost:8000}
       APP_KEY: ${SNIPEIT_APP_KEY}
       APP_TRUSTED_PROXIES: "*"
@@ -219,62 +223,6 @@ services:
     depends_on:
       mysql-snipeit:
         condition: service_healthy
-
-  # Paper sync scheduler service (containerized cron, similar to prod).
-  # Default local schedule runs every 10 minutes for quick validation.
-  # Override with PAPER_SYNC_CRON in .env, e.g. "0 0 * * 6" for Saturday midnight.
-  # paper-sync:
-  #   build:
-  #     context: ./research-paper-graph
-  #     dockerfile: Dockerfile
-  #   # profiles: ["tools"]
-  #   entrypoint: ["bash", "/app/entrypoint.sh"]
-  #   environment:
-  #     STRAPI_URL: http://strapi:1337
-  #     STRAPI_API_TOKEN: ${STRAPI_API_TOKEN}
-  #     OPENALEX_API_KEY: ${OPENALEX_API_KEY:-}
-  #     PAPER_SYNC_CRON: ${PAPER_SYNC_CRON:-*/10 * * * *}
-  #     TZ: ${PAPER_SYNC_TZ:-UTC}
-  #     GRAPH_SIMILARITY_THRESHOLD: ${GRAPH_SIMILARITY_THRESHOLD:-0.6}
-  #     GRAPH_DUPLICATE_THRESHOLD: ${GRAPH_DUPLICATE_THRESHOLD:-0.92}
-  #     GRAPH_AI_MODEL: ${GRAPH_AI_MODEL:-all-MiniLM-L6-v2}
-  #     GRAPH_HDBSCAN_MIN_CLUSTER_SIZE: ${GRAPH_HDBSCAN_MIN_CLUSTER_SIZE:-12}
-  #     GRAPH_HDBSCAN_MIN_SAMPLES: ${GRAPH_HDBSCAN_MIN_SAMPLES:-3}
-  #     GRAPH_SECONDARY_CLUSTER_DISTANCE_THRESHOLD: ${GRAPH_SECONDARY_CLUSTER_DISTANCE_THRESHOLD:-0.7}
-  #     GRAPH_TOPIC_HDBSCAN_MIN_CLUSTER_SIZE: ${GRAPH_TOPIC_HDBSCAN_MIN_CLUSTER_SIZE:-3}
-  #     GRAPH_TOPIC_HDBSCAN_MIN_SAMPLES: ${GRAPH_TOPIC_HDBSCAN_MIN_SAMPLES:-2}
-  #     GRAPH_TOP_K: ${GRAPH_TOP_K:-20}
-  #   volumes:
-  #     - ./research-paper-graph:/app
-  #   depends_on:
-  #     - strapi
-
-  # One-off runner for manual local checks (no cron loop).
-  # Example:
-  # docker compose -f compose.dev.yaml --profile tools run --rm paper-sync-once
-  # paper-sync-once:
-  #   build:
-  #     context: ./research-paper-graph
-  #     dockerfile: Dockerfile
-  #   profiles: ["tools"]
-  #   entrypoint: ["python", "main.py"]
-  #   environment:
-  #     STRAPI_URL: http://strapi:1337
-  #     STRAPI_API_TOKEN: ${STRAPI_API_TOKEN}
-  #     OPENALEX_API_KEY: ${OPENALEX_API_KEY:-}
-  #     GRAPH_SIMILARITY_THRESHOLD: ${GRAPH_SIMILARITY_THRESHOLD:-0.6}
-  #     GRAPH_DUPLICATE_THRESHOLD: ${GRAPH_DUPLICATE_THRESHOLD:-0.92}
-  #     GRAPH_AI_MODEL: ${GRAPH_AI_MODEL:-all-MiniLM-L6-v2}
-  #     GRAPH_HDBSCAN_MIN_CLUSTER_SIZE: ${GRAPH_HDBSCAN_MIN_CLUSTER_SIZE:-12}
-  #     GRAPH_HDBSCAN_MIN_SAMPLES: ${GRAPH_HDBSCAN_MIN_SAMPLES:-3}
-  #     GRAPH_SECONDARY_CLUSTER_DISTANCE_THRESHOLD: ${GRAPH_SECONDARY_CLUSTER_DISTANCE_THRESHOLD:-0.7}
-  #     GRAPH_TOPIC_HDBSCAN_MIN_CLUSTER_SIZE: ${GRAPH_TOPIC_HDBSCAN_MIN_CLUSTER_SIZE:-3}
-  #     GRAPH_TOPIC_HDBSCAN_MIN_SAMPLES: ${GRAPH_TOPIC_HDBSCAN_MIN_SAMPLES:-2}
-  #     GRAPH_TOP_K: ${GRAPH_TOP_K:-20}
-  #   volumes:
-  #     - ./research-paper-graph:/app
-  #   depends_on:
-  #     - strapi
 
 volumes:
   pgdata:

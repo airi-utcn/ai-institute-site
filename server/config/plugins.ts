@@ -1,4 +1,7 @@
-export default ({ env }) => ({
+export default ({ env }) => {
+	const smtpHost = env('SMTP_HOST', 'smtp.example.com');
+	const smtpUser = env('SMTP_USERNAME', '');
+	return {
 	analytics: {
 		enabled: env.bool('ANALYTICS_PLUGIN_ENABLED', true),
 		resolve: './src/plugins/analytics',
@@ -15,12 +18,18 @@ export default ({ env }) => ({
 		config: {
 			provider: 'nodemailer',
 			providerOptions: {
-				host: env('SMTP_HOST', 'smtp.example.com'),
+				host: smtpHost,
 				port: env.int('SMTP_PORT', 587),
-				auth: {
-					user: env('SMTP_USERNAME'),
-          pass: env('SMTP_PASSWORD'),
-				},
+				// Local Mailpit has no authentication; omit the auth block when no
+				// username is configured. Production SMTP still supplies both values.
+				...(smtpUser
+					? {
+							auth: {
+								user: smtpUser,
+								pass: env('SMTP_PASSWORD'),
+							},
+						}
+					: {}),
 				// Do not let a slow or unavailable SMTP server block the
 				// reservation request that triggered the email.
 				connectionTimeout: 10_000,
@@ -34,4 +43,5 @@ export default ({ env }) => ({
 			},
 		},
 	},
-});
+	};
+};

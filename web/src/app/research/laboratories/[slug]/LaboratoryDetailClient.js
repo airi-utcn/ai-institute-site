@@ -45,7 +45,13 @@ import { EmptyState, LoadingState } from '@/components/shared/States';
 import PublicationCard from '@/components/publication/PublicationCard';
 import BackLink from '@/components/BackLink';
 import { useLocale } from '@/context/LocaleContext';
-import { formatMediumDate, formatMonthYear } from '@/lib/formatDate';
+import {
+  DATE_ONLY_TIME_ZONE,
+  SITE_TIME_ZONE,
+  formatDate,
+  formatMediumDate,
+  formatMonthYear,
+} from '@/lib/formatDate';
 
 const DEFAULT_TEXTS = {
   backToLaboratories: 'Back to Laboratories',
@@ -81,8 +87,58 @@ const DEFAULT_TEXTS = {
   'results.noResults': 'No results have been published for this laboratory yet.',
   'results.attachments': 'Attachments',
   'news.noNews': 'No news has been published for this laboratory yet.',
+  'news.events': 'Events',
+  'news.upcomingEvents': 'Upcoming events',
+  'news.pastEvents': 'Past events',
+  'news.news': 'News',
   'themes.title': 'Research Themes',
 };
+
+const formatEventDate = (value, locale) => {
+  if (!value) return '';
+  const hasExplicitTime = typeof value === 'string' && /T\d{2}:\d{2}/.test(value);
+  return formatDate(value, {
+    locale,
+    dateStyle: 'medium',
+    ...(hasExplicitTime ? { timeStyle: 'short' } : {}),
+    timeZone: hasExplicitTime ? SITE_TIME_ZONE : DATE_ONLY_TIME_ZONE,
+  });
+};
+
+const formatEventDateRange = (event, locale) => {
+  const start = formatEventDate(event.startDate, locale);
+  const end = formatEventDate(event.endDate, locale);
+  if (!start) return '';
+  if (!end || start === end) return start;
+
+  const hasExplicitTime = (value) => typeof value === 'string' && /T\d{2}:\d{2}/.test(value);
+  const startDay = formatDate(event.startDate, {
+    locale,
+    dateStyle: 'medium',
+    timeZone: SITE_TIME_ZONE,
+  });
+  const endDay = formatDate(event.endDate, {
+    locale,
+    dateStyle: 'medium',
+    timeZone: SITE_TIME_ZONE,
+  });
+
+  if (startDay === endDay && hasExplicitTime(event.startDate) && hasExplicitTime(event.endDate)) {
+    const endTime = formatDate(event.endDate, {
+      locale,
+      timeStyle: 'short',
+      timeZone: SITE_TIME_ZONE,
+    });
+    return `${start} – ${endTime}`;
+  }
+
+  return `${start} – ${end}`;
+};
+
+const formatEventCategory = (category) =>
+  category
+    ? category.replace(/_/g, ' ').replace(/\b\w/g, (letter) => letter.toUpperCase())
+    : '';
 
 const containerVariants = {
   hidden: { opacity: 0 },
@@ -126,6 +182,7 @@ export default function LaboratoryDetailClient({
   publications = [],
   results = [],
   news = [],
+  events = [],
   graphHelp = null,
   initialTab = 'overview',
 }) {
@@ -181,6 +238,20 @@ export default function LaboratoryDetailClient({
   const allTeams = Array.isArray(teams) ? teams : [];
   const hasContact = Boolean(lab.bookingUrl || lab.contactEmail || lab.virtualTour360Url);
 
+  const eventTime = (event, field = 'startDate') => {
+    const value = event?.[field] || event?.startDate;
+    const time = value ? new Date(value).getTime() : NaN;
+    return Number.isNaN(time) ? 0 : time;
+  };
+  const eventEndTime = (event) => eventTime(event, 'endDate') || eventTime(event, 'startDate');
+  const now = Date.now();
+  const upcomingEvents = events
+    .filter((event) => eventEndTime(event) >= now)
+    .sort((a, b) => eventTime(a) - eventTime(b));
+  const pastEvents = events
+    .filter((event) => eventEndTime(event) < now)
+    .sort((a, b) => eventTime(b) - eventTime(a));
+
   /* Mirror the department logic: a person covered by any team should not also
      show up as an independent researcher. */
   const peopleCount = getPeopleCount(researchers, allTeams);
@@ -220,7 +291,7 @@ export default function LaboratoryDetailClient({
       id: 'news',
       label: t('tabs.news'),
       icon: FaNewspaper,
-      count: news.length,
+      count: news.length + events.length,
     },
     {
       id: 'schedule',
@@ -233,6 +304,85 @@ export default function LaboratoryDetailClient({
       icon: FaBoxOpen,
     },
   ];
+
+  const renderEventCard = (event, isPast) => {
+    const eventDate = formatEventDateRange(event, locale);
+
+    return (
+      <ContentCard
+        key={event.slug || event.id}
+        href={event.slug ? `/news&events/events/${encodeURIComponent(event.slug)}` : undefined}
+        title={event.title}
+        image={event.image}
+        imageSrcSet={event.imageSrcSet}
+        imageAlt={event.imageAlt}
+        focalPoint={event.focalPoint}
+        badge={formatEventCategory(event.category) || t('news.events')}
+        badgeVariant="primary"
+        className="block h-full focus-visible:ring-2 focus-visible:ring-blue-500"
+        animate
+        animationVariants={itemVariants}
+      >
+        {eventDate && (
+          <div
+            className={`mt-3 flex items-start gap-3 rounded-xl border px-3.5 py-3 ${
+              isPast
+                ? 'border-gray-200 bg-gray-50 dark:border-gray-700 dark:bg-gray-800/60'
+                : 'border-blue-200 bg-blue-50 dark:border-blue-800/70 dark:bg-blue-950/40'
+            }`}
+          >
+            <FaCalendarAlt
+              aria-hidden="true"
+              className={`mt-0.5 h-4 w-4 shrink-0 ${
+                isPast ? 'text-gray-500 dark:text-gray-400' : 'text-blue-600 dark:text-blue-400'
+              }`}
+            />
+            <div className="min-w-0">
+              <time
+                dateTime={event.startDate}
+                className="block text-base font-bold leading-snug text-gray-900 dark:text-white"
+              >
+                {eventDate}
+              </time>
+              {event.location && (
+                <span className="mt-1 flex items-center gap-1.5 text-xs text-gray-600 dark:text-gray-300">
+                  <FaMapMarkerAlt aria-hidden="true" className="h-3 w-3 shrink-0" />
+                  <span className="truncate">{event.location}</span>
+                </span>
+              )}
+            </div>
+          </div>
+        )}
+        {event.description && (
+          <p className="mt-3 text-sm text-muted line-clamp-3">{event.description}</p>
+        )}
+      </ContentCard>
+    );
+  };
+
+  const renderEventGroup = ({ title, events: groupEvents, isPast }) => (
+    <div className="space-y-4">
+      <div className="flex items-center gap-2">
+        <span
+          aria-hidden="true"
+          className={`h-2 w-2 rounded-full ${isPast ? 'bg-gray-400' : 'bg-blue-600 dark:bg-blue-400'}`}
+        />
+        <h3 className="text-base font-bold text-gray-900 dark:text-white">{title}</h3>
+        <span
+          className={`rounded-full px-2 py-0.5 text-xs font-semibold ${
+            isPast
+              ? 'bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-300'
+              : 'bg-blue-100 text-blue-800 dark:bg-blue-900/50 dark:text-blue-300'
+          }`}
+        >
+          {groupEvents.length}
+        </span>
+      </div>
+      <div className="grid gap-4 md:grid-cols-2">
+        {groupEvents.map((event) => renderEventCard(event, isPast))}
+      </div>
+    </div>
+  );
 
   const renderProjectCards = (items, { completed = false } = {}) => (
     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -762,33 +912,74 @@ export default function LaboratoryDetailClient({
               animate="show"
               exit={{ opacity: 0 }}
             >
-              {news.length > 0 ? (
-                <div className="grid gap-4 md:grid-cols-2">
-                  {news.map((article) => {
-                    const section = article.category === 'award' ? 'awards' : 'news';
+              {events.length > 0 || news.length > 0 ? (
+                <div className="space-y-10">
+                  {events.length > 0 && (
+                    <section className="space-y-6">
+                      <div className="flex items-center justify-between border-b border-gray-200 pb-3 dark:border-gray-800">
+                        <h2 className="flex items-center gap-2.5 text-xl font-bold text-gray-900 dark:text-white">
+                          <FaCalendarAlt className="h-5 w-5 text-blue-600 dark:text-blue-400" />
+                          <span>{t('news.events')}</span>
+                        </h2>
+                        <span className="rounded-full bg-blue-100 px-2.5 py-0.5 text-xs font-semibold text-blue-800 dark:bg-blue-900/50 dark:text-blue-300">
+                          {events.length}
+                        </span>
+                      </div>
+                      {upcomingEvents.length > 0 && renderEventGroup({
+                        title: t('news.upcomingEvents'),
+                        events: upcomingEvents,
+                        isPast: false,
+                      })}
+                      {pastEvents.length > 0 && renderEventGroup({
+                        title: t('news.pastEvents'),
+                        events: pastEvents,
+                        isPast: true,
+                      })}
+                    </section>
+                  )}
 
-                    return (
-                      <ContentCard
-                        key={article.slug}
-                        href={`/news&events/${section}/${encodeURIComponent(article.slug)}`}
-                        title={article.title}
-                        description={article.summary}
-                        image={article.image}
-                        imageSrcSet={article.imageSrcSet}
-                        imageAlt={article.imageAlt}
-                        focalPoint={article.focalPoint}
-                        className="block h-full focus-visible:ring-2 focus-visible:ring-blue-500"
-                        animate
-                        animationVariants={itemVariants}
-                      >
-                        {article.date && (
-                          <time dateTime={article.date.slice(0, 10)} className="mt-3 block text-sm text-muted">
-                            {formatMediumDate(article.date, { locale })}
-                          </time>
-                        )}
-                      </ContentCard>
-                    );
-                  })}
+                  {news.length > 0 && (
+                    <section className="space-y-5">
+                      {events.length > 0 && (
+                        <div className="flex items-center justify-between border-b border-gray-200 pb-3 dark:border-gray-800">
+                          <h2 className="flex items-center gap-2.5 text-xl font-bold text-gray-900 dark:text-white">
+                            <FaNewspaper className="h-5 w-5 text-blue-600 dark:text-blue-400" />
+                            <span>{t('news.news')}</span>
+                          </h2>
+                          <span className="rounded-full bg-blue-100 px-2.5 py-0.5 text-xs font-semibold text-blue-800 dark:bg-blue-900/50 dark:text-blue-300">
+                            {news.length}
+                          </span>
+                        </div>
+                      )}
+                      <div className="grid gap-4 md:grid-cols-2">
+                        {news.map((article) => {
+                          const section = article.category === 'award' ? 'awards' : 'news';
+
+                          return (
+                            <ContentCard
+                              key={article.slug}
+                              href={`/news&events/${section}/${encodeURIComponent(article.slug)}`}
+                              title={article.title}
+                              description={article.summary}
+                              image={article.image}
+                              imageSrcSet={article.imageSrcSet}
+                              imageAlt={article.imageAlt}
+                              focalPoint={article.focalPoint}
+                              className="block h-full focus-visible:ring-2 focus-visible:ring-blue-500"
+                              animate
+                              animationVariants={itemVariants}
+                            >
+                              {article.date && (
+                                <time dateTime={article.date.slice(0, 10)} className="mt-3 block text-sm text-muted">
+                                  {formatMediumDate(article.date, { locale })}
+                                </time>
+                              )}
+                            </ContentCard>
+                          );
+                        })}
+                      </div>
+                    </section>
+                  )}
                 </div>
               ) : (
                 <EmptyState>{t('news.noNews')}</EmptyState>

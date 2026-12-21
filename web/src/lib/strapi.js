@@ -2827,11 +2827,12 @@ export async function getEventBySlug(slug, locale) {
 
 export async function getEvents(options = {}) {
   try {
-    const locale = typeof options === 'string' ? options : options?.locale;
+    const { locale, filters } = typeof options === 'string' ? { locale: options } : options;
     return await fetchAllEntries('/events', {
       fields: EVENT_FIELDS,
       populate: EVENT_POPULATE,
       sort: 'startDate:desc',
+      filters: filters || null,
       locale,
     });
   } catch (error) {

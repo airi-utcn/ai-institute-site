@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Events on laboratory pages**: events can now be linked to one or more laboratories with the **Related Laboratories** field, and published events appear in the **News** tab of each linked laboratory alongside its news items.
 - **Admin email lists**: an admin-only **Email lists** page groups published People profiles by person type, person sub-type, department, team or direct project contribution, and filters them with consistent multi-select person type/sub-type/job title/department/team/project/email-status filters plus free-text search. Selections inside one filter use OR and different filters use AND, active filters are shown as removable chips, and each group opens in an external mail app as a BCC `mailto:` link or copies the addresses. Strapi does not send anything, and the endpoint follows People/email permissions.
 - **More footer social icons**: editors can pick WhatsApp, Instagram, Facebook, X, Bluesky, Mastodon, Threads, Telegram, Discord, ResearchGate, ORCID, Google Scholar or RSS for a footer social link in Strapi, and each renders its brand icon; unknown platforms keep the generic link icon.
 - **Knowledge graph query interface and laboratory graph**:

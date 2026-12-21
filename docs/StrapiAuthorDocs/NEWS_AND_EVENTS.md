@@ -100,8 +100,9 @@ There are two ways to list people:
   bio and photo. Use it for guests who don't have a Person entry.
 
 **Organizers** links departments, **Partners** links Partner entries and **Projects** links the
-projects the event belongs to. For partner institutions that aren't in the Partner list, type them
-into **Partner Institutions Text**.
+projects the event belongs to. **Related Laboratories** is optional: a published event linked to a
+laboratory appears in the **News** tab on that laboratory's page. For partner institutions that
+aren't in the Partner list, type them into **Partner Institutions Text**.
 
 **Contact Person** links a Person, or use **Contact Name** and **Contact Email** for someone outside
 the institute.

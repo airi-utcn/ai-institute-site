@@ -2755,6 +2755,20 @@ export interface ApiLaboratoriesPageLaboratoriesPage
         };
       }> &
       Schema.Attribute.DefaultTo<'No news has been published for this laboratory yet.'>;
+    newsPastEvents: Schema.Attribute.String &
+      Schema.Attribute.SetPluginOptions<{
+        i18n: {
+          localized: true;
+        };
+      }> &
+      Schema.Attribute.DefaultTo<'Past events'>;
+    newsUpcomingEvents: Schema.Attribute.String &
+      Schema.Attribute.SetPluginOptions<{
+        i18n: {
+          localized: true;
+        };
+      }> &
+      Schema.Attribute.DefaultTo<'Upcoming events'>;
     notFound: Schema.Attribute.String &
       Schema.Attribute.SetPluginOptions<{
         i18n: {

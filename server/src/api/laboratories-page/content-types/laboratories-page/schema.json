@@ -292,6 +292,24 @@
         }
       }
     },
+    "newsUpcomingEvents": {
+      "type": "string",
+      "default": "Upcoming events",
+      "pluginOptions": {
+        "i18n": {
+          "localized": true
+        }
+      }
+    },
+    "newsPastEvents": {
+      "type": "string",
+      "default": "Past events",
+      "pluginOptions": {
+        "i18n": {
+          "localized": true
+        }
+      }
+    },
     "newsNews": {
       "type": "string",
       "default": "News",

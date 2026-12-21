@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-12-21",
+  "generator": "scripts/dev-seed/build-seed.mjs",
+  "sql": {
+    "file": "seed.sql.gz",
+    "bytes": 16939009,
+    "sha256": "26f5b3049f8c5429a9d8971f3244495ae1bd01c8ac006448d8d848cf17102c26"
+  },
+  "mediaStarter": {
+    "file": "media-starter.tar.gz",
+    "bytes": 8255246,
+    "sha256": "9da345c953fa8ce259b916a79cb0cdf46af146ee86a75656bf71873d107a56a2",
+    "files": 142
+  },
+  "mediaPlaceholders": {
+    "file": "media-placeholders.tar.gz",
+    "bytes": 169456,
+    "sha256": "9867076827752622efcc3d41d4546c98469a5807edff9bf3bcd3d529192708c2",
+    "files": 3804
+  },
+  "referencedPaths": 3946,
+  "starterPaths": 142
+}

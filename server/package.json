@@ -40,7 +40,7 @@
     "isbot": "^5.2.5",
     "maxmind": "^5.1.1",
     "mime-types": "^2.1.27",
-    "pg": "8.8.0",
+    "pg": "8.23.1",
     "react": "^18.0.0",
     "react-dom": "^18.0.0",
     "react-router-dom": "^6.0.0",

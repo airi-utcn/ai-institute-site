@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useEffect, useState, useCallback } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { GlobalGraphSearch } from "./globalSearch";
 
@@ -477,13 +478,13 @@ export default function ConstellationClient({
 
       {/* Top-left HUD */}
       <div className="pointer-events-none absolute top-5 left-6 z-20 rounded-2xl border px-3 py-2 font-mono" style={{ background: "rgba(4,10,20,0.5)", borderColor: `${color}22`, backdropFilter: "blur(8px)" }}>
-        <a
+        <Link
           href="/research/paper-graph"
           className="pointer-events-auto text-[10px] tracking-widest mb-2 inline-block transition-opacity opacity-75 hover:opacity-100"
           style={{ color, textShadow: "0 0 10px rgba(0,0,0,0.9)" }}
         >
           ◂ ALL MACROS
-        </a>
+        </Link>
         <div className="text-xs tracking-[0.25em] font-bold" style={{ color, textShadow: "0 0 10px rgba(0,0,0,0.9)" }}>
           ◈ {communityLabel.toUpperCase()}
         </div>

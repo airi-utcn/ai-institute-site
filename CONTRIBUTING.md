@@ -206,7 +206,11 @@ If you modified content types or schemas:
 
 ## Review Process
 
-1. **Automated checks** - Ensure any CI checks pass (not yet implemented, soon...)
+1. **Automated checks** - GitHub Actions runs lint, unit tests, typecheck and
+   production builds for `web/` and `server/` on every pull request
+   (`.github/workflows/ci.yml`). You can run the same checks locally with
+   `npm run lint`, `npm test` (in `web/`) and `npm run typecheck`, `npm test`
+   (in `server/`).
 2. **Code review** - At least one maintainer will review
 3. **Testing** - Reviewer will test your changes
 4. **Approval** - Once approved, your PR will be merged

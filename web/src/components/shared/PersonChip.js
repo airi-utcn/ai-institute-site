@@ -1,14 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { FaStar } from "react-icons/fa";
 import PersonAvatar from "@/components/shared/PersonAvatar";
 
 /**
  * Reusable PersonChip component for displaying a team member or person
- * with avatar, name, role/title, and lead indicator.
+ * with avatar, name, and role/title.
  */
-export default function PersonChip({ person, role, isLead, image, imageSrcSet, namePrefix }) {
+export default function PersonChip({ person, role, image, imageSrcSet, namePrefix }) {
   const slug = person?.slug;
   const name = person?.name || (person?.firstName ? `${person.firstName} ${person.lastName || ""}`.trim() : "");
   const title = person?.title || "";
@@ -30,14 +29,6 @@ export default function PersonChip({ person, role, isLead, image, imageSrcSet, n
           fallbackImage="/people/Basic_avatar_image.png"
           className="rounded-full ring-2 ring-white dark:ring-gray-800 shadow-sm"
         />
-        {isLead && (
-          <span
-            className="absolute -top-1 -right-1 w-4 h-4 bg-yellow-400 rounded-full flex items-center justify-center shadow-sm"
-            title="Team Lead"
-          >
-            <FaStar className="w-2 h-2 text-yellow-800" />
-          </span>
-        )}
       </div>
       <div className="min-w-0 flex-1">
         <p

@@ -1,6 +1,6 @@
 "use client";
 
-import { FaCrown, FaUsers, FaUniversity, FaEnvelope, FaMapMarkerAlt } from "react-icons/fa";
+import { FaUsers, FaUniversity, FaEnvelope, FaMapMarkerAlt } from "react-icons/fa";
 import PersonAvatar from "@/components/shared/PersonAvatar";
 import { StretchedLink } from "@/components/shared/StretchedLink";
 
@@ -30,19 +30,12 @@ function ExecutiveLeadHeroCard({ member, teamSubtitle }) {
               className="h-36 w-36 rounded-2xl ring-4 ring-white shadow-xl dark:ring-gray-800 md:h-44 md:w-44"
               initialsClassName="text-4xl"
             />
-            <span
-              className="absolute -top-2 -right-2 w-9 h-9 bg-amber-400 dark:bg-amber-500 rounded-full flex items-center justify-center shadow-md ring-2 ring-white dark:ring-gray-900"
-              title="Leadership Head"
-            >
-              <FaCrown className="w-4 h-4 text-amber-950" />
-            </span>
           </div>
         </div>
 
         {/* Leader Details */}
         <div className="flex-1 text-center md:text-left">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold bg-primary-100 dark:bg-primary-900/40 text-primary-800 dark:text-primary-300 mb-2">
-            <FaCrown className="w-3 h-3 text-amber-500" />
             <span>{member.role || "Executive Lead"}</span>
           </div>
 
@@ -110,7 +103,7 @@ function ExecutiveMemberCard({ member, highlight = false }) {
         slug ? "group hover:-translate-y-0.5 hover:shadow-lg focus-within:ring-2 focus-within:ring-primary-500 focus-within:ring-offset-2 dark:focus-within:ring-offset-gray-950" : ""
       } ${
         highlight || member.isLead
-          ? "border-primary-200 bg-gradient-to-b from-primary-50/40 to-white dark:border-primary-800 dark:from-primary-950/20 dark:to-gray-950"
+          ? "border-amber-300/60 bg-white hover:border-amber-400/80 dark:border-amber-400/25 dark:bg-gray-950 dark:hover:border-amber-400/40"
           : "border-gray-200 bg-white hover:border-gray-300 dark:border-gray-800 dark:bg-gray-950 dark:hover:border-gray-700"
       }`}
     >
@@ -124,14 +117,6 @@ function ExecutiveMemberCard({ member, highlight = false }) {
           className="rounded-full ring-2 ring-white shadow-md transition-all group-hover:ring-primary-400 dark:ring-gray-800"
           initialsClassName="text-2xl"
         />
-        {member.isLead && (
-          <span
-            className="absolute -top-1 -right-1 w-6 h-6 bg-amber-400 rounded-full flex items-center justify-center shadow-sm ring-1 ring-white dark:ring-gray-900"
-            title="Lead"
-          >
-            <FaCrown className="w-3 h-3 text-amber-950" />
-          </span>
-        )}
       </div>
 
       <h3
@@ -182,11 +167,11 @@ function CommitteeMemberCard({ member }) {
   const content = (
     <article
       className={`relative flex h-full flex-col items-center rounded-xl border p-4 text-center transition-all duration-200 ${
-        slug ? "group hover:border-primary-300 hover:shadow-md focus-within:ring-2 focus-within:ring-primary-500 focus-within:ring-offset-2 dark:hover:border-accent-500 dark:focus-within:ring-offset-gray-950" : ""
+        slug ? "group hover:shadow-md focus-within:ring-2 focus-within:ring-primary-500 focus-within:ring-offset-2 dark:focus-within:ring-offset-gray-950" : ""
       } ${
         member.isLead
-          ? "border-amber-300 bg-amber-50/30 dark:border-amber-700/50 dark:bg-amber-950/10"
-          : "border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-950"
+          ? "border-amber-300/60 bg-white hover:border-amber-400/80 dark:border-amber-400/25 dark:bg-gray-950 dark:hover:border-amber-400/40"
+          : "border-gray-200 bg-white hover:border-primary-300 dark:border-gray-800 dark:bg-gray-950 dark:hover:border-accent-500"
       }`}
     >
       <div className="relative mb-2.5">
@@ -199,14 +184,6 @@ function CommitteeMemberCard({ member }) {
           className="rounded-full shadow-sm ring-2 ring-white dark:ring-gray-800"
           initialsClassName="text-lg"
         />
-        {member.isLead && (
-          <span
-            className="absolute -top-1 -right-1 w-5 h-5 bg-amber-400 rounded-full flex items-center justify-center shadow-sm"
-            title="Committee Chair / Lead"
-          >
-            <FaCrown className="w-2.5 h-2.5 text-amber-950" />
-          </span>
-        )}
       </div>
 
       <p

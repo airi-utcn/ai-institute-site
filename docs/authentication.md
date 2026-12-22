@@ -19,8 +19,7 @@ The frontend works with **Microsoft Entra ID** or **Keycloak** (or any other
 standard OIDC provider). The only difference is configuration.
 
 Strapi admin is intentionally **not** part of this flow. It keeps local admin
-accounts and should be protected at the network layer (VPN, IP allowlist, or a
-zero-trust proxy).
+accounts and is separate from the reservation login.
 
 ---
 
@@ -31,7 +30,7 @@ registration**:
 
 - Platform: **Web**
 - Redirect URI:
-  - Production: `https://airi.utcluj.ro/api/auth/callback`
+  - Deployed: `https://<your-site>/api/auth/callback`
   - Local development: `http://localhost:3000/api/auth/callback`
 - API permissions: `openid`, `profile`, `email`, delegated `User.Read`
 - Grant admin consent
@@ -54,10 +53,10 @@ Create a realm, for example `utcn`, and a client for the website.
 - **Standard flow:** Enabled
 - **Direct access grants:** Disabled
 - **Valid redirect URIs:**
-  - `https://airi.utcluj.ro/api/auth/callback`
+  - `https://<your-site>/api/auth/callback`
   - `http://localhost:3000/api/auth/callback`
 - **Web origins:**
-  - `https://airi.utcluj.ro`
+  - `https://<your-site>`
   - `http://localhost:3000`
 - **Client scopes:** `openid`, `profile`, `email`
 - **PKCE:** the app always sends `code_challenge_method=S256`; no special
@@ -130,8 +129,8 @@ AUTH_CLIENT_ID=<client-id>
 AUTH_CLIENT_SECRET=<client-secret>
 AUTH_TOKEN_AUTH_METHOD=client_secret_post
 
-AUTH_URL=https://airi.utcluj.ro
-AUTH_REDIRECT_URI=https://airi.utcluj.ro/api/auth/callback
+AUTH_URL=https://<your-site>
+AUTH_REDIRECT_URI=https://<your-site>/api/auth/callback
 AUTH_SECRET=<random-secret>
 ```
 
@@ -145,8 +144,8 @@ AUTH_CLIENT_SECRET=<keycloak-client-secret>
 # client is configured for Client Secret Basic only.
 AUTH_TOKEN_AUTH_METHOD=client_secret_basic
 
-AUTH_URL=https://airi.utcluj.ro
-AUTH_REDIRECT_URI=https://airi.utcluj.ro/api/auth/callback
+AUTH_URL=https://<your-site>
+AUTH_REDIRECT_URI=https://<your-site>/api/auth/callback
 AUTH_SECRET=<random-secret>
 
 AUTH_PROVIDER_NAME=Keycloak
@@ -198,11 +197,10 @@ reservation is created. It uses the SMTP settings in
 `SMTP_PASSWORD`, `SMTP_DEFAULT_FROM`). The email identifies the asset by its
 Snipe-IT tag, name, model, serial, and location.
 
-The acceptance/decision email is intentionally not part of this branch. It is
-preserved on `feat/reservation-acceptance-email` so the reservation workflow
-and notification rules can be reviewed on their own.
+The acceptance/decision email is not implemented yet. Only the request-received
+email is sent when a reservation is created.
 
-The `checked_out` status still triggers the Snipe-IT checkout, and `returned`
+The `checked_out` status triggers the Snipe-IT checkout, and `returned`
 triggers the check-in. Snipe-IT keeps its own mail settings for account and
 admin mail, but it must not send reservation email. To avoid duplicates, leave
 the checkout notification disabled on each equipment **Category** in Snipe-IT.
@@ -211,14 +209,12 @@ the checkout notification disabled on each equipment **Category** in Snipe-IT.
 
 ## 6. Strapi admin
 
-The Strapi admin uses local accounts. It is not part of the OIDC flow.
+The Strapi admin uses local accounts and is not part of the OIDC flow.
 
-Recommended additional protection:
-
-- Restrict `/strapi/admin` at nginx with a VPN or IP allowlist.
 - Keep one break-glass Super Admin account with a strong password.
-- Do not expose `/strapi/api/*` publicly; the Next.js server uses the internal
-  Docker URL (`STRAPI_INTERNAL_URL`).
+- The Next.js server reads content through the internal Docker URL
+  (`STRAPI_INTERNAL_URL`); the public site does not need direct browser access
+  to `/api/*`.
 
 ---
 

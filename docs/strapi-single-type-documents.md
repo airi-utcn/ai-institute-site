@@ -52,21 +52,22 @@ that would lose components or direct relations (`*_id` columns).
 
 ### 1. Back up the database
 
-Always take a full backup first.
+Always take a full backup before applying a repair to any shared environment.
+For the local dev stack:
 
 ```bash
-docker compose -f compose.prod.yaml exec -T postgres \
+docker compose -f compose.dev.yaml exec -T postgres \
   sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" --no-owner --no-privileges' \
   > strapi-before-single-type-repair.sql
 ```
 
 ### 2. Review the plan (dry run)
 
-Run the script as a **separate one-off container** so it does not share the
-live server's compiled `dist` directory:
+Run the script as a **separate one-off container** so it does not share a
+running server's compiled `dist` directory:
 
 ```bash
-docker compose -f compose.prod.yaml run --rm --no-deps strapi \
+docker compose -f compose.dev.yaml run --rm --no-deps strapi \
   npm run repair:single-types
 ```
 
@@ -79,7 +80,7 @@ script will not touch it.
 ### 3. Apply
 
 ```bash
-docker compose -f compose.prod.yaml run --rm --no-deps strapi \
+docker compose -f compose.dev.yaml run --rm --no-deps strapi \
   npm run repair:single-types -- --apply
 ```
 
@@ -100,10 +101,11 @@ failed.
 
 The repair writes directly to the database, so it does **not** emit Strapi
 webhooks. After applying it, refresh the affected Next.js pages once — either
-call the revalidation endpoint or restart the `nextjs` service:
+call the revalidation endpoint or restart the `nextjs` service. For local
+development:
 
 ```bash
-curl -X POST https://<site>/api/revalidate \
+curl -X POST http://localhost:3000/api/revalidate \
   -H "x-revalidate-secret: $REVALIDATION_SECRET" \
   -H 'Content-Type: application/json' \
   -d '{"paths":["/","/people","/news&events/awards"]}'
@@ -119,7 +121,7 @@ responses, so the public site also needs a revalidation call.
 
 In **Settings → Webhooks**, the Strapi webhook should be:
 
-- **URL:** `https://<site>/api/revalidate`
+- **URL:** the site's `/api/revalidate` endpoint
 - **Header:** `x-revalidate-secret: <REVALIDATION_SECRET>` (the same value as the
   Next.js `REVALIDATION_SECRET` environment variable)
 - **Events:** at least `entry.publish` and `entry.unpublish`; include
@@ -130,7 +132,7 @@ Do not put the secret in the query string. The endpoint rejects `?secret=` by
 default; `REVALIDATION_ALLOW_QUERY_SECRET=true` exists only as a temporary
 migration escape hatch.
 
-For local Docker development the webhook should target
+For local Docker development, setup creates the webhook automatically targeting
 `http://nextjs:3000/api/revalidate` with the local secret.
 
 ## Prevention

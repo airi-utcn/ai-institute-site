@@ -64,7 +64,7 @@ This is what the students or researchers will do on the public website.
 
 ![Frontend Reservation Form](snipeit-images/view_asset.png)
 
-3. The user clicks on the desired equipment. They must sign in with their UTCN Microsoft account before the reservation form opens; the email and name are taken from that login and cannot be edited in the form. They choose the reservation dates and submit the request.
+3. The user clicks on the desired equipment. They must sign in with their institutional account before the reservation form opens; the email and name are taken from that login and cannot be edited in the form. They choose the reservation dates and submit the request.
 
 ![Frontend Reservation Form](snipeit-images/reserve_asset.png)
 
@@ -72,7 +72,7 @@ This is what the students or researchers will do on the public website.
 ## 3. Approving a Reservation
 Once a user submits a request, the laboratory administrator or secretary must approve it before handing over the physical device.
 
-1. Log in to the **Strapi Administration Panel**.
+1. Log in to the **Strapi Administration Panel**. In local development this is <http://localhost:1337/admin>.
 2. Go to **Content Manager -> Reservations**.
 
 ![Strapi Approval](snipeit-images/reservation_pending.png)
@@ -98,7 +98,7 @@ Strapi currently sends one email to the authenticated address:
 
 - **Request received** — sent immediately after the user submits the request.
 
-The acceptance/decision email is being added separately, so changing the status to `checked_out` does not send an email yet.
+The acceptance/decision email is not implemented yet, so changing the status to `checked_out` does not send an email.
 
 This email uses Strapi's SMTP settings. Snipe-IT's own mail settings can stay configured for account and admin mail, but leave the checkout notification disabled on each equipment **Category** so the user does not receive a duplicate email.
 

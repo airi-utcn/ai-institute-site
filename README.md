@@ -30,8 +30,9 @@ The architecture allows researchers and administrators to update content through
 
 ### Prerequisites
 
-- Docker and Docker Compose
-- Git (and `curl` for the smoke-test script)
+- Docker Engine / Docker Desktop with Docker Compose v2
+- Git
+- `curl` and `tar` (for the verification script and seed extraction)
 
 ### Running locally
 
@@ -56,11 +57,7 @@ Snipe-IT accounts, and starts the full development stack.
 Check everything with `./scripts/dev/verify.sh`, and use
 `./scripts/dev/setup.sh --reseed` to reset local content and media. See
 [SETUP.md](./SETUP.md) for day-to-day workflows, testing production-like
-behaviour, and troubleshooting.
-
-### Local Development
-
-See [SETUP.md](./SETUP.md) for detailed development instructions and troubleshooting.
+behaviour locally, and troubleshooting.
 
 ## Contributing
 
@@ -85,10 +82,15 @@ ai-institute-site/
 │   ├── src/api/         # Content type definitions
 │   ├── config/          # Strapi configuration
 │   └── scripts/         # Utility scripts (provisioning, maintenance)
-├── dev-seed/            # Committed sanitized content/media seed (see scripts/dev-seed/)
-├── scripts/dev/         # One-command setup, verification scripts
+├── docs/                # Project documentation (see docs/README.md)
+├── dev-seed/            # Committed sanitized content/media seed
+├── scripts/dev/         # One-command setup and verification scripts
+├── scripts/dev-seed/    # Maintainer tooling for refreshing dev-seed/
+├── services/            # Auxiliary services (PDF acknowledgment pipeline, Strapi populate)
+├── research-paper-graph/ # OpenAlex import and paper graph pipeline
+├── snipe-it/            # Snipe-IT container image and configuration
 ├── compose.dev.yaml     # Hot-reloading development stack
-├── compose.yaml         # Local production simulation
+├── compose.yaml         # Local production-like build
 └── compose.prod.yaml    # Production server deployment
 ```
 
@@ -102,16 +104,23 @@ ai-institute-site/
 
 ## Equipment Reservations
 
-The platform includes an automated equipment reservation system. The equipment catalog is public, but creating a reservation requires an institutional login (Microsoft Entra ID or Keycloak). The authenticated email is stored on the reservation and used for confirmation emails. Requests sync through Strapi CMS into a self-hosted Snipe-IT instance. For setup, testing instructions, and architecture details - [SNIPEIT_DOCS.md](./SNIPEIT_DOCS.md). For login configuration - [docs/authentication.md](./docs/authentication.md).
+The platform includes an automated equipment reservation system. The equipment catalog is public, but creating a reservation requires an institutional login (Microsoft Entra ID or Keycloak; local development uses a dev OIDC provider). The authenticated email is stored on the reservation and used for confirmation emails. Requests sync through Strapi CMS into a self-hosted Snipe-IT instance.
+
+- [Snipe-IT integration](./docs/snipeit-integration.md) — architecture and local testing
+- [Snipe-IT user manual](./docs/snipeit-user-manual.md) — inventory and reservation administration
+- [Institutional login](./docs/authentication.md) — OIDC configuration and reservation flow
 
 ## Documentation
 
-- [Development Setup](./SETUP.md) - Local setup, seeded data, testing and troubleshooting
-- [Dev seed maintenance](./scripts/dev-seed/README.md) - Refreshing the sanitized content snapshot
-- [Traffic Analytics](./docs/analytics.md) - Privacy-friendly pageview collection
-- [Contributing Guide](./CONTRIBUTING.md) - How to contribute to the project
-- [Strapi Author Manual](./docs/StrapiAuthorDocs/) - Guides on using Strapi for content management
-- [Strapi Documentation](https://docs.strapi.io/) - Official CMS docs
+All project documentation is indexed in [docs/README.md](./docs/README.md). Common entry points:
+
+- [Development Setup](./SETUP.md) — local setup, seeded data, testing and troubleshooting
+- [Contributing Guide](./CONTRIBUTING.md) — Git workflow, code standards and PRs
+- [Dev seed maintenance](./scripts/dev-seed/README.md) — maintainer workflow for refreshing the seed
+- [Strapi Author Manual](./docs/StrapiAuthorDocs/) — guides on using Strapi for content management
+- [Traffic Analytics](./docs/analytics.md) — privacy-friendly pageview collection
+- [Paper Graph Operations](./docs/paper-graph-operations.md) — research paper import and graph runbook
+- [Single-type Document Repair](./docs/strapi-single-type-documents.md) — fixing duplicated single-type locales
 
 ## Support
 

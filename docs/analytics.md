@@ -1,8 +1,7 @@
 # Traffic analytics
 
-Issue #59 asks for traffic tracking that is easy to read and stays inside the
-existing Strapi security boundary. The implementation is a small Strapi plugin
-fed by the Next.js server, not an Umami/Matomo-style second application.
+Traffic tracking is implemented as a small Strapi plugin fed by the Next.js
+server, not as a separate analytics application.
 
 ## Architecture
 
@@ -21,17 +20,17 @@ Strapi (existing :1337, internal Docker network)
   │    requires x-analytics-secret, validates and normalizes the event
   ├─ analytics_events table (existing PostgreSQL)
   ├─ retention cron
-  └─ GET /analytics/report (public path: /strapi/analytics/report)
+  └─ GET /analytics/report
        requires an authenticated Strapi admin; returns aggregates only
 ```
 
-Strapi admin (existing `/strapi/admin`)
-  └─ Traffic analytics page at `/strapi/admin/analytics`
+Strapi admin
+  └─ Traffic analytics page in the admin sidebar
 
-There is **no new container, port, volume, or database**. Nginx already blocks
-`/strapi/api/` from the public internet, so the ingest route is internal-only.
-The dashboard lives inside the normal Strapi admin, and the report route is
-protected by Strapi admin authentication rather than by network position.
+There is **no new container, port, volume, or database**. The ingest route is
+called only by the Next.js server over the internal Docker network using
+`x-analytics-secret`; the report route enforces Strapi admin authentication
+itself and returns aggregates only.
 
 ## What is stored
 
@@ -53,8 +52,8 @@ string. Raw events are purged by the retention cron; set
 
 ## Admin dashboard
 
-Open **Traffic analytics** in the Strapi admin sidebar, or go directly to
-`/strapi/admin/analytics`.
+Open **Traffic analytics** in the Strapi admin sidebar (in local development:
+<http://localhost:1337/admin/analytics>).
 
 - Every authenticated Strapi admin can open the page; no extra content-manager
   permission is required.
@@ -78,7 +77,8 @@ Open **Traffic analytics** in the Strapi admin sidebar, or go directly to
 
 ### Report API
 
-`GET /strapi/analytics/report?days=30` (Strapi route: `/analytics/report`)
+`GET /analytics/report?days=30` (local development:
+`http://localhost:1337/analytics/report?days=30`)
 
 - `days` is optional; default `30`, valid range `1`–`365`.
 - Requires a valid Strapi admin session. It returns `401` without one.
@@ -87,32 +87,39 @@ Open **Traffic analytics** in the Strapi admin sidebar, or go directly to
   breakdowns, and `bots` breakdowns. The dashboard uses this directly; no raw
   event rows or hashes are returned.
 
-The admin interface is currently exposed publicly because there is no VPN yet.
-The report route must therefore enforce admin auth itself; do not rely on an
-origin IP allowlist. Nginx also rate-limits `/strapi/analytics/` as an extra
-guard. See [security.md](./security.md).
-
 ## Enabling it
 
-1. Generate two independent secrets:
+Analytics is disabled by default in development (`ANALYTICS_ENABLED=false`,
+`ANALYTICS_PLUGIN_ENABLED=false`). The development seed has an empty
+`analytics_events` table.
+
+1. Generate two independent secrets (local setup already fills random values
+   into `.env`, but you can replace them):
 
    ```bash
    openssl rand -hex 32  # ANALYTICS_INGEST_SECRET
    openssl rand -hex 32  # ANALYTICS_HASH_SECRET
    ```
 
-2. Set them in `.env`, then set `ANALYTICS_ENABLED=true`.
+2. Set them in `.env`, then set `ANALYTICS_ENABLED=true` (Next.js) and
+   `ANALYTICS_PLUGIN_ENABLED=true` (Strapi).
 3. Recreate the web and Strapi services so both containers see the same
-   `ANALYTICS_INGEST_SECRET`.
+   `ANALYTICS_INGEST_SECRET`:
+
+   ```bash
+   docker compose -f compose.dev.yaml up -d --force-recreate nextjs strapi
+   ```
+
 4. Optionally set `ANALYTICS_DEBUG=true` on the web service to log one line per
-   collected pageview while validating a deployment. Debug logs include the
-   transient IP and User-Agent, so turn debug off after validation.
+   collected pageview while validating locally. Debug logs include the
+   transient IP and User-Agent, so turn debug off afterwards.
 
 Collection is off when `ANALYTICS_ENABLED` is not exactly `true`.
 
 | Variable | Service | Default | Purpose |
 | --- | --- | --- | --- |
 | `ANALYTICS_ENABLED` | web | `false` | Master switch for collection |
+| `ANALYTICS_PLUGIN_ENABLED` | Strapi | `false` in dev compose | Enable the Strapi analytics plugin |
 | `ANALYTICS_INGEST_SECRET` | web + Strapi | empty | Shared secret for the internal ingest route |
 | `ANALYTICS_HASH_SECRET` | Strapi | empty | HMAC key for visitor/session hashes |
 | `ANALYTICS_RAW_RETENTION_DAYS` | Strapi | `365` | Raw event retention; `0` keeps forever |
@@ -125,7 +132,7 @@ Collection is off when `ANALYTICS_ENABLED` is not exactly `true`.
 ## GeoIP
 
 Country lookup uses the free DB-IP Lite database and the `maxmind` reader. The
-MMDB is downloaded by `scripts/fetch-geoip.js` during the Docker image build
+MMDB is downloaded by `server/scripts/fetch-geoip.js` during the Docker image build
 (or manually with `npm run geoip:update`). The script uses the current month's
 DB-IP file and falls back to the previous month if the current file is not yet
 available; `DBIP_COUNTRY_URL` overrides the URL and `GEOIP_FORCE=true` forces a
@@ -173,14 +180,16 @@ dashboard formatting helpers.
 Manual checks:
 
 ```bash
-# Should be 404 from outside the Docker network.
-curl -i https://airi.utcluj.ro/strapi/api/analytics/collect
+# Collection is internal to the Docker network; an unauthenticated request
+# without the ingest secret should be rejected.
+curl -i -X POST http://localhost:1337/api/analytics/collect
 
-# Report data requires a Strapi admin session (401 without a token).
-curl -i https://airi.utcluj.ro/strapi/analytics/report?days=30
+# Report data requires a Strapi admin session (401 without one).
+curl -i http://localhost:1337/analytics/report?days=30
 
 # Inspect collected rows.
-docker compose exec postgres psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" \
+docker compose -f compose.dev.yaml exec -T postgres \
+  psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" \
   -c 'select day, path, country, is_bot, bot_name from analytics_events order by id desc limit 10;'
 ```
 
@@ -189,7 +198,6 @@ docker compose exec postgres psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" \
 - Server-side collection counts prefetch-free page/RSC requests. Navigations
   served entirely from the client router cache may not produce a request.
 - Bots that spoof a normal browser User-Agent are counted as human.
-- Files served directly by nginx or Strapi (`/strapi/uploads/...`) are not
-  pageviews.
+- Files served directly by Strapi (`/uploads/...`) are not pageviews.
 - Visitor counts are daily, not cross-day unique people, because the hash
   rotates every report day.

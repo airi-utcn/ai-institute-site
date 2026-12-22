@@ -1,6 +1,11 @@
 # Development seed
 
-The files in this directory let a new developer restore a sanitized snapshot of
+This directory contains the maintainer tooling for rebuilding `dev-seed/`. If
+you are a developer setting up the project, run `./scripts/dev/setup.sh` from
+the repository root (see [SETUP.md](../../SETUP.md)); you do not need to run
+anything here.
+
+The files in `dev-seed/` let a new developer restore a sanitized snapshot of
 the site's production-like content without access to production credentials or
 database dumps.
 

@@ -20,7 +20,7 @@ SNIPEIT_APP_KEY=base64:your_32_byte_random_base64_key
 ```
 
 ## Local Development Setup
-Running `./scripts/dev/setup.sh` (see [SETUP.md](./SETUP.md)) bootstraps Snipe-IT
+Running `./scripts/dev/setup.sh` (see [SETUP.md](../SETUP.md)) bootstraps Snipe-IT
 automatically. It creates the admin account (`admin` / `DevAdmin123!`), generates
 a personal API key and writes it to `SNIPEIT_API_KEY` in `.env`, fills in the
 missing settings row and Laravel Passport keys/permissions, and imports sample
@@ -35,15 +35,18 @@ setup script, e.g. on a custom environment):
 - Generate the API Key: Profile (top right) -> Manage API Keys -> Create New Token, copy it, and paste it into `.env` as `SNIPEIT_API_KEY` (or use
   `docker compose -f compose.dev.yaml exec snipe-it php artisan snipeit:make-api-key --user_id=1 --name=dev-setup --key-only` after generating Laravel Passport keys and a personal client).
 - Create at least one asset with status **Ready to Deploy** (the frontend only lists deployable assets), or import
-  `scripts/dev/snipeit-assets.csv` via `docker compose -f compose.dev.yaml exec -T snipe-it php artisan snipeit:import /tmp/airi-dev-assets.csv --item-type=Asset --user_id=1`.
+  [`scripts/dev/snipeit-assets.csv`](../scripts/dev/snipeit-assets.csv) via `docker compose -f compose.dev.yaml exec -T snipe-it php artisan snipeit:import /tmp/airi-dev-assets.csv --item-type=Asset --user_id=1`.
 - Restart the app containers so `SNIPEIT_API_KEY` is picked up.
 
 ## How to Test the Workflow
 - With the dev setup, sign in at http://localhost:3000/equipment using any
   `@example.test` email (the local dev OIDC provider; see
-  [docs/authentication.md](./docs/authentication.md)).
+  [authentication.md](./authentication.md)).
 - Frontend Request: Open http://localhost:3000/equipment and submit a reservation request.
 - Strapi Approval: Open the Strapi Admin Panel (http://localhost:1337/admin). Navigate to the Reservations collection. You will see the new request with a pending status. Change the status to checked_out.
 - Snipe-IT Verification: Go back to the Snipe-IT dashboard (http://localhost:8000). Find the asset and verify that its status has automatically synchronized and changed to Checked Out.
 - Return Workflow: In the Strapi Admin Panel, change the reservation status to returned. Verify in Snipe-IT that the asset's status successfully reverted to Ready to Deploy.
 - Email notifications are caught by Mailpit at http://localhost:8025.
+
+For day-to-day inventory and reservation handling, see the
+[Snipe-IT user manual](./snipeit-user-manual.md).

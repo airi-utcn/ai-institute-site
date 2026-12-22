@@ -20,7 +20,7 @@ We use GitHub Issues and Projects to track work:
 
 Before starting work on a feature, check if an issue exists or create one to discuss your approach.
 
-**Be advised:** tasks that involve changes to the Strapi schema may require data migration on the production server. 
+**Be advised:** tasks that involve changes to the Strapi schema may require a data migration on existing databases.
 Please coordinate with maintainers before making such changes. 
 
 ## Git Workflow
@@ -46,7 +46,7 @@ refactor/<what-refactoring>     # Code refactoring
 ```
 
 **Examples:**
-- `feature/add-seminar-filtering`
+- `feat/add-seminar-filtering`
 - `fix/navbar-mobile-overflow`
 - `docs/update-docker-instructions`
 - `refactor/strapi-api-client`
@@ -59,7 +59,7 @@ git checkout master
 git pull origin master
 
 # Create your feature branch
-git checkout -b feature/your-feature-name
+git checkout -b feat/your-feature-name
 ```
 
 ### Committing Changes
@@ -92,7 +92,7 @@ git commit -m "docs: update contribution guidelines"
 
 1. **Push your branch** to your fork:
    ```bash
-   git push origin feature/your-feature-name
+   git push origin feat/your-feature-name
    ```
 
 2. **Open a Pull Request** on GitHub:
@@ -138,7 +138,7 @@ git commit -m "docs: update contribution guidelines"
 - Use clear, descriptive names for content types and fields
 - Document relationships and field purposes in comments
 - Test changes locally before pushing
-- Remember: schema changes require rebuilding Docker containers
+- Content-Type Builder edits are written back to `server/src` through the dev bind mount; restart Strapi if needed, and rebuild the image after adding dependencies
 
 ### Docker Conventions
 
@@ -155,7 +155,7 @@ Keep container files predictable so builds behave the same on Linux (case-sensit
 | File | Purpose |
 |---|---|
 | `compose.yaml` | Default local stack (production-like build). `docker compose up` picks it up automatically. |
-| `compose.dev.yaml` | Development stack with watch/hot-reload. Run with `docker compose -f compose.dev.yaml watch`. |
+| `compose.dev.yaml` | Development stack with hot reload. Start it with `./scripts/dev/setup.sh` or `docker compose -f compose.dev.yaml up -d`. |
 | `compose.prod.yaml` | Production server stack (prebuilt images). Run with `docker compose -f compose.prod.yaml ...`. |
 
 - Use the modern `compose.*.yaml` names, not the legacy `docker-compose.*.yml` prefix.
@@ -184,9 +184,11 @@ Keep container files predictable so builds behave the same on Linux (case-sensit
 
 2. **Test with Docker:**
    ```bash
-   docker compose down
-   docker compose up --build
+   ./scripts/dev/setup.sh
+   ./scripts/dev/verify.sh
    ```
+   To check a production-like build locally, stop the dev stack and run
+   `docker compose up --build` as described in [SETUP.md](./SETUP.md).
 
 3. **Check for issues:**
    - Broken links

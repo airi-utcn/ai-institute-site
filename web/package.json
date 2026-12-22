@@ -24,15 +24,15 @@
   "dependencies": {
     "d3-force": "^3.0.0",
     "framer-motion": "^12.23.12",
-    "jose": "^6.2.17",
+    "jose": "^6.3.1",
     "jsonld": "^9.0.0",
     "leaflet": "^1.9.4",
-    "markdown-to-jsx": "^9.6.1",
-    "next": "^16.0.7",
+    "markdown-to-jsx": "^9.12.0",
+    "next": "^16.5.3",
     "next-share": "^0.27.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
-    "react-force-graph-2d": "^1.29.1",
+    "react-force-graph-2d": "^1.29.4",
     "react-icons": "^5.5.0",
     "react-leaflet": "^5.0.0",
     "react-vertical-timeline-component": "^3.5.3"
@@ -40,7 +40,7 @@
   "devDependencies": {
     "@eslint/eslintrc": "^3",
     "@tailwindcss/typography": "^0.5.19",
-    "autoprefixer": "^10.4.20",
+    "autoprefixer": "^10.7.1",
     "eslint": "^9",
     "eslint-config-next": "15.1.7",
     "postcss": "^8",

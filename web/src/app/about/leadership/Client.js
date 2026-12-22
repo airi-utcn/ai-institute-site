@@ -4,17 +4,6 @@ import { FaUsers, FaUniversity, FaEnvelope, FaMapMarkerAlt } from "react-icons/f
 import PersonAvatar from "@/components/shared/PersonAvatar";
 import { StretchedLink } from "@/components/shared/StretchedLink";
 
-function LeadTag({ className = "" }) {
-  return (
-    <span
-      className={`inline-flex items-center gap-1.5 rounded-full border border-primary-200/70 bg-primary-50 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-primary-700 dark:border-primary-800/70 dark:bg-primary-900/25 dark:text-primary-300 ${className}`}
-    >
-      <span className="h-1.5 w-1.5 rounded-full bg-primary-500" aria-hidden="true" />
-      Lead
-    </span>
-  );
-}
-
 /**
  * Featured Hero Card for the primary institute leader (e.g. Rector / Director)
  */
@@ -46,11 +35,8 @@ function ExecutiveLeadHeroCard({ member, teamSubtitle }) {
 
         {/* Leader Details */}
         <div className="flex-1 text-center md:text-left">
-          <div className="mb-2 flex flex-wrap items-center justify-center gap-2 md:justify-start">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold bg-primary-100 dark:bg-primary-900/40 text-primary-800 dark:text-primary-300">
-              <span>{member.role || "Executive Lead"}</span>
-            </div>
-            {member.isLead && <LeadTag />}
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold bg-primary-100 dark:bg-primary-900/40 text-primary-800 dark:text-primary-300 mb-2">
+            <span>{member.role || "Executive Lead"}</span>
           </div>
 
           <h2 className="text-2xl font-extrabold tracking-tight text-gray-900 dark:text-white md:text-3xl">
@@ -117,7 +103,7 @@ function ExecutiveMemberCard({ member, highlight = false }) {
         slug ? "group hover:-translate-y-0.5 hover:shadow-lg focus-within:ring-2 focus-within:ring-primary-500 focus-within:ring-offset-2 dark:focus-within:ring-offset-gray-950" : ""
       } ${
         highlight || member.isLead
-          ? "border-primary-200 bg-gradient-to-b from-primary-50/40 to-white dark:border-primary-800 dark:from-primary-950/20 dark:to-gray-950"
+          ? "border-amber-300/60 bg-white hover:border-amber-400/80 dark:border-amber-400/25 dark:bg-gray-950 dark:hover:border-amber-400/40"
           : "border-gray-200 bg-white hover:border-gray-300 dark:border-gray-800 dark:bg-gray-950 dark:hover:border-gray-700"
       }`}
     >
@@ -153,8 +139,6 @@ function ExecutiveMemberCard({ member, highlight = false }) {
         </span>
       )}
 
-      {member.isLead && <LeadTag className="mt-1.5" />}
-
       {person.title && (
         <p className="text-xs text-gray-500 dark:text-gray-400 mt-1 line-clamp-1">
           {person.title}
@@ -183,11 +167,11 @@ function CommitteeMemberCard({ member }) {
   const content = (
     <article
       className={`relative flex h-full flex-col items-center rounded-xl border p-4 text-center transition-all duration-200 ${
-        slug ? "group hover:border-primary-300 hover:shadow-md focus-within:ring-2 focus-within:ring-primary-500 focus-within:ring-offset-2 dark:hover:border-accent-500 dark:focus-within:ring-offset-gray-950" : ""
+        slug ? "group hover:shadow-md focus-within:ring-2 focus-within:ring-primary-500 focus-within:ring-offset-2 dark:focus-within:ring-offset-gray-950" : ""
       } ${
         member.isLead
-          ? "border-primary-200 bg-primary-50/30 dark:border-primary-800/60 dark:bg-primary-950/10"
-          : "border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-950"
+          ? "border-amber-300/60 bg-white hover:border-amber-400/80 dark:border-amber-400/25 dark:bg-gray-950 dark:hover:border-amber-400/40"
+          : "border-gray-200 bg-white hover:border-primary-300 dark:border-gray-800 dark:bg-gray-950 dark:hover:border-accent-500"
       }`}
     >
       <div className="relative mb-2.5">
@@ -225,8 +209,6 @@ function CommitteeMemberCard({ member }) {
           {person.title}
         </span>
       ) : null}
-
-      {member.isLead && <LeadTag className="mt-1.5" />}
     </article>
   );
 

@@ -285,8 +285,16 @@ wait_for_strapi || {
 
 ADMIN_COUNT="$(psql_query "SELECT count(*) FROM admin_users;" | tr -d '[:space:]')"
 CURRENT_STRAPI_TOKEN="$(env_get STRAPI_API_TOKEN "")"
+token_is_valid() {
+  local token="$1"
+  [[ -n "$token" ]] || return 1
+  "${COMPOSE[@]}" exec -T -e CHECK_TOKEN="$token" strapi node -e \
+    "fetch('http://127.0.0.1:1337/api/reservations',{headers:{authorization:'Bearer '+(process.env.CHECK_TOKEN||'')}}).then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))" \
+    >/dev/null 2>&1
+}
 PROVISION_CHANGED=0
-if [[ "$RESEED" == "1" || "${ADMIN_COUNT:-0}" == "0" ]] || is_placeholder "$CURRENT_STRAPI_TOKEN"; then
+if [[ "$RESEED" == "1" || "${ADMIN_COUNT:-0}" == "0" ]] || is_placeholder "$CURRENT_STRAPI_TOKEN" \
+  || ! token_is_valid "$CURRENT_STRAPI_TOKEN"; then
   PROVISION_OUTPUT="$("${COMPOSE[@]}" exec -T -e REVALIDATION_SECRET="$(env_get REVALIDATION_SECRET "")" \
     -e DEV_ADMIN_EMAIL="$DEV_ADMIN_EMAIL" -e DEV_ADMIN_PASSWORD="$DEV_ADMIN_PASSWORD" \
     strapi node scripts/provision-dev.js)"

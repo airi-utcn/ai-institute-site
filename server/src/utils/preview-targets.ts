@@ -76,6 +76,7 @@ export const previewTargets: Record<string, PreviewTarget> = {
   'api::open-calls-page.open-calls-page': staticTarget('/news&events/open-project-calls'),
   'api::people-page.people-page': staticTarget('/people'),
   'api::projects-page.projects-page': staticTarget('/research/projects'),
+  'api::regulations-page.regulations-page': staticTarget('/about/procedures-regulations'),
   // research-page feeds both publications and themes; publications is the
   // primary listing.
   'api::research-page.research-page': staticTarget('/research/publications'),
@@ -148,7 +149,11 @@ export const previewTargets: Record<string, PreviewTarget> = {
 };
 
 export const PREVIEW_EXCLUDED_CONTENT_TYPES = new Set<string>([
+  // Editorial control and internal desk workflow records; there is nothing to preview on the public site.
+  'api::graph-exclusion.graph-exclusion',
+  'api::lab-desk.lab-desk',
   'api::lab-desk-reservation.lab-desk-reservation',
+  'api::lab-desk-role.lab-desk-role',
 ]);
 
 const localeCandidates = (locale?: string): Array<string | undefined> => {

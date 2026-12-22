@@ -183,20 +183,71 @@ and button. They do not affect the OIDC flow.
 | `/reserve/[id]` | Login required |
 | `POST /api/reservations` | Login required |
 | `GET /api/reservations` | Login required; returns only the caller's rows |
+| `GET /api/lab-desk-reservations` | Login required; room layout, viewer permissions & day bookings |
+| `POST /api/lab-desk-reservations` | Login required |
+| `DELETE /api/lab-desk-reservations` | Login required; caller's booking (or Desk Admin / Lab Manager) |
+| `PUT /api/lab-desk-reservations/layout` | Login required + Desk Admin / Lab Manager RBAC |
+| `GET /api/lab-desk-reservations/analytics` | Login required; occupancy heatmap, co-presence & desk recommendations |
+| `GET /api/lab-desk-reservations/colleague-search` | Login required; room-scoped colleague schedule finder |
+| `GET /api/lab-desk-reservations/occupancy` | Login required + Desk Admin RBAC; `Live Now` (default) & custom `Date` / `Time In` / `Time Out` multi-laboratory occupancy |
+| `/research/desk-occupancy` | Login required + Desk Admin RBAC; standalone Multi-Laboratory Occupancy page |
 
 The reservation email, first name, last name, and stable subject ID are taken
 from the encrypted session cookie. The browser cannot supply a different email.
 
-### Laboratory desk reservations
+### Laboratory desk reservations & Desk Admin RBAC
 
-The **Desk reservations** tab shows the selected day's bookings and researcher
-display names to signed-in users. Users can book any of the 12 desks between
-08:00 and 20:00 Bucharest time and cancel their own upcoming bookings. The
-existing **Room schedule** tab shows room-level bookings from UTCN Timetable.
+The **Desk reservations** tab shows the interactive room floorplan, selected
+day's bookings, researcher avatars/names, occupancy analytics, and desk
+recommendations to signed-in users. Users can book active desks between 08:00
+and 22:00 and cancel their own bookings (or any room booking when signed in as
+Desk Admin). The existing **Room schedule** tab shows room-level bookings from
+UTCN Timetable.
 
-If `STRAPI_API_TOKEN` is a custom content API token, grant `find`, `create`, and
-`cancel` on `api::lab-desk-reservation.lab-desk-reservation`. Next.js uses that
-token to call Strapi and supplies the researcher's identity from the session.
+Editing a laboratory's desk layout (`PUT /api/lab-desk-reservations/layout` —
+dragging/moving desks and the room entrance, adding or removing desks, toggling
+maintenance status, and saving the room configuration) and viewing full **Room
+Analytics** require **Desk Admin** permissions. Role assignment follows a sparse
+model in **Strapi Admin $\rightarrow$ Content Manager $\rightarrow$ Laboratory
+Desk Role** (`public.lab_desk_roles`):
+
+1. **Standard User (Default):** Anyone **not** present in `Laboratory Desk Role`
+   (and not assigned via the existing mechanisms below) is automatically treated
+   as a **Standard User** (can book/cancel their own desks, see `My Analytics`,
+   and use `Find Colleague`).
+2. **Per-Laboratory / Per-Room Admin:** Create an entry in **Laboratory Desk
+   Role**, link a **`person`** (and/or optional **`userEmail`** for external
+   IT/staff not listed in `People`), leave **`allLaboratories`** `false`, and
+   select one or more rooms in **`laboratories`**. They gain **Room Analytics**
+   (`By Person`, `By Desk`, `Best Presence Window`, Excel export), **Edit Room
+   Desks** (spatial layout + entrance placement), and booking management for
+   those rooms.
+3. **Admin on All Laboratories:** Create an entry in **Laboratory Desk Role**,
+   link the **`person`** (or **`userEmail`**), and toggle **`allLaboratories`**
+   to **`true`**. They automatically receive full admin permissions across every
+   room.
+4. **Coexistence with Existing Admin Mechanisms:** Existing
+   `Laboratory.coordinator`, `Laboratory.coCoordinator`, and
+   `Laboratory.deskManagerEmails` remain active alongside `Laboratory Desk Role`
+   in `server/src/api/lab-desk-reservation/services/people.ts` and
+   `server/src/api/lab-desk-reservation/controllers/lab-desk-reservation.ts`.
+
+> **Scope of `userEmail` on `Laboratory Desk Role`:**
+> - **If the user exists in Strapi `Person` (normal case):** Link **`person`**
+>   and **leave `userEmail` empty** (stored as `NULL` in PostgreSQL so there is
+>   zero email duplication; `people.ts` resolves them via the `person`
+>   relation).
+> - **If the user does NOT exist in Strapi `Person` (e.g., IT support,
+>   secretariat, or facilities staff who should not appear on `/people`):**
+>   Leave **`person`** empty and fill in **`userEmail`** with their UTCN login
+>   email (`document-middleware.ts` trims and lowercases it on save).
+
+If `STRAPI_API_TOKEN` is a custom content API token (never a Strapi `Read-Only`
+token, which reservation endpoints reject with `403`), grant `find`, `create`,
+and `cancel` on `api::lab-desk-reservation.lab-desk-reservation` (those three
+scopes cover all desk schedule, analytics, colleague-search, occupancy, layout,
+create, and cancel routes). Next.js uses that token to call Strapi and supplies
+the researcher's verified identity headers from the encrypted session.
 
 ---
 
@@ -215,6 +266,50 @@ The `checked_out` status triggers the Snipe-IT checkout, and `returned`
 triggers the check-in. Snipe-IT keeps its own mail settings for account and
 admin mail, but it must not send reservation email. To avoid duplicates, leave
 the checkout notification disabled on each equipment **Category** in Snipe-IT.
+
+### Laboratory desk calendar invites (`.ics`)
+
+Implemented in `server/src/api/lab-desk-reservation/services/calendar-invite.ts`
+using the existing Strapi SMTP configuration (`SMTP_HOST`, `SMTP_PORT`,
+`SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_DEFAULT_FROM`):
+
+- **Per-Laboratory Mode (`Laboratory.calendarInviteMode`):**
+  - `default_on` *(default)* — shows **"Sync to my Outlook / Teams calendar"**
+    checked by default; user can untoggle.
+  - `opt_in` — shows the checkbox unchecked by default.
+  - `mandatory` — shows the checkbox checked and locked (`disabled` on `true`)
+    and enforces calendar sync on the backend regardless of request payload.
+  - `disabled` — hides the checkbox and suppresses `.ics` dispatch.
+- **User-Only Recipient (Zero Extra Room Mailboxes):** Sent strictly to the
+  authenticated user's own email address (`x-airi-user-email`). No room or
+  equipment mailbox is added as an attendee, keeping physical room interactive
+  screens and Teams Room videoconferencing displays completely clean.
+- **Event Summary, Empty Location & Formal Body:**
+  - `SUMMARY`: `AIRi Working Hours, <Laboratory Title> (Room <Number>), Desk <D#>`
+    (or `<Laboratory Title>` without duplicate room suffix if the room number is
+    already part of the title).
+  - `LOCATION`: intentionally omitted (empty).
+  - Formal HTML + plain-text confirmation/cancellation email body and `.ics`
+    `DESCRIPTION` listing `Laboratory`, `Desk`, `Date`, and `Time Interval` in
+    `Europe/Bucharest` (with no external links).
+- **Outlook & Microsoft Teams Auto-Accept Metadata (RFC 5545 / 5546):**
+  - Deterministic `UID`: `airi-desk-<reservationDocumentId>@airi.utcluj.ro`
+    (allowing multiple non-overlapping bookings by the same user on the same
+    desk and day without UID collisions).
+  - `X-MICROSOFT-CDO-BUSYSTATUS:WORKINGELSEWHERE` +
+    `X-MICROSOFT-CDO-INTENDEDSTATUS:WORKINGELSEWHERE` + `TRANSP:TRANSPARENT` so
+    colleagues see where the researcher is working while still being able to
+    invite them to Teams calls.
+  - `ATTENDEE;...;PARTSTAT=ACCEPTED;RSVP=FALSE` so Exchange/Outlook auto-accepts
+    the entry without prompting for `"Send Response Now"` RSVP replies.
+  - Embedded `VTIMEZONE` for `Europe/Bucharest` (`EET` / `EEST`) and **zero
+    `VALARM` components** (no 15-minute morning popup alarms).
+- **Automatic Cancellation (`METHOD:CANCEL`):** When a reservation has
+  `calendarInviteSent = true`, canceling it from any UI view (floor plan,
+  Bookings on Selected Date, Smart Cancel modal, or Analytics sitting log)
+  dispatches a matching `text/calendar; method=CANCEL` `.ics` with the exact
+  same `UID`, `SEQUENCE:1`, `STATUS:CANCELLED`, and
+  `X-MICROSOFT-CDO-BUSYSTATUS:FREE` to remove it from Outlook and Teams.
 
 ---
 

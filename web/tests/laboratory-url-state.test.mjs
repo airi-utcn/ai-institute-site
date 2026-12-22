@@ -13,6 +13,7 @@ test("parses valid laboratory tabs and falls back to overview", () => {
   assert.equal(parseLaboratoryTab(""), DEFAULT_LABORATORY_TAB);
   assert.equal(parseLaboratoryTab("?tab=publications"), "publications");
   assert.equal(parseLaboratoryTab("?tab=schedule"), "schedule");
+  assert.equal(parseLaboratoryTab("?tab=desk-reservations"), "desk-reservations");
   assert.equal(parseLaboratoryTab("?tab=nope"), DEFAULT_LABORATORY_TAB);
   assert.equal(parseLaboratoryTab({ tab: "results" }), "results");
   assert.equal(parseLaboratoryTab({ tab: ["news", "results"] }), "news");

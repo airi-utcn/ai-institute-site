@@ -1,0 +1,51 @@
+{
+  "kind": "collectionType",
+  "collectionName": "lab_desk_roles",
+  "info": {
+    "singularName": "lab-desk-role",
+    "pluralName": "lab-desk-roles",
+    "displayName": "Laboratory Desk Role",
+    "description": "Elevated room and global admin role assignments for laboratory desk reservations (unlisted users are Standard Users)"
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {
+    "content-manager": {
+      "visible": true
+    }
+  },
+  "indexes": [
+    {
+      "name": "lab_desk_roles_email_role_idx",
+      "columns": ["role", "all_laboratories", "user_email"]
+    }
+  ],
+  "attributes": {
+    "person": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::person.person"
+    },
+    "role": {
+      "type": "enumeration",
+      "enum": ["desk_admin"],
+      "default": "desk_admin",
+      "required": true
+    },
+    "allLaboratories": {
+      "type": "boolean",
+      "default": false,
+      "required": true
+    },
+    "laboratories": {
+      "type": "relation",
+      "relation": "manyToMany",
+      "target": "api::laboratory.laboratory"
+    },
+    "userEmail": {
+      "type": "string",
+      "maxLength": 255
+    }
+  }
+}

@@ -25,8 +25,9 @@ export default {
           700: '#1d4ed8',
           800: '#1e40af',
           900: '#1e3a8a',
+          950: '#172554',
         },
-        // Accent colors (gold/yellow for dark mode highlights)
+        // Accent colors
         accent: {
           50: '#fefce8',
           100: '#fef9c3',
@@ -38,6 +39,7 @@ export default {
           700: '#a16207',
           800: '#854d0e',
           900: '#713f12',
+          950: '#422006',
         },
       },
       fontFamily: {

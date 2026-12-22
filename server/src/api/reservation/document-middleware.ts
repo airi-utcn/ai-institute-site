@@ -1,3 +1,4 @@
+import { isTrustedContentApiTokenRequest } from '../../utils/draft-access';
 import { snipeitService } from './services/snipeit';
 import { sendReservationReceivedEmail } from './services/notifications';
 
@@ -233,6 +234,18 @@ export function registerReservationWorkflow(strapi: any) {
   strapi.documents.use(async (ctx: any, next: () => Promise<any>) => {
     if (ctx.uid !== RESERVATION_UID) {
       return next();
+    }
+
+    const requestCtx = strapi.requestContext?.get?.();
+    if (
+      requestCtx?.state?.route?.info?.type === 'content-api' &&
+      (!isTrustedContentApiTokenRequest(requestCtx) ||
+        requestCtx?.state?.auth?.credentials?.type === 'read-only')
+    ) {
+      const { ForbiddenError } = require('@strapi/utils').errors;
+      throw new ForbiddenError(
+        'Institutional sign-in via the reservation BFF is required.'
+      );
     }
 
     const data = ctx.params?.data || {};

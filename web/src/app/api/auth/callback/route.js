@@ -30,6 +30,7 @@ function redirectToLogin(code, returnTo = "/") {
   url.searchParams.set("error", code);
   if (returnTo !== "/") url.searchParams.set("returnTo", returnTo);
   const response = NextResponse.redirect(url);
+  response.headers.set("Cache-Control", "private, no-store");
   response.cookies.set(OIDC_COOKIE, "", {
     ...oidcCookieOptions(),
     maxAge: 0,
@@ -107,6 +108,7 @@ export async function GET(request) {
     const session = await createSessionToken(user, config);
 
     const response = NextResponse.redirect(new URL(returnTo, config.baseUrl));
+    response.headers.set("Cache-Control", "private, no-store");
     response.cookies.set(SESSION_COOKIE, session, sessionCookieOptions(config));
     response.cookies.set(OIDC_COOKIE, "", {
       ...oidcCookieOptions(),

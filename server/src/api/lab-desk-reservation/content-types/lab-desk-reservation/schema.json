@@ -4,28 +4,77 @@
   "info": {
     "singularName": "lab-desk-reservation",
     "pluralName": "lab-desk-reservations",
-    "displayName": "Laboratory Desk Reservation"
+    "displayName": "Laboratory Desk Reservation",
+    "description": "Normalized laboratory desk bookings linked to lab_desks and people"
   },
   "options": {
     "draftAndPublish": false
   },
   "pluginOptions": {
-    "content-manager": { "visible": false },
-    "content-type-builder": { "visible": false }
+    "content-manager": {
+      "visible": true
+    }
   },
   "indexes": [
     {
-      "name": "lab_desk_reservations_schedule_idx",
-      "columns": ["laboratory_document_id", "date", "desk", "start_time"]
+      "name": "lab_desk_res_date_status_idx",
+      "columns": ["date", "reservation_status", "start_time"]
+    },
+    {
+      "name": "lab_desk_res_user_date_idx",
+      "columns": ["date", "reservation_status", "user_email", "user_object_id"]
     }
   ],
   "attributes": {
-    "laboratoryDocumentId": { "type": "string", "required": true },
-    "date": { "type": "date", "required": true },
-    "desk": { "type": "integer", "required": true, "min": 1, "max": 12 },
-    "startTime": { "type": "string", "required": true, "maxLength": 5 },
-    "endTime": { "type": "string", "required": true, "maxLength": 5 },
-    "bookedBy": { "type": "string", "required": true, "maxLength": 255 },
-    "userObjectId": { "type": "string", "required": true, "private": true }
+    "desk": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::lab-desk.lab-desk",
+      "required": true
+    },
+    "person": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::person.person"
+    },
+    "date": {
+      "type": "date",
+      "required": true
+    },
+    "startTime": {
+      "type": "string",
+      "required": true,
+      "maxLength": 5
+    },
+    "endTime": {
+      "type": "string",
+      "required": true,
+      "maxLength": 5
+    },
+    "reservationStatus": {
+      "type": "enumeration",
+      "enum": ["active", "cancelled"],
+      "default": "active",
+      "required": true
+    },
+    "userObjectId": {
+      "type": "string",
+      "required": true,
+      "private": true
+    },
+    "userEmail": {
+      "type": "string",
+      "maxLength": 255,
+      "private": true
+    },
+    "guestName": {
+      "type": "string",
+      "maxLength": 255
+    },
+    "calendarInviteSent": {
+      "type": "boolean",
+      "default": false,
+      "private": true
+    }
   }
 }

@@ -2665,6 +2665,7 @@ export interface ApiLabDeskReservationLabDeskReservation
   extends Struct.CollectionTypeSchema {
   collectionName: 'lab_desk_reservations';
   info: {
+    description: 'Normalized laboratory desk bookings linked to lab_desks and people';
     displayName: 'Laboratory Desk Reservation';
     pluralName: 'lab-desk-reservations';
     singularName: 'lab-desk-reservation';
@@ -2674,44 +2675,39 @@ export interface ApiLabDeskReservationLabDeskReservation
   };
   pluginOptions: {
     'content-manager': {
-      visible: false;
-    };
-    'content-type-builder': {
-      visible: false;
+      visible: true;
     };
   };
   attributes: {
-    bookedBy: Schema.Attribute.String &
-      Schema.Attribute.Required &
-      Schema.Attribute.SetMinMaxLength<{
-        maxLength: 255;
-      }>;
+    calendarInviteSent: Schema.Attribute.Boolean &
+      Schema.Attribute.Private &
+      Schema.Attribute.DefaultTo<false>;
     createdAt: Schema.Attribute.DateTime;
     createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
     date: Schema.Attribute.Date & Schema.Attribute.Required;
-    desk: Schema.Attribute.Integer &
-      Schema.Attribute.Required &
-      Schema.Attribute.SetMinMax<
-        {
-          max: 12;
-          min: 1;
-        },
-        number
-      >;
+    desk: Schema.Attribute.Relation<'manyToOne', 'api::lab-desk.lab-desk'> &
+      Schema.Attribute.Required;
     endTime: Schema.Attribute.String &
       Schema.Attribute.Required &
       Schema.Attribute.SetMinMaxLength<{
         maxLength: 5;
       }>;
-    laboratoryDocumentId: Schema.Attribute.String & Schema.Attribute.Required;
+    guestName: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 255;
+      }>;
     locale: Schema.Attribute.String & Schema.Attribute.Private;
     localizations: Schema.Attribute.Relation<
       'oneToMany',
       'api::lab-desk-reservation.lab-desk-reservation'
     > &
       Schema.Attribute.Private;
+    person: Schema.Attribute.Relation<'manyToOne', 'api::person.person'>;
     publishedAt: Schema.Attribute.DateTime;
+    reservationStatus: Schema.Attribute.Enumeration<['active', 'cancelled']> &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<'active'>;
     startTime: Schema.Attribute.String &
       Schema.Attribute.Required &
       Schema.Attribute.SetMinMaxLength<{
@@ -2720,8 +2716,163 @@ export interface ApiLabDeskReservationLabDeskReservation
     updatedAt: Schema.Attribute.DateTime;
     updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
+    userEmail: Schema.Attribute.String &
+      Schema.Attribute.Private &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 255;
+      }>;
     userObjectId: Schema.Attribute.String &
       Schema.Attribute.Required &
+      Schema.Attribute.Private;
+  };
+}
+
+export interface ApiLabDeskRoleLabDeskRole extends Struct.CollectionTypeSchema {
+  collectionName: 'lab_desk_roles';
+  info: {
+    description: 'Elevated room and global admin role assignments for laboratory desk reservations (unlisted users are Standard Users)';
+    displayName: 'Laboratory Desk Role';
+    pluralName: 'lab-desk-roles';
+    singularName: 'lab-desk-role';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  pluginOptions: {
+    'content-manager': {
+      visible: true;
+    };
+  };
+  attributes: {
+    allLaboratories: Schema.Attribute.Boolean &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<false>;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    laboratories: Schema.Attribute.Relation<
+      'manyToMany',
+      'api::laboratory.laboratory'
+    >;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::lab-desk-role.lab-desk-role'
+    > &
+      Schema.Attribute.Private;
+    person: Schema.Attribute.Relation<'manyToOne', 'api::person.person'>;
+    publishedAt: Schema.Attribute.DateTime;
+    role: Schema.Attribute.Enumeration<['desk_admin']> &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<'desk_admin'>;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    userEmail: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 255;
+      }>;
+  };
+}
+
+export interface ApiLabDeskLabDesk extends Struct.CollectionTypeSchema {
+  collectionName: 'lab_desks';
+  info: {
+    description: 'Normalized physical desks and 14x40 spatial grid positions per room';
+    displayName: 'Laboratory Desk';
+    pluralName: 'lab-desks';
+    singularName: 'lab-desk';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  pluginOptions: {
+    'content-manager': {
+      visible: true;
+    };
+  };
+  attributes: {
+    colSpan: Schema.Attribute.Integer &
+      Schema.Attribute.Required &
+      Schema.Attribute.SetMinMax<
+        {
+          max: 14;
+          min: 2;
+        },
+        number
+      >;
+    colStart: Schema.Attribute.Integer &
+      Schema.Attribute.Required &
+      Schema.Attribute.SetMinMax<
+        {
+          max: 14;
+          min: 1;
+        },
+        number
+      >;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    deskNumber: Schema.Attribute.Integer &
+      Schema.Attribute.Required &
+      Schema.Attribute.SetMinMax<
+        {
+          max: 99;
+          min: 1;
+        },
+        number
+      >;
+    deskStatus: Schema.Attribute.Enumeration<
+      ['active', 'maintenance', 'disabled']
+    > &
+      Schema.Attribute.DefaultTo<'active'>;
+    label: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 32;
+      }>;
+    laboratory: Schema.Attribute.Relation<
+      'manyToOne',
+      'api::laboratory.laboratory'
+    >;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::lab-desk.lab-desk'
+    > &
+      Schema.Attribute.Private;
+    notes: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 255;
+      }>;
+    orientation: Schema.Attribute.Enumeration<['vertical', 'horizontal']> &
+      Schema.Attribute.DefaultTo<'vertical'>;
+    publishedAt: Schema.Attribute.DateTime;
+    roomKey: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 128;
+      }>;
+    rowSpan: Schema.Attribute.Integer &
+      Schema.Attribute.Required &
+      Schema.Attribute.SetMinMax<
+        {
+          max: 40;
+          min: 3;
+        },
+        number
+      >;
+    rowStart: Schema.Attribute.Integer &
+      Schema.Attribute.Required &
+      Schema.Attribute.SetMinMax<
+        {
+          max: 40;
+          min: 1;
+        },
+        number
+      >;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
   };
 }
@@ -3044,6 +3195,10 @@ export interface ApiLaboratoryLaboratory extends Struct.CollectionTypeSchema {
         };
       }>;
     bookingUrl: Schema.Attribute.String;
+    calendarInviteMode: Schema.Attribute.Enumeration<
+      ['disabled', 'opt_in', 'default_on', 'mandatory']
+    > &
+      Schema.Attribute.DefaultTo<'default_on'>;
     capacity: Schema.Attribute.Integer;
     coCoordinator: Schema.Attribute.Relation<'manyToOne', 'api::person.person'>;
     contactEmail: Schema.Attribute.Email;
@@ -3051,10 +3206,40 @@ export interface ApiLaboratoryLaboratory extends Struct.CollectionTypeSchema {
     createdAt: Schema.Attribute.DateTime;
     createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
+    defaultDeskCount: Schema.Attribute.Integer &
+      Schema.Attribute.SetMinMax<
+        {
+          max: 40;
+          min: 1;
+        },
+        number
+      > &
+      Schema.Attribute.DefaultTo<12>;
     departments: Schema.Attribute.Relation<
       'manyToMany',
       'api::department.department'
     >;
+    deskManagerEmails: Schema.Attribute.Text & Schema.Attribute.Private;
+    deskReservationsEnabled: Schema.Attribute.Boolean &
+      Schema.Attribute.DefaultTo<true>;
+    entranceColStart: Schema.Attribute.Integer &
+      Schema.Attribute.SetMinMax<
+        {
+          max: 11;
+          min: 1;
+        },
+        number
+      > &
+      Schema.Attribute.DefaultTo<3>;
+    entranceRowStart: Schema.Attribute.Integer &
+      Schema.Attribute.SetMinMax<
+        {
+          max: 39;
+          min: 1;
+        },
+        number
+      > &
+      Schema.Attribute.DefaultTo<39>;
     events: Schema.Attribute.Relation<'manyToMany', 'api::event.event'>;
     gallery: Schema.Attribute.Media<'images', true>;
     heroImage: Schema.Attribute.Media<'images'>;
@@ -7079,6 +7264,8 @@ declare module '@strapi/strapi' {
       'api::graph-meso.graph-meso': ApiGraphMesoGraphMeso;
       'api::home-page.home-page': ApiHomePageHomePage;
       'api::lab-desk-reservation.lab-desk-reservation': ApiLabDeskReservationLabDeskReservation;
+      'api::lab-desk-role.lab-desk-role': ApiLabDeskRoleLabDeskRole;
+      'api::lab-desk.lab-desk': ApiLabDeskLabDesk;
       'api::laboratories-page.laboratories-page': ApiLaboratoriesPageLaboratoriesPage;
       'api::laboratory.laboratory': ApiLaboratoryLaboratory;
       'api::media-page.media-page': ApiMediaPageMediaPage;

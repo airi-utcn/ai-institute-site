@@ -14,15 +14,23 @@ import {
 
 export const dynamic = "force-dynamic";
 
+const NO_STORE_HEADERS = { "Cache-Control": "private, no-store" };
+
 function loginErrorRedirect(code, returnTo) {
   const url = new URL("/login", getAuthPublicBaseUrl());
   url.searchParams.set("error", code);
-  if (returnTo !== "/") url.searchParams.set("returnTo", returnTo);
-  return NextResponse.redirect(url);
+  if (returnTo && returnTo !== "/") url.searchParams.set("returnTo", returnTo);
+  const response = NextResponse.redirect(url);
+  response.headers.set("Cache-Control", NO_STORE_HEADERS["Cache-Control"]);
+  return response;
 }
 
 export async function GET(request) {
-  const returnTo = safeReturnTo(new URL(request.url).searchParams.get("returnTo"));
+  const returnTo = safeReturnTo(
+    new URL(request.url).searchParams.get("returnTo"),
+    "/"
+  );
+
   let config;
   try {
     config = getAuthConfig();
@@ -56,6 +64,7 @@ export async function GET(request) {
     });
 
     const response = NextResponse.redirect(authorizationUrl);
+    response.headers.set("Cache-Control", NO_STORE_HEADERS["Cache-Control"]);
     response.cookies.set(OIDC_COOKIE, transaction, oidcCookieOptions());
     return response;
   } catch (error) {

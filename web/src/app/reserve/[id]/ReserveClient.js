@@ -7,6 +7,10 @@ import SmartMediaImage from "@/components/shared/SmartMediaImage";
 import { heroSizes } from "@/lib/media";
 import { LoadingState } from "@/components/shared/States";
 import { localized } from "@/lib/i18n";
+import {
+  performClientSignOut,
+  subscribeToAuthSync,
+} from "@/lib/auth/clientSignOut";
 
 export default function ReserveClient({ user, locale = "en" }) {
   const { id } = useParams();
@@ -21,6 +25,19 @@ export default function ReserveClient({ user, locale = "en" }) {
   const [status, setStatus] = useState("idle");
   const [errorMsg, setErrorMsg] = useState("");
   const [loadError, setLoadError] = useState("");
+  const [signingOut, setSigningOut] = useState(false);
+
+  useEffect(() => {
+    return subscribeToAuthSync({
+      getCurrentEmail: () => user?.email || "",
+      onSignedOut: () => {
+        window.location.replace("/");
+      },
+      onSessionChanged: () => {
+        router.refresh();
+      },
+    });
+  }, [id, router, user?.email]);
 
   const loadingLabel = localized(locale, {
     en: "Loading equipment…",
@@ -76,9 +93,13 @@ export default function ReserveClient({ user, locale = "en" }) {
     setErrorMsg("");
 
     try {
+      const headers = { "Content-Type": "application/json" };
+      if (user?.email) {
+        headers["x-airi-expected-email"] = user.email;
+      }
       const res = await fetch("/api/reservations", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers,
         body: JSON.stringify({
           assetId: id,
           startDate: form.startDate,
@@ -92,6 +113,16 @@ export default function ReserveClient({ user, locale = "en" }) {
         router.push(
           `/login?returnTo=${encodeURIComponent(`/reserve/${id}`)}`
         );
+        return;
+      }
+
+      if (res.status === 409 && data?.code === "SESSION_MISMATCH") {
+        setErrorMsg(
+          data.error ||
+            "Your active account changed in another tab. Reloading current account…"
+        );
+        setStatus("error");
+        router.refresh();
         return;
       }
 
@@ -206,11 +237,17 @@ export default function ReserveClient({ user, locale = "en" }) {
             <p className="text-body mt-1 font-semibold">{displayName}</p>
             <p className="text-muted text-sm">{user?.email}</p>
           </div>
-          <form action="/api/auth/signout" method="post">
-            <button type="submit" className="btn-secondary text-sm">
-              Sign out
-            </button>
-          </form>
+          <button
+            type="button"
+            disabled={signingOut}
+            onClick={() => {
+              setSigningOut(true);
+              performClientSignOut({ redirectTo: "/" });
+            }}
+            className="btn-secondary text-sm"
+          >
+            {signingOut ? "Signing out…" : "Sign out"}
+          </button>
         </div>
       </section>
 

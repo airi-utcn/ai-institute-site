@@ -15,6 +15,7 @@ export const LABORATORY_TAB_IDS = [
   "results",
   "news",
   "schedule",
+  "desk-reservations",
   "equipment",
 ];
 

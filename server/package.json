@@ -25,6 +25,7 @@
     "test:publication-ack": "node --test tests/publication-acknowledgment-draft.test.mjs",
     "test:doi-autofill": "node --test tests/doi-autofill.test.cjs",
     "test:email-lists": "node --test tests/email-lists.test.cjs",
+    "test:lab-desks": "node --test tests/lab-desk-reservations.test.cjs",
     "strapi": "strapi",
     "upgrade": "npx @strapi/upgrade latest",
     "upgrade:dry": "npx @strapi/upgrade latest --dry"
@@ -44,6 +45,7 @@
     "react": "^18.0.0",
     "react-dom": "^18.0.0",
     "react-router-dom": "^6.0.0",
+    "sharp": "^0.35.5",
     "strapi-health-plugin": "^1.2.2",
     "styled-components": "^6.0.0"
   },

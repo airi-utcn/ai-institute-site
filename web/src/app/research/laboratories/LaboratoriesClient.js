@@ -1,8 +1,10 @@
 'use client';
 
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
 import { motion } from 'framer-motion';
-import { FaSearch, FaTimes, FaFlask } from 'react-icons/fa';
+import { FaSearch, FaTimes, FaFlask, FaBuilding } from 'react-icons/fa';
+import { subscribeToAuthSync } from '@/lib/auth/clientSignOut';
 import LaboratoryCard from '@/components/laboratory/LaboratoryCard';
 import DynamicZone from '@/components/shared/DynamicZone';
 import { EmptyState } from '@/components/shared/States';
@@ -41,7 +43,39 @@ const FLOOR_LABELS = {
 
 export default function LaboratoriesClient({ laboratories = [], pageData }) {
   const [query, setQuery] = usePageState('query', '');
+  const [canViewOccupancy, setCanViewOccupancy] = useState(false);
   const locale = useLocale() === 'ro' ? 'ro' : 'en';
+
+  useEffect(() => {
+    let active = true;
+    const checkAccess = () => {
+      fetch('/api/lab-desk-reservations/occupancy?checkOnly=1', {
+        method: 'GET',
+        headers: { Accept: 'application/json' },
+        cache: 'no-store',
+        credentials: 'same-origin',
+      })
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data) => {
+          if (active) setCanViewOccupancy(Boolean(data?.allowed));
+        })
+        .catch(() => {
+          if (active) setCanViewOccupancy(false);
+        });
+    };
+    checkAccess();
+    const unsub = subscribeToAuthSync({
+      onSignedOut: () => {
+        if (active) setCanViewOccupancy(false);
+      },
+      onSignedIn: () => checkAccess(),
+      onSessionChanged: () => checkAccess(),
+    });
+    return () => {
+      active = false;
+      unsub();
+    };
+  }, []);
 
   const title = pageData?.title || 'Laboratories & Spaces';
   const subtitle =
@@ -119,9 +153,9 @@ export default function LaboratoriesClient({ laboratories = [], pageData }) {
             </p>
           </div>
 
-          {/* Search Bar */}
-          <div className="mt-8 max-w-md">
-            <div className="relative">
+          {/* Search Bar + Authorized Admin Live Occupancy Button */}
+          <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="relative max-w-md flex-1">
               <FaSearch className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" aria-hidden="true" />
               <input
                 type="text"
@@ -142,6 +176,17 @@ export default function LaboratoriesClient({ laboratories = [], pageData }) {
                 </button>
               )}
             </div>
+
+            {canViewOccupancy && (
+              <Link
+                href="/research/desk-occupancy"
+                className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl border border-emerald-400/70 bg-emerald-600 px-4 py-2.5 text-sm font-extrabold text-white shadow-sm transition-all hover:bg-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-400"
+              >
+                <span className="h-2 w-2 rounded-full bg-white animate-pulse" />
+                <FaBuilding className="h-3.5 w-3.5" />
+                <span>Live Labs Occupancy</span>
+              </Link>
+            )}
           </div>
         </div>
       </section>

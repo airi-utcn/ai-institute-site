@@ -1318,6 +1318,8 @@ const LABORATORY_POPULATE = {
     'contactEmail',
     'bookingUrl',
     'openHours',
+    'deskReservationsEnabled',
+    'defaultDeskCount',
   ],
   populate: {
     heroImage: { fields: ['url', 'formats', 'alternativeText', 'width', 'height', 'focalPoint'] },
@@ -4515,6 +4517,8 @@ export function transformLaboratoryData(strapiLaboratories) {
       contactEmail: attributes.contactEmail || '',
       bookingUrl: attributes.bookingUrl || '',
       openHours: attributes.openHours || '',
+      deskReservationsEnabled: attributes.deskReservationsEnabled !== false,
+      defaultDeskCount: attributes.defaultDeskCount || 12,
       _isFallback: lab._isFallback || false,
     };
   });

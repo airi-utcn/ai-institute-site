@@ -6,7 +6,6 @@ import {
   FaBuilding,
   FaChevronDown,
   FaProjectDiagram,
-  FaStar,
   FaUsers,
 } from "react-icons/fa";
 import PersonAvatar from "@/components/shared/PersonAvatar";
@@ -77,12 +76,8 @@ function TeamDirectoryRow({
             <span className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-500 dark:text-gray-400">
               {leadNames && (
                 <span className="inline-flex min-w-0 items-center gap-1">
-                  <FaStar
-                    className="h-2.5 w-2.5 shrink-0 text-yellow-500"
-                    aria-hidden="true"
-                  />
                   <span className="truncate">
-                    <span className="sr-only">{teamUi.lead}: </span>
+                    <span className="text-gray-400 dark:text-gray-500">{teamUi.lead}: </span>
                     <span className="font-medium text-gray-700 dark:text-gray-300">
                       {leadNames}
                     </span>

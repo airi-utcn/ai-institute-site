@@ -1,8 +1,19 @@
 "use client";
 
-import { FaCrown, FaUsers, FaUniversity, FaEnvelope, FaMapMarkerAlt } from "react-icons/fa";
+import { FaUsers, FaUniversity, FaEnvelope, FaMapMarkerAlt } from "react-icons/fa";
 import PersonAvatar from "@/components/shared/PersonAvatar";
 import { StretchedLink } from "@/components/shared/StretchedLink";
+
+function LeadTag({ className = "" }) {
+  return (
+    <span
+      className={`inline-flex items-center gap-1.5 rounded-full border border-primary-200/70 bg-primary-50 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-primary-700 dark:border-primary-800/70 dark:bg-primary-900/25 dark:text-primary-300 ${className}`}
+    >
+      <span className="h-1.5 w-1.5 rounded-full bg-primary-500" aria-hidden="true" />
+      Lead
+    </span>
+  );
+}
 
 /**
  * Featured Hero Card for the primary institute leader (e.g. Rector / Director)
@@ -30,20 +41,16 @@ function ExecutiveLeadHeroCard({ member, teamSubtitle }) {
               className="h-36 w-36 rounded-2xl ring-4 ring-white shadow-xl dark:ring-gray-800 md:h-44 md:w-44"
               initialsClassName="text-4xl"
             />
-            <span
-              className="absolute -top-2 -right-2 w-9 h-9 bg-amber-400 dark:bg-amber-500 rounded-full flex items-center justify-center shadow-md ring-2 ring-white dark:ring-gray-900"
-              title="Leadership Head"
-            >
-              <FaCrown className="w-4 h-4 text-amber-950" />
-            </span>
           </div>
         </div>
 
         {/* Leader Details */}
         <div className="flex-1 text-center md:text-left">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold bg-primary-100 dark:bg-primary-900/40 text-primary-800 dark:text-primary-300 mb-2">
-            <FaCrown className="w-3 h-3 text-amber-500" />
-            <span>{member.role || "Executive Lead"}</span>
+          <div className="mb-2 flex flex-wrap items-center justify-center gap-2 md:justify-start">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold bg-primary-100 dark:bg-primary-900/40 text-primary-800 dark:text-primary-300">
+              <span>{member.role || "Executive Lead"}</span>
+            </div>
+            {member.isLead && <LeadTag />}
           </div>
 
           <h2 className="text-2xl font-extrabold tracking-tight text-gray-900 dark:text-white md:text-3xl">
@@ -124,14 +131,6 @@ function ExecutiveMemberCard({ member, highlight = false }) {
           className="rounded-full ring-2 ring-white shadow-md transition-all group-hover:ring-primary-400 dark:ring-gray-800"
           initialsClassName="text-2xl"
         />
-        {member.isLead && (
-          <span
-            className="absolute -top-1 -right-1 w-6 h-6 bg-amber-400 rounded-full flex items-center justify-center shadow-sm ring-1 ring-white dark:ring-gray-900"
-            title="Lead"
-          >
-            <FaCrown className="w-3 h-3 text-amber-950" />
-          </span>
-        )}
       </div>
 
       <h3
@@ -153,6 +152,8 @@ function ExecutiveMemberCard({ member, highlight = false }) {
           {member.role}
         </span>
       )}
+
+      {member.isLead && <LeadTag className="mt-1.5" />}
 
       {person.title && (
         <p className="text-xs text-gray-500 dark:text-gray-400 mt-1 line-clamp-1">
@@ -185,7 +186,7 @@ function CommitteeMemberCard({ member }) {
         slug ? "group hover:border-primary-300 hover:shadow-md focus-within:ring-2 focus-within:ring-primary-500 focus-within:ring-offset-2 dark:hover:border-accent-500 dark:focus-within:ring-offset-gray-950" : ""
       } ${
         member.isLead
-          ? "border-amber-300 bg-amber-50/30 dark:border-amber-700/50 dark:bg-amber-950/10"
+          ? "border-primary-200 bg-primary-50/30 dark:border-primary-800/60 dark:bg-primary-950/10"
           : "border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-950"
       }`}
     >
@@ -199,14 +200,6 @@ function CommitteeMemberCard({ member }) {
           className="rounded-full shadow-sm ring-2 ring-white dark:ring-gray-800"
           initialsClassName="text-lg"
         />
-        {member.isLead && (
-          <span
-            className="absolute -top-1 -right-1 w-5 h-5 bg-amber-400 rounded-full flex items-center justify-center shadow-sm"
-            title="Committee Chair / Lead"
-          >
-            <FaCrown className="w-2.5 h-2.5 text-amber-950" />
-          </span>
-        )}
       </div>
 
       <p
@@ -232,6 +225,8 @@ function CommitteeMemberCard({ member }) {
           {person.title}
         </span>
       ) : null}
+
+      {member.isLead && <LeadTag className="mt-1.5" />}
     </article>
   );
 

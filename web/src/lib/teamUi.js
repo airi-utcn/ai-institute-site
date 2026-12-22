@@ -7,6 +7,7 @@
 const UI = {
   en: {
     lead: "Team Lead",
+    leadShort: "Lead",
     members: "Members",
     projects: "Projects",
     "members.teams": "Members",
@@ -24,6 +25,7 @@ const UI = {
   },
   ro: {
     lead: "Coordonator echipă",
+    leadShort: "Coordonator",
     members: "Membri",
     projects: "Proiecte",
     "members.teams": "Membri",

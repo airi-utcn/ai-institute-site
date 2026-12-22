@@ -4,6 +4,22 @@ This folder holds GitHub Actions workflows.
 
 Compose files: `compose.yaml` (local, production-like), `compose.dev.yaml` (development), `compose.prod.yaml` (production server). Production backup and image-rollback notes live in [docs/operations.md](../../docs/operations.md).
 
+## Pull request checks (`ci.yml`)
+
+- Runs on pull requests targeting `master` and on pushes to `master`.
+- Two jobs: `Web (Next.js)` runs `npm ci`, `npm run lint`, `npm test`, and
+  `npm run build` in `web/`; `Server (Strapi)` runs `npm ci`,
+  `npm run typecheck`, `npm test`, and `npm run build` in `server/`.
+- Tests are picked up automatically from `web/tests/*.test.mjs` and
+  `server/tests/*.test.{cjs,mjs}` via the `test` scripts.
+- Python services are not covered yet.
+
+## Dependency updates (`.github/dependabot.yml`)
+
+- Dependabot checks `/web` and `/server` weekly (Mondays) and groups minor and
+  patch updates into one PR per project. Major updates still open one PR each.
+- Dependency PRs must pass the same `ci.yml` checks.
+
 ## Image builds (`deploy.yml`)
 
 - Runs on pushes to `master` and on manual dispatch.

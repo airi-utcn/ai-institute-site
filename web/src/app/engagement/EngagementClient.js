@@ -33,6 +33,10 @@ import { usePageState } from '@/lib/usePageState';
 import { TabButton, TabList } from '@/components/shared/Tabs';
 import { EmptyState } from '@/components/shared/States';
 import { StretchedLink } from '@/components/shared/StretchedLink';
+import ContentCard from '@/components/ContentCard';
+import { useLocale } from '@/context/LocaleContext';
+import { formatShortDate, SITE_TIME_ZONE } from '@/lib/formatDate';
+import { localized } from '@/lib/i18n';
 
 // ============================================================================
 // SHARED COMPONENTS
@@ -128,6 +132,40 @@ const DEFAULT_PUBLIC_BLOCKS = [
     ],
   },
 ];
+
+function EngagementUpdates({ items }) {
+  const locale = useLocale();
+  if (!items.length) return null;
+
+  return (
+    <section className="mt-8 space-y-4">
+      <h2 className="text-xl font-bold text-gray-900 dark:text-white">
+        {localized(locale, { en: 'News & events', ro: 'Știri și evenimente' })}
+      </h2>
+      <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+        {items.map(({ kind, id, date, ...card }) => {
+          const isEvent = kind === 'event';
+          return (
+            <ContentCard
+              key={`${kind}-${id}`}
+              {...card}
+              badge={isEvent
+                ? localized(locale, { en: 'Event', ro: 'Eveniment' })
+                : localized(locale, { en: 'News', ro: 'Știre' })}
+              badgeVariant={isEvent ? 'accent' : 'primary'}
+            >
+              {date && (
+                <time dateTime={date} className="mt-3 block text-sm text-muted">
+                  {formatShortDate(date, { locale, timeZone: isEvent ? SITE_TIME_ZONE : undefined })}
+                </time>
+              )}
+            </ContentCard>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
 
 function PublicContent({ blocks }) {
   // if strapi blocks are missing, use default fallback content
@@ -958,12 +996,10 @@ function PartnersContent({
 // MAIN COMPONENT
 // ============================================================================
 
-export default function EngagementClient({ projects = [], partners = [], CollaboratorsClient, pageData }) {
+export default function EngagementClient({
+  activeTab, subTab, updates, projects = [], partners = [], CollaboratorsClient, pageData,
+}) {
   const router = useRouter();
-  const searchParams = useSearchParams();
-
-  const activeTab = searchParams.get('tab') || 'public';
-  const subTab = searchParams.get('sub') || (activeTab === 'industry' ? 'info' : null);
 
   const heroTitle = pageData?.heroTitle || "Engagement";
   const heroSubtitle = pageData?.heroSubtitle || "Building bridges between research, industry, and society";
@@ -1098,6 +1134,7 @@ export default function EngagementClient({ projects = [], partners = [], Collabo
                 emptyFiltered={pageData?.partnersEmptyFiltered}
               />
             )}
+            <EngagementUpdates items={updates} />
           </motion.div>
         </AnimatePresence>
       </div>

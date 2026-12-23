@@ -69,6 +69,22 @@
       "type": "date",
       "required": true
     },
+    "isPublicEngagement": {
+      "type": "boolean",
+      "default": false
+    },
+    "isAcademicEngagement": {
+      "type": "boolean",
+      "default": false
+    },
+    "isIndustryEngagement": {
+      "type": "boolean",
+      "default": false
+    },
+    "isHighSchoolEngagement": {
+      "type": "boolean",
+      "default": false
+    },
     "heroImage": {
       "type": "media",
       "required": true,

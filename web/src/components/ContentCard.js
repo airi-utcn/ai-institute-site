@@ -12,6 +12,7 @@ import { gridSizes } from "@/lib/media";
  */
 export default function ContentCard({
   title,
+  headingAs: Heading = "h2",
   description,
   href,
   image,
@@ -54,7 +55,7 @@ export default function ContentCard({
           <span className={`${badgeClass} mb-3`}>{badge}</span>
         )}
         {title && (
-          <h2 className="heading-3 mb-2">
+          <Heading className="heading-3 mb-2">
             {href ? (
               <StretchedLink href={href} className="rounded-sm">
                 {title}
@@ -62,7 +63,7 @@ export default function ContentCard({
             ) : (
               title
             )}
-          </h2>
+          </Heading>
         )}
         {description && (
           <p className="text-muted text-sm line-clamp-3">{description}</p>

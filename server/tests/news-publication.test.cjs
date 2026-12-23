@@ -389,6 +389,18 @@ test('news accepts current categories and rejects retired values', async () => {
 });
 
 for (const model of [uid, 'api::event.event']) {
+  test(`${model} offers all four Engagement switches in the editor`, async () => {
+    const manager = app.plugin('content-manager').service('content-types');
+    const { layouts, metadatas } = await manager.findConfiguration(app.contentType(model));
+    const fields = layouts.edit.flat().map(field => field.name);
+    for (const tab of ['Public', 'Academic', 'Industry', 'High School']) {
+      const field = `is${tab.replace(' ', '')}Engagement`;
+      assert.ok(fields.includes(field));
+      assert.equal(metadatas[field].edit.label, `Show on ${tab} Engagement`);
+      assert.equal(metadatas[field].edit.visible, true);
+    }
+  });
+
   test(`${model} appears only on selected Engagement tabs after publication`, async () => {
     const entries = app.documents(model);
     const data = model === uid ? newsData() : {

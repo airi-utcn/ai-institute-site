@@ -149,6 +149,7 @@ function EngagementUpdates({ items }) {
             <ContentCard
               key={`${kind}-${id}`}
               {...card}
+              headingAs="h3"
               badge={isEvent
                 ? localized(locale, { en: 'Event', ro: 'Eveniment' })
                 : localized(locale, { en: 'News', ro: 'Știre' })}
@@ -194,6 +195,7 @@ function AcademicContent({ blocks }) {
 function IndustryContent({
   projects,
   infoBlocks,
+  updates,
   infoLabel,
   projectsLabel,
   searchPlaceholder,
@@ -265,10 +267,13 @@ function IndustryContent({
           className="space-y-6"
           role="tabpanel"
           id="industry-subtabpanel"
-          aria-labelledby={`industry-subtab-${subTab}`}
+          aria-labelledby={`industry-subtab-tab-${subTab}`}
         >
           {subTab === 'info' && (
-            <DynamicZone blocks={infoBlocks} />
+            <>
+              <DynamicZone blocks={infoBlocks} />
+              <EngagementUpdates items={updates} />
+            </>
           )}
           {subTab === 'projects' && (
             <div className="space-y-6">
@@ -1096,6 +1101,7 @@ export default function EngagementClient({
               <IndustryContent
                 projects={transformedProjects}
                 infoBlocks={pageData?.industryContent}
+                updates={updates}
                 infoLabel={pageData?.subtabInfo}
                 projectsLabel={pageData?.subtabProjects}
                 searchPlaceholder={pageData?.industrySearchPlaceholder}
@@ -1134,7 +1140,7 @@ export default function EngagementClient({
                 emptyFiltered={pageData?.partnersEmptyFiltered}
               />
             )}
-            <EngagementUpdates items={updates} />
+            {activeTab !== 'industry' && <EngagementUpdates items={updates} />}
           </motion.div>
         </AnimatePresence>
       </div>

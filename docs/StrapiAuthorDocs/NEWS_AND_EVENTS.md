@@ -114,10 +114,10 @@ All four are off by default.
 
 | Switch | Where the item also appears |
 | --- | --- |
-| `isPublicEngagement` | Public |
-| `isAcademicEngagement` | Academic |
-| `isIndustryEngagement` | Industry → Info |
-| `isHighSchoolEngagement` | High School |
+| Show on Public Engagement | Public |
+| Show on Academic Engagement | Academic |
+| Show on Industry Engagement | Industry → Info |
+| Show on High School Engagement | High School |
 
 Publish the entry in each language you want visitors to see. The switches are shared across
 languages and work independently of **Category** and **Audience**. To remove an item from

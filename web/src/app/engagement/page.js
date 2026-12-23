@@ -76,8 +76,8 @@ export default async function EngagementPage({ searchParams }) {
   const { activeTab, subTab, filters } = engagementView(query);
 
   const [strapiProjects, partnerRows, pageData, news, events] = await Promise.all([
-    getProjects({ locale }),
-    getPartners({ locale }),
+    activeTab === "industry" && subTab === "projects" ? getProjects({ locale }) : [],
+    activeTab === "partners" ? getPartners({ locale }) : [],
     getSingleType(
       "engagement-page",
       locale,

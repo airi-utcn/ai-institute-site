@@ -11,6 +11,7 @@ import {
 import {
   classifyProfileLink,
   getProfileLinkLabel,
+  getPersonProfileLinks,
   groupProfileLinks,
   normalizeProfileUrl,
 } from "../src/lib/profileLinks.js";
@@ -98,19 +99,32 @@ test("people UI shows the Scholar rate-limit warning and disabled citation label
   const en = getPeopleUi("en");
   const ro = getPeopleUi("ro");
 
-  assert.equal(en.citationsDescUnavailable, "Citations: High to Low (unavailable)");
-  assert.equal(en.citationsAscUnavailable, "Citations: Low to High (unavailable)");
-  assert.match(en.citationsUnavailable, /Google Scholar/);
-  assert.match(en.citationsUnavailable, /temporarily unavailable/);
-  assert.equal(en.citationsSortFallback, "Citation sorting is disabled and people are sorted A–Z.");
-  assert.equal(ro.citationsDescUnavailable, "Citări: descrescător (indisponibil)");
-  assert.equal(ro.citationsAscUnavailable, "Citări: crescător (indisponibil)");
-  assert.match(ro.citationsUnavailable, /Google Scholar/);
-  assert.match(ro.citationsUnavailable, /temporar indisponibil/);
-  assert.equal(
-    ro.citationsSortFallback,
-    "Sortarea după citări este dezactivată, iar persoanele sunt sortate A–Z."
-  );
+  for (const ui of [en, ro]) {
+    assert.match(ui.citationsDescUnavailable, /Google Scholar ↓/);
+    assert.match(ui.citationsAscUnavailable, /Google Scholar ↑/);
+    assert.match(ui.citationsUnavailable, /Google Scholar/);
+    assert.match(ui.citationsSortFallback, /Google Scholar/);
+    assert.match(ui.wosUnavailable, /Web of Science/);
+  }
+  assert.match(en.wosDesc, /with self-citations/);
+  assert.match(en.wosWithoutSelfDesc, /without self-citations/);
+  assert.match(ro.wosAsc, /cu autocitări/);
+  assert.match(ro.wosWithoutSelfAsc, /fără autocitări/);
+});
+
+test("profile IDs provide academic links without duplicating editor-supplied profiles", () => {
+  const person = { orcid: "000000012345678X", scholarId: "Test_Scholar" };
+  const links = getPersonProfileLinks(person);
+  assert.deepEqual(groupProfileLinks(links).academic.map(({ href }) => href), [
+    "https://orcid.org/0000-0001-2345-678X",
+    "https://scholar.google.com/citations?user=Test_Scholar&hl=en",
+  ]);
+  const socialLinks = [
+    { label: "My ORCID", url: "https://orcid.org/0000-0001-2345-678X/" },
+    { label: "Scholar", url: "https://scholar.google.ro/citations?hl=ro&user=Test_Scholar" },
+  ];
+  assert.deepEqual(getPersonProfileLinks({ ...person, socialLinks }), socialLinks);
+  assert.deepEqual(getPersonProfileLinks({ orcid: "invalid", scholarId: "not an ID" }), []);
 });
 
 test("team card labels fall back to localized strings", () => {

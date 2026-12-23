@@ -11,6 +11,27 @@
     "draftAndPublish": true
   },
   "pluginOptions": {},
+  "config": {
+    "metadatas": {
+      "socialLinks": {
+        "edit": {
+          "description": "Researchers need Scopus and LinkedIn profile URLs, plus ORCID and Google Scholar profiles here or in the ID fields."
+        }
+      },
+      "wosCitationCount": {
+        "edit": {
+          "label": "Web of Science citations including self-citations",
+          "description": "Total from Web of Science. Leave empty if unknown."
+        }
+      },
+      "wosCitationCountExcludingSelf": {
+        "edit": {
+          "label": "Web of Science citations excluding self-citations",
+          "description": "Use the same report as the total. Leave empty if unknown."
+        }
+      }
+    }
+  },
   "attributes": {
     "firstName": {
       "type": "string",
@@ -186,6 +207,24 @@
     },
     "scholarId": {
       "type": "string"
+    },
+    "wosCitationCount": {
+      "type": "integer",
+      "min": 0,
+      "conditions": {
+        "visible": {
+          "==": [{ "var": "type" }, "researcher"]
+        }
+      }
+    },
+    "wosCitationCountExcludingSelf": {
+      "type": "integer",
+      "min": 0,
+      "conditions": {
+        "visible": {
+          "==": [{ "var": "type" }, "researcher"]
+        }
+      }
     },
     "openAlexAuthorId": {
       "type": "string"

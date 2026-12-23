@@ -1,3 +1,4 @@
+const researcherProfiles = require('./researcher-fixture.cjs');
 const assert = require('node:assert/strict');
 const { before, after, test } = require('node:test');
 const { randomBytes } = require('node:crypto');
@@ -53,7 +54,7 @@ function createProfile(lastName, data, status = 'published') {
   });
 }
 
-function visitErrors(...fields) {
+function profileErrors(...fields) {
   return (error) => {
     assert.equal(error.name, 'ValidationError');
     assert.deepEqual(error.details.errors.map(({ path }) => path[0]), fields);
@@ -70,7 +71,9 @@ test('publishes resident, affiliated and industry researchers alongside existing
     ['Scholar', 'visiting', 'type_visiting', 'visiting_scholar'],
   ];
   for (const [lastName, type, field, subtype] of categories) {
-    const profile = await createProfile(lastName, { type, [field]: subtype });
+    const profile = await createProfile(lastName, {
+      type, [field]: subtype, ...(type === 'researcher' ? researcherProfiles() : {}),
+    });
     assert.equal(profile[field], subtype);
     assert(profile.publishedAt);
   }
@@ -78,11 +81,11 @@ test('publishes resident, affiliated and industry researchers alongside existing
 
 test('requires both dates before publishing a visiting researcher and accepts a one-day visit', async () => {
   const { documentId } = await createProfile('OneDayVisit', visiting, 'draft');
-  await assert.rejects(() => people.publish({ documentId }), visitErrors('visitStartDate', 'visitEndDate'));
+  await assert.rejects(() => people.publish({ documentId }), profileErrors('visitStartDate', 'visitEndDate'));
   assert.equal(await people.findOne({ documentId, status: 'published' }), null);
 
   await people.update({ documentId, data: { visitStartDate: '2026-12-10' } });
-  await assert.rejects(() => people.publish({ documentId }), visitErrors('visitEndDate'));
+  await assert.rejects(() => people.publish({ documentId }), profileErrors('visitEndDate'));
 
   const published = await people.update({
     documentId, status: 'published', data: { visitEndDate: '2026-12-10' },
@@ -94,13 +97,13 @@ test('requires both dates before publishing a visiting researcher and accepts a 
 test('rejects an inverted interval and retains the previous published profile after a failed publish', async () => {
   await assert.rejects(() => createProfile('Inverted', {
     ...visiting, visitStartDate: '2026-12-10', visitEndDate: '2026-12-09',
-  }), visitErrors('visitEndDate'));
+  }), profileErrors('visitEndDate'));
 
   const { documentId } = await createProfile('Retained', {
     ...visiting, visitStartDate: '2026-12-10', visitEndDate: '2026-12-15',
   });
   await people.update({ documentId, data: { visitEndDate: '2026-12-09' } });
-  await assert.rejects(() => people.publish({ documentId }), visitErrors('visitEndDate'));
+  await assert.rejects(() => people.publish({ documentId }), profileErrors('visitEndDate'));
   const published = await people.findOne({ documentId, status: 'published' });
   assert.equal(published.visitEndDate, '2026-12-15');
 });
@@ -116,4 +119,44 @@ test('can still read previously published visiting researchers without dates', a
   assert.equal(published.type_visiting, 'visiting_researcher');
   assert.equal(published.visitStartDate, null);
   assert.equal(published.visitEndDate, null);
+});
+
+test('researchers can save incomplete drafts but need all four profiles to publish', async () => {
+  const { documentId } = await createProfile('Incomplete', { type: 'researcher' }, 'draft');
+  await assert.rejects(() => people.publish({ documentId }), /ORCID, Scopus, Google Scholar, LinkedIn/);
+  const links = [
+    { label: 'Scopus', url: 'https://www.scopus.com/pages/authors/12345678' },
+    { label: 'LinkedIn', url: 'https://www.linkedin.com/in/researcher/' },
+    { label: 'ORCID', url: 'https://orcid.org/0000-0001-2345-678X' },
+    { label: 'Google Scholar', url: 'https://scholar.google.ro/citations?hl=ro&user=Ab_123' },
+  ];
+  for (const missing of links) {
+    const socialLinks = links.map((link) => link === missing
+      ? { ...link, url: 'https://example.org/?url=' + link.url } : link);
+    await people.update({ documentId, data: { socialLinks } });
+    await assert.rejects(() => people.publish({ documentId }), new RegExp(missing.label));
+  }
+  const published = await people.update({ documentId, status: 'published', data: { socialLinks: links } });
+  assert(published.publishedAt);
+  assert.equal(published.wosCitationCount, null);
+  assert.equal(published.wosCitationCountExcludingSelf, null);
+});
+
+test('WoS counts accept zero and partial coverage and reject invalid totals on publish', async () => {
+  const { documentId } = await createProfile('Citations', {
+    type: 'researcher', ...researcherProfiles(), wosCitationCountExcludingSelf: 0,
+  });
+  const published = await people.update({ documentId, status: 'published', data: { wosCitationCount: 9 } });
+  assert.equal(published.wosCitationCount, 9);
+  assert.equal(published.wosCitationCountExcludingSelf, 0);
+  await people.update({ documentId, data: { wosCitationCountExcludingSelf: 10 } });
+  await assert.rejects(() => people.publish({ documentId }), profileErrors('wosCitationCountExcludingSelf'));
+  await people.update({ documentId, data: { wosCitationCountExcludingSelf: 0, scholarId: null } });
+  await assert.rejects(() => people.publish({ documentId }), /Google Scholar/);
+  const retained = await people.findOne({ documentId, status: 'published' });
+  assert.equal(retained.wosCitationCountExcludingSelf, 0);
+  assert.equal(retained.scholarId, researcherProfiles().scholarId);
+  await assert.rejects(() => createProfile('Negative', {
+    type: 'researcher', ...researcherProfiles(), wosCitationCount: -1,
+  }), profileErrors('wosCitationCount'));
 });

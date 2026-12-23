@@ -25,12 +25,16 @@ export const TAB_IDS = [
   "alumni",
 ];
 
-export const SORT_IDS = [
-  "name-asc",
-  "name-desc",
-  "most-citations",
-  "least-citations",
-];
+const citationSorts = {
+  "most-citations": { field: "scholarCitationCount", direction: -1 },
+  "least-citations": { field: "scholarCitationCount", direction: 1 },
+  "most-wos-citations": { field: "wosCitationCount", direction: -1 },
+  "least-wos-citations": { field: "wosCitationCount", direction: 1 },
+  "most-wos-citations-without-self": { field: "wosCitationCountExcludingSelf", direction: -1 },
+  "least-wos-citations-without-self": { field: "wosCitationCountExcludingSelf", direction: 1 },
+};
+
+export const SORT_IDS = ["name-asc", "name-desc", ...Object.keys(citationSorts)];
 
 export const DEFAULT_SORT_BY_TAB = {
   all: "most-citations",
@@ -44,7 +48,6 @@ export const DEFAULT_SORT_BY_TAB = {
 };
 
 const citationSortTabs = new Set(["all", "researcher", "former"]);
-const citationSortIds = new Set(["most-citations", "least-citations"]);
 
 import { normalizeSearchText, parseSearchTerms } from "../../lib/searchText.js";
 
@@ -264,24 +267,31 @@ const compareNames = (a, b) =>
     sensitivity: "base",
   });
 
-const getCitationCount = (person) => {
-  const value = person?.scholarCitationCount;
-  if (typeof value === "number" && !Number.isNaN(value)) return value;
-  if (typeof value === "string" && value.trim() !== "" && !Number.isNaN(Number(value))) {
-    return Number(value);
-  }
-  return 0;
-};
+export function isWosSort(sort) {
+  return citationSorts[sort]?.field?.startsWith("wos") ?? false;
+}
+
+export function getCitationCount(person, sort) {
+  const field = citationSorts[sort]?.field ?? "scholarCitationCount";
+  const value = person?.[field];
+  const count = typeof value === "string" && value.trim() ? Number(value) : value;
+  if (Number.isSafeInteger(count) && count >= 0) return count;
+  // Preserve the original Scholar ordering. An unreported WoS count is unranked.
+  return isWosSort(sort) ? null : 0;
+}
 
 export function sortPeople(people = [], sort = "name-asc") {
   const list = [...people];
 
-  if (sort === "most-citations" || sort === "least-citations") {
-    const direction = sort === "most-citations" ? -1 : 1;
+  if (isCitationSort(sort)) {
+    const { direction } = citationSorts[sort];
     return list.sort((a, b) => {
-      const diff = getCitationCount(a) - getCitationCount(b);
-      if (diff !== 0) return diff * direction;
-      return compareNames(a, b);
+      const first = getCitationCount(a, sort);
+      const second = getCitationCount(b, sort);
+      if (first === second) return compareNames(a, b);
+      if (first === null) return 1;
+      if (second === null) return -1;
+      return (first - second) * direction;
     });
   }
 
@@ -302,11 +312,11 @@ export function getDefaultSort(tab) {
 }
 
 export function isCitationSort(sort) {
-  return citationSortIds.has(sort);
+  return Object.hasOwn(citationSorts, sort);
 }
 
 export function isSortAvailable(sort, citationsAvailable = true) {
-  return citationsAvailable !== false || !isCitationSort(sort);
+  return citationsAvailable !== false || citationSorts[sort]?.field !== "scholarCitationCount";
 }
 
 export function isSortValid(tab, sort) {
@@ -321,8 +331,6 @@ export function resolveSort(tab, sort, { citationsAvailable = true } = {}) {
   const fallback = getDefaultSort(tab);
   return isSortAvailable(fallback, citationsAvailable) ? fallback : "name-asc";
 }
-
-export { getCitationCount };
 
 
 export const GRAPH_LINK_TYPES = ["projects", "publications", "teams"];

@@ -710,9 +710,11 @@ export async function getStaff(options = {}) {
     }
 
     const fields = includeBio ? [...PERSON_DIRECTORY_FIELDS, 'bio'] : PERSON_DIRECTORY_FIELDS;
-
+    // Let Strapi return available scalars for the researcher directory. Explicitly
+    // requesting WoS fields before the CMS upgrade would reject the entire query.
+    const researcherDirectory = includeBio && types?.includes('researcher');
     const baseOptions = {
-      fields,
+      fields: researcherDirectory ? undefined : fields,
       sort: 'lastName:asc,firstName:asc',
       filters: Object.keys(filters).length ? filters : null,
       populate: {
@@ -3003,6 +3005,9 @@ export function transformStaffData(strapiStaff) {
       phone: attributes.phone || '',
       email: attributes.email || '',
       scholarId: attributes.scholarId || '',
+      orcid: attributes.orcid || '',
+      wosCitationCount: typeKey === 'researcher' ? attributes.wosCitationCount ?? null : null,
+      wosCitationCountExcludingSelf: typeKey === 'researcher' ? attributes.wosCitationCountExcludingSelf ?? null : null,
       type: typeKey,
       role: typeKey || attributes.role || '',
       category: typeLabel || typeKey || '',

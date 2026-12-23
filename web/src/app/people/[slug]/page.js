@@ -36,7 +36,7 @@ import StaffDetailClient from "./StaffDetailClient";
 import { JsonLd, personJsonLd } from "@/lib/jsonld";
 import { getLocale } from "@/lib/locale";
 import { getStaffProfileUi } from "@/lib/staffProfileUi";
-import { groupProfileLinks } from "@/lib/profileLinks";
+import { getPersonProfileLinks, groupProfileLinks } from "@/lib/profileLinks";
 
 export async function generateStaticParams() {
   try {
@@ -233,7 +233,7 @@ export default async function PersonDetailPage({ params }) {
     ? roleLabel
     : getPersonSubtypeLabel(person, locale) || roleLabel;
 
-  const groupedLinks = groupProfileLinks(person.socialLinks);
+  const groupedLinks = groupProfileLinks(getPersonProfileLinks(person));
   const contactKeys = new Set(
     [
       person.email ? `mailto:${person.email}` : "",

@@ -2,6 +2,8 @@
  * Pure helpers for grouping and normalizing person profile links.
  */
 
+import { extractGoogleScholarUserId, resolveScholarUrl } from "./scholarProfile.js";
+
 const CONTACT_PATTERN = /\b(room|office|address|location|campus|map|find us|where)\b/i;
 
 const ACADEMIC_PATTERNS = [
@@ -107,6 +109,27 @@ export function classifyProfileLink(link) {
   }
 
   return "other";
+}
+
+function orcidUrl(value) {
+  const match = String(value || "").trim().split(/[?#]/, 1)[0].match(
+    /^(?:https?:\/\/(?:www\.)?orcid\.org\/)?(\d{4})-?(\d{4})-?(\d{4})-?(\d{3}[\dX])\/?$/i
+  );
+  return match ? `https://orcid.org/${match.slice(1).join("-").toUpperCase()}` : "";
+}
+
+// Editors may supply IDs instead of duplicating these profiles in Social Links.
+export function getPersonProfileLinks(person) {
+  const links = [...(person.socialLinks || [])];
+  const orcid = orcidUrl(person.orcid);
+  if (orcid && !links.some((link) => orcidUrl(normalizeProfileUrl(link)))) {
+    links.push({ label: "ORCID", url: orcid });
+  }
+  const scholar = resolveScholarUrl({ scholarId: person.scholarId });
+  if (scholar && !links.some((link) => extractGoogleScholarUserId(normalizeProfileUrl(link)))) {
+    links.push({ label: "Google Scholar", url: scholar });
+  }
+  return links;
 }
 
 /**

@@ -17,6 +17,7 @@ Object.assign(process.env, {
   NEXT_PUBLIC_STRAPI_URL: publicStrapiOrigin,
   STRAPI_API_TOKEN: strapiToken,
 });
+delete process.env.AUTH_DEV_MODE;
 
 // Resolve Next's build-time aliases and supply only the request-scoped cookie store.
 // The route, session encryption/verification, and Strapi request code all run as written.
@@ -745,9 +746,13 @@ test('site-wide session status, JSON sign-out, and empty default OIDC prompt', a
     },
     sessionConfig
   );
-  const unlistedRes = await withCookies(
-    new Map([[SESSION_COOKIE, { value: unlistedDevSessionToken }]]),
-    () => sessionRoute.GET()
+  const unlistedRes = await withEnv(
+    { NODE_ENV: 'development', AUTH_DEV_MODE: 'true' },
+    () =>
+      withCookies(
+        new Map([[SESSION_COOKIE, { value: unlistedDevSessionToken }]]),
+        () => sessionRoute.GET()
+      )
   );
   assertStatus(unlistedRes, 200);
   const unlistedBody = await unlistedRes.json();

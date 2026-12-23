@@ -6,6 +6,7 @@ import {
   extractPortraitUrl,
   formatPersonRecord,
   normalizeEmail,
+  resolveGuestDisplayName,
   type ViewerIdentity,
 } from './people';
 import { normalizeRoomKey } from './room-layout';
@@ -260,9 +261,7 @@ export async function searchColleagueSchedule(
     const pDocId = linkedPerson?.documentId || '';
     const guestDisplay =
       linkedPerson?.name ||
-      (typeof row.guestName === 'string' && row.guestName.trim()) ||
-      (email ? email.split('@')[0] : '') ||
-      'Researcher';
+      resolveGuestDisplayName(row.guestName, email);
     const foldedBookedBy = foldText(guestDisplay);
     const uObjId = typeof row.userObjectId === 'string' ? row.userObjectId.trim() : '';
 

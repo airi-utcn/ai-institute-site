@@ -5,6 +5,7 @@ import {
   formatPersonRecord,
   lookupPublishedPeopleByEmails,
   normalizeEmail,
+  resolveGuestDisplayName,
   type MatchedPersonProfile,
   type ViewerIdentity,
 } from './people';
@@ -480,10 +481,7 @@ export async function computeMultiLabOccupancy(
       roomUniqueActors.add(actorKey);
       globalUniqueActors.add(actorKey);
 
-      const fallbackName =
-        (typeof row.guestName === 'string' && row.guestName.trim()) ||
-        (rowEmail ? rowEmail.split('@')[0] : '') ||
-        'Researcher';
+      const fallbackName = resolveGuestDisplayName(row.guestName, rowEmail);
       const mine = Boolean(
         row.userObjectId === viewer.id ||
           (viewerEmail && rowEmail && rowEmail === viewerEmail),

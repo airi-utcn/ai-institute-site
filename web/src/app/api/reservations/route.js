@@ -1,5 +1,10 @@
 import { NextResponse } from "next/server";
-import { getRequestSession, verifyExpectedSessionActor } from "@/lib/auth/session";
+import {
+  getRequestSession,
+  isGenericPlaceholderName,
+  resolveSessionPersonProfile,
+  verifyExpectedSessionActor,
+} from "@/lib/auth/session";
 import {
   createReservation,
   getReservationsForUser,
@@ -206,6 +211,25 @@ export async function POST(request) {
   }
 
   try {
+    const profile = await resolveSessionPersonProfile(session);
+    const combinedGivenFamily = [session.givenName, session.familyName]
+      .filter((part) => typeof part === "string" && part.trim())
+      .join(" ")
+      .trim();
+    const hasRealSessionGivenFamily =
+      Boolean(combinedGivenFamily) &&
+      !isGenericPlaceholderName(combinedGivenFamily);
+    const resolvedTokens = profile.name.split(/\s+/).filter(Boolean);
+    const userFirstName =
+      profile.firstName ||
+      (hasRealSessionGivenFamily ? session.givenName : "") ||
+      resolvedTokens[0] ||
+      profile.name;
+    const userLastName =
+      profile.lastName ||
+      (hasRealSessionGivenFamily ? session.familyName || "" : "") ||
+      resolvedTokens.slice(1).join(" ");
+
     const reservation = await createReservation({
       assetId,
       assetName: asset.name || "",
@@ -216,8 +240,8 @@ export async function POST(request) {
       assetImageUrl: asset.image || "",
       assetUrl: asset.url || "",
       userEmail: session.email.trim().toLowerCase(),
-      userFirstName: session.givenName || session.name || "",
-      userLastName: session.familyName || "",
+      userFirstName,
+      userLastName,
       userObjectId: session.sub.trim(),
       startDate,
       endDate,

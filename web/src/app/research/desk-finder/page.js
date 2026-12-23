@@ -1,4 +1,4 @@
-import { requireUser, getSessionDisplayName } from "@/lib/auth/session";
+import { requireUser, resolveSessionPersonProfile } from "@/lib/auth/session";
 import ColleagueFinderClient from "./ColleagueFinderClient";
 
 export const dynamic = "force-dynamic";
@@ -33,6 +33,7 @@ export default async function ColleagueDeskFinderPage({ searchParams }) {
     : "/research/desk-finder";
 
   const session = await requireUser(returnTo);
+  const profile = await resolveSessionPersonProfile(session);
 
   return (
     <ColleagueFinderClient
@@ -41,7 +42,7 @@ export default async function ColleagueDeskFinderPage({ searchParams }) {
       initialEndDate={endDate}
       initialPersonKey={personKey}
       fromLab={fromLab}
-      viewerName={getSessionDisplayName(session)}
+      viewerName={profile.name}
       viewerEmail={typeof session.email === "string" ? session.email : ""}
     />
   );

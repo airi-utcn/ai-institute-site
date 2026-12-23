@@ -417,8 +417,22 @@ test('booking derives the display name from the session without publishing an em
     { ...user, name: user.email, givenName: user.email, familyName: '' },
     sessionConfig
   );
+  const devUserToken = await createSessionToken(
+    {
+      ...user,
+      email: 'mihai.ionescu@example.test',
+      name: 'Dev User',
+      givenName: 'Dev',
+      familyName: 'User',
+    },
+    sessionConfig
+  );
 
-  for (const [token, bookedBy] of [[sessionToken, user.name], [emailOnlyToken, 'Researcher']]) {
+  for (const [token, bookedBy] of [
+    [sessionToken, user.name],
+    [emailOnlyToken, 'User'],
+    [devUserToken, 'Mihai Ionescu'],
+  ]) {
     const response = await createBooking({
       token,
       body: JSON.stringify({
@@ -718,6 +732,29 @@ test('site-wide session status, JSON sign-out, and empty default OIDC prompt', a
     authedBody.user.avatarUrl,
     `${publicStrapiOrigin}/uploads/small_person.jpg`
   );
+
+  // Unlisted dev-oidc user (not in Strapi /api/people, session name "Dev User") derives human name from email
+  const unlistedDevSessionToken = await createSessionToken(
+    {
+      sub: 'dev:mihai.ionescu@example.test',
+      email: 'mihai.ionescu@example.test',
+      name: 'Dev User',
+      givenName: 'Dev',
+      familyName: 'User',
+      groups: ['airi-dev'],
+    },
+    sessionConfig
+  );
+  const unlistedRes = await withCookies(
+    new Map([[SESSION_COOKIE, { value: unlistedDevSessionToken }]]),
+    () => sessionRoute.GET()
+  );
+  assertStatus(unlistedRes, 200);
+  const unlistedBody = await unlistedRes.json();
+  assert.equal(unlistedBody.authenticated, true);
+  assert.equal(unlistedBody.user.name, 'Mihai Ionescu');
+  assert.equal(unlistedBody.user.email, 'mihai.ionescu@example.test');
+  assert.equal(unlistedBody.user.avatarUrl, null);
 
   // JSON POST /api/auth/signout expires both cookies site-wide
   const jsonSignOut = await signout.POST(
@@ -1488,9 +1525,11 @@ test('equipment reservations (/api/reservations) enforce OIDC cookie verificatio
 
       // 2. Valid OIDC cookie session GET /api/reservations -> 200 with internal IDs stripped
       const cookieSession = await createSessionToken({
-        sub: `dev:${DEV_OIDC_USER_EMAIL}`,
-        email: DEV_OIDC_USER_EMAIL,
+        sub: 'dev:mihai.ionescu@example.test',
+        email: 'mihai.ionescu@example.test',
         name: 'Dev User',
+        givenName: 'Dev',
+        familyName: 'User',
         groups: ['airi-dev'],
       });
       const cookieStore = new Map([[SESSION_COOKIE, { value: cookieSession }]]);
@@ -1522,8 +1561,10 @@ test('equipment reservations (/api/reservations) enforce OIDC cookie verificatio
         )
       );
       assert.equal(eqPostRes.status, 201);
-      assert.equal(capturedCreatePayload.data.userEmail, DEV_OIDC_USER_EMAIL);
-      assert.equal(capturedCreatePayload.data.userObjectId, `dev:${DEV_OIDC_USER_EMAIL}`);
+      assert.equal(capturedCreatePayload.data.userEmail, 'mihai.ionescu@example.test');
+      assert.equal(capturedCreatePayload.data.userFirstName, 'Mihai');
+      assert.equal(capturedCreatePayload.data.userLastName, 'Ionescu');
+      assert.equal(capturedCreatePayload.data.userObjectId, 'dev:mihai.ionescu@example.test');
       const eqCreated = await eqPostRes.json();
       assert.equal('userObjectId' in eqCreated, false);
       assert.equal('snipeitUserId' in eqCreated, false);

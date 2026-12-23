@@ -14,6 +14,7 @@ import {
   getAuthPublicBaseUrl,
 } from "./config.js";
 import { isDevOidcEnabled } from "./dev-oidc.js";
+import { strapiRequest } from "../db.js";
 
 export const SESSION_COOKIE = "airi_session";
 export const OIDC_COOKIE = "airi_oidc";
@@ -409,18 +410,134 @@ export function safeEqual(left, right) {
   return timingSafeEqual(a, b);
 }
 
+const GENERIC_PLACEHOLDER_NAMES = new Set([
+  "dev user",
+  "researcher",
+  "authenticated member",
+]);
+
+export function isGenericPlaceholderName(value) {
+  if (typeof value !== "string") return true;
+  const trimmed = value.trim();
+  if (!trimmed || trimmed.includes("@")) return true;
+  return GENERIC_PLACEHOLDER_NAMES.has(trimmed.toLowerCase());
+}
+
+export function formatDisplayNameFromEmail(emailRaw) {
+  if (typeof emailRaw !== "string") return "";
+  const email = emailRaw.trim().toLowerCase();
+  if (!email) return "";
+  const atIdx = email.indexOf("@");
+  const localPart = (atIdx >= 0 ? email.slice(0, atIdx) : email).trim();
+  if (!localPart) return "";
+
+  const words = localPart
+    .split(/[._+]+/)
+    .map((rawToken) => {
+      const trimmed = rawToken.replace(/^-+|-+$/g, "");
+      if (!trimmed) return "";
+      const cleaned = trimmed.replace(/^([a-zA-Z\u00C0-\u024F]{2,})\d+$/, "$1");
+      return cleaned
+        .split("-")
+        .filter(Boolean)
+        .map((part) => part.charAt(0).toUpperCase() + part.slice(1).toLowerCase())
+        .join("-");
+    })
+    .filter(Boolean);
+
+  return words.join(" ").slice(0, 255);
+}
+
 export function getSessionDisplayName(session) {
   if (!session || typeof session !== "object") return "Researcher";
   const nameParts = [session.givenName, session.familyName].filter(
-    (part) => typeof part === "string" && !part.includes("@")
+    (part) => typeof part === "string" && part.trim() && !part.includes("@")
   );
   const name = [session.name, nameParts.join(" ")].find(
     (candidate) =>
-      typeof candidate === "string" &&
-      candidate.trim() &&
-      !candidate.includes("@")
+      typeof candidate === "string" && !isGenericPlaceholderName(candidate)
   );
-  return name?.trim().slice(0, 255) || "Researcher";
+  if (name) {
+    return name.trim().slice(0, 255);
+  }
+  return formatDisplayNameFromEmail(session.email) || "Researcher";
+}
+
+export async function resolvePersonForEmail(email) {
+  const targetEmail =
+    typeof email === "string" ? email.trim().toLowerCase() : "";
+  if (!targetEmail) return null;
+
+  try {
+    const params = new URLSearchParams({
+      "filters[email][$containsi]": targetEmail,
+      "populate[portrait][fields][0]": "url",
+      "populate[portrait][fields][1]": "formats",
+      "fields[0]": "email",
+      "fields[1]": "fullName",
+      "fields[2]": "firstName",
+      "fields[3]": "lastName",
+      "fields[4]": "slug",
+      "pagination[pageSize]": "20",
+    });
+    const res = await strapiRequest(`/api/people?${params.toString()}`);
+    const rows = Array.isArray(res?.data) ? res.data : [];
+    const matchedEntry =
+      rows.find((row) => {
+        const attrs = row?.attributes || row || {};
+        return (
+          typeof attrs.email === "string" &&
+          attrs.email.trim().toLowerCase() === targetEmail
+        );
+      }) || null;
+
+    if (!matchedEntry) return null;
+
+    const attrs = matchedEntry?.attributes || matchedEntry || {};
+    const firstName =
+      typeof attrs.firstName === "string" ? attrs.firstName.trim() : "";
+    const lastName =
+      typeof attrs.lastName === "string" ? attrs.lastName.trim() : "";
+    const fullName =
+      (typeof attrs.fullName === "string" && attrs.fullName.trim()) ||
+      [firstName, lastName].filter(Boolean).join(" ").trim() ||
+      "";
+    const portrait =
+      attrs?.portrait?.data?.attributes || attrs?.portrait || null;
+    const rawUrl =
+      portrait?.formats?.small?.url ||
+      portrait?.formats?.thumbnail?.url ||
+      portrait?.url ||
+      null;
+
+    return {
+      name: fullName || null,
+      firstName,
+      lastName,
+      avatarUrl: normalizeAvatarUrl(rawUrl),
+      personSlug:
+        typeof attrs.slug === "string" && attrs.slug.trim()
+          ? attrs.slug.trim()
+          : null,
+    };
+  } catch {
+    return null;
+  }
+}
+
+export async function resolveSessionPersonProfile(session) {
+  const email =
+    typeof session?.email === "string" ? session.email.trim().toLowerCase() : "";
+  const matchedPerson = await resolvePersonForEmail(email);
+  const fallbackName = getSessionDisplayName(session);
+  return {
+    name: matchedPerson?.name || fallbackName,
+    firstName: matchedPerson?.firstName || "",
+    lastName: matchedPerson?.lastName || "",
+    email,
+    avatarUrl: matchedPerson?.avatarUrl ?? null,
+    personSlug: matchedPerson?.personSlug ?? null,
+  };
 }
 
 function encodeHeaderValue(value) {
@@ -436,13 +553,29 @@ function encodeHeaderValue(value) {
 }
 
 export function buildStrapiUserHeaders(session) {
+  const resolvedName = getSessionDisplayName(session);
+  const combinedGivenFamily = [session?.givenName, session?.familyName]
+    .filter((part) => typeof part === "string" && part.trim())
+    .join(" ")
+    .trim();
+  const hasRealGivenFamily =
+    Boolean(combinedGivenFamily) &&
+    !isGenericPlaceholderName(combinedGivenFamily);
+  const nameTokens = resolvedName.split(/\s+/).filter(Boolean);
+  const givenName = hasRealGivenFamily
+    ? session?.givenName
+    : nameTokens[0] || "";
+  const familyName = hasRealGivenFamily
+    ? session?.familyName
+    : nameTokens.slice(1).join(" ");
+
   return {
     "x-airi-user-id": encodeHeaderValue(session?.sub),
     "x-airi-user-email": encodeHeaderValue(
       typeof session?.email === "string" ? session.email.toLowerCase() : ""
     ),
-    "x-airi-user-name": encodeHeaderValue(getSessionDisplayName(session)),
-    "x-airi-user-given-name": encodeHeaderValue(session?.givenName),
-    "x-airi-user-family-name": encodeHeaderValue(session?.familyName),
+    "x-airi-user-name": encodeHeaderValue(resolvedName),
+    "x-airi-user-given-name": encodeHeaderValue(givenName),
+    "x-airi-user-family-name": encodeHeaderValue(familyName),
   };
 }

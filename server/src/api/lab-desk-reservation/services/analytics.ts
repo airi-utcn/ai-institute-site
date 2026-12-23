@@ -3,6 +3,7 @@ import type { SerializedLabDesk } from './room-layout';
 import {
   formatPersonRecord,
   normalizeEmail,
+  resolveGuestDisplayName,
   type MatchedPersonProfile,
   type ViewerIdentity,
 } from './people';
@@ -402,8 +403,7 @@ export function computeRoomAnalytics(params: {
         personKey: viewerPersonKey,
         name:
           viewerMatchedProfile?.name ||
-          (typeof viewer?.displayName === 'string' && viewer.displayName.trim()) ||
-          'Researcher',
+          resolveGuestDisplayName(viewer?.displayName, viewerEmail),
         email: viewerEmail,
         userObjectIds: new Set<string>(viewerId ? [viewerId] : []),
         avatarUrl: viewerMatchedProfile?.avatarUrl ?? null,
@@ -443,10 +443,10 @@ export function computeRoomAnalytics(params: {
       (typeof row.personDocumentId === 'string' ? row.personDocumentId.trim() : '');
     const matchedProfile = (email ? personMap.get(email) : undefined) || linkedPerson;
     const resolvedDocId = matchedProfile?.documentId || personDocId || '';
-    const fallbackDisplayName =
-      String(row.guestName || row.bookedBy || '').trim() ||
-      (email ? email.split('@')[0] : '') ||
-      'Researcher';
+    const fallbackDisplayName = resolveGuestDisplayName(
+      row.guestName || row.bookedBy,
+      email,
+    );
 
     const personKey =
       (email && keyByEmail.get(email)) ||

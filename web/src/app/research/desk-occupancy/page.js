@@ -1,4 +1,4 @@
-import { getSessionDisplayName, requireUser } from "@/lib/auth/session";
+import { requireUser, resolveSessionPersonProfile } from "@/lib/auth/session";
 import OccupancyPageClient from "./OccupancyPageClient";
 
 export const dynamic = "force-dynamic";
@@ -12,10 +12,11 @@ export const metadata = {
 
 export default async function DeskOccupancyOverviewPage() {
   const session = await requireUser("/research/desk-occupancy");
+  const profile = await resolveSessionPersonProfile(session);
 
   return (
     <OccupancyPageClient
-      viewerName={getSessionDisplayName(session)}
+      viewerName={profile.name}
       viewerEmail={typeof session.email === "string" ? session.email : ""}
     />
   );

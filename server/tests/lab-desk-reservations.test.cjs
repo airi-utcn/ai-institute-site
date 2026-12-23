@@ -1540,6 +1540,29 @@ test('GET /colleague-search finds colleagues by name (including diacritics) or e
   );
   assert.equal(lcSchedule.reservations[0].bookedBy, 'Alexandru Ionescu');
   assert.equal(lcSchedule.reservations[0].mine, true);
+
+  // 5) Unlisted user (not in Strapi People) with generic "Dev User" session name derives human name from email
+  const unlistedDevActor = {
+    id: 'dev:mihai.visitor@example.test',
+    name: 'Dev User',
+    givenName: 'Dev',
+    familyName: 'User',
+    email: 'mihai.visitor@example.test',
+  };
+  const createdByUnlistedDev = await createBooking(unlistedDevActor, {
+    laboratory: analyticsLab,
+    date: lcDay,
+    deskId: 'D8',
+    desk: undefined,
+    startTime: '10:00',
+    endTime: '12:00',
+  });
+  assert.equal(createdByUnlistedDev.bookedBy, 'Mihai Visitor');
+  assert.equal(createdByUnlistedDev.avatarUrl, null);
+  const unlistedSched = await (
+    await schedule(unlistedDevActor, { laboratory: analyticsLab, date: lcDay })
+  ).json();
+  assert.equal(unlistedSched.viewer.name, 'Mihai Visitor');
 });
 
 test('Laboratory Desk Role (public.lab_desk_roles) grants room-scoped or global desk_admin permissions via Strapi Admin while unlisted users remain Standard Users', async () => {

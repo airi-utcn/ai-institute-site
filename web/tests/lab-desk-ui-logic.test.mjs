@@ -805,6 +805,17 @@ describe('Analytics, Optimal Colleague Window Recommender & Directory Normalizat
     assert.equal(viewer.name, 'Alexandru Ionescu');
     assert.equal(viewer.personSlug, 'alexandru-ionescu');
     assert.equal(viewer.avatarUrl, 'https://cms.airi.example/uploads/alexandru.jpg');
+
+    const unlistedViewer = normalizeViewer(
+      {
+        name: 'Dev User',
+        email: 'mihai.ionescu@example.test',
+        canManageDesks: false,
+      },
+      dirMap,
+    );
+    assert.equal(unlistedViewer.name, 'Mihai Ionescu');
+    assert.equal(unlistedViewer.avatarUrl, '');
   });
 
   test('findViewerWindowConflict detects personal time overlaps across other rooms and same-room desks while allowing contiguous or separate windows', () => {

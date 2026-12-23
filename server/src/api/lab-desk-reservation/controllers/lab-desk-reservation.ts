@@ -10,10 +10,12 @@ import {
   computeScheduleSignature,
   decodeHeaderText,
   formatPersonRecord,
+  isGenericPlaceholderName,
   lookupPublishedPeopleByEmails,
   normalizeEmail,
   resolveCanManageLab,
   resolveCanManageRoomKey,
+  resolveGuestDisplayName,
   type MatchedPersonProfile,
   type ViewerIdentity,
 } from '../services/people';
@@ -96,7 +98,13 @@ function getViewer(ctx: Context): ViewerIdentity | null {
   const givenName = decodeHeaderText(ctx.get('x-airi-user-given-name'), 128);
   const familyName = decodeHeaderText(ctx.get('x-airi-user-family-name'), 128);
   const headerName = decodeHeaderText(ctx.get('x-airi-user-name'), 255);
-  const displayName = headerName || `${givenName} ${familyName}`.trim();
+  const combinedGivenFamily = `${givenName} ${familyName}`.trim();
+  const candidateName = !isGenericPlaceholderName(headerName)
+    ? headerName
+    : !isGenericPlaceholderName(combinedGivenFamily)
+    ? combinedGivenFamily
+    : '';
+  const displayName = resolveGuestDisplayName(candidateName, email, '');
 
   return {
     id: userObjectId,
@@ -160,10 +168,7 @@ function presentReservation(
     deskObj?.deskNumber ?? row.deskNumber ?? (typeof row.desk === 'number' ? row.desk : 1),
   );
   const deskId = `D${deskNumber}`;
-  const fallbackName =
-    (typeof row.guestName === 'string' && row.guestName.trim()) ||
-    (rowEmail ? rowEmail.split('@')[0] : '') ||
-    'Researcher';
+  const fallbackName = resolveGuestDisplayName(row.guestName, rowEmail);
 
   return {
     id: String(row.documentId),
@@ -383,7 +388,7 @@ export default ({ strapi }: { strapi: Core.Strapi }) => {
         resolveViewerOccupancyScope(strapi, viewer, viewerProfile),
       ]);
       const viewerPayload = {
-        name: viewerProfile?.name || viewer.displayName || 'Researcher',
+        name: viewerProfile?.name || resolveGuestDisplayName(viewer.displayName, viewerEmail),
         email: viewerEmail || '',
         avatarUrl: viewerProfile?.avatarUrl ?? null,
         personSlug: viewerProfile?.personSlug ?? null,
@@ -586,9 +591,11 @@ export default ({ strapi }: { strapi: Core.Strapi }) => {
       const explicitBookedBy = isFieldText(bookedBy) ? bookedBy.trim() : '';
       const resolvedDisplayName =
         matchedPerson?.name ||
-        (explicitBookedBy && explicitBookedBy !== 'Researcher' ? explicitBookedBy : '') ||
-        viewer.displayName ||
-        explicitBookedBy;
+        resolveGuestDisplayName(
+          !isGenericPlaceholderName(explicitBookedBy) ? explicitBookedBy : viewer.displayName,
+          viewerEmail,
+          '',
+        );
 
       if (!isFieldText(resolvedDisplayName)) {
         return fail(ctx, 400, 'Provide a valid researcher name.');
@@ -889,8 +896,7 @@ export default ({ strapi }: { strapi: Core.Strapi }) => {
           const attendeeName =
             (booking.person && formatPersonRecord(booking.person).name) ||
             fallbackPersonName ||
-            (typeof booking.guestName === 'string' && booking.guestName.trim()) ||
-            bookingEmail;
+            resolveGuestDisplayName(booking.guestName, bookingEmail, bookingEmail);
 
           await sendDeskCalendarInviteEmail(
             strapi,
@@ -1227,7 +1233,7 @@ export default ({ strapi }: { strapi: Core.Strapi }) => {
       ctx.body = {
         ...analyticsData,
         viewer: {
-          name: viewerProfile?.name || viewer.displayName || 'Researcher',
+          name: viewerProfile?.name || resolveGuestDisplayName(viewer.displayName, viewer.email),
           avatarUrl: viewerProfile?.avatarUrl ?? null,
           personSlug: viewerProfile?.personSlug ?? null,
           canManageDesks,

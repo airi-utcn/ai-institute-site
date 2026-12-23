@@ -4,7 +4,11 @@ import {
   LAB_DESK_ROLE_UID,
   LAB_DESK_UID,
 } from '../document-middleware';
-import { normalizeEmail } from './people';
+import {
+  formatDisplayNameFromEmail,
+  isGenericPlaceholderName,
+  normalizeEmail,
+} from './people';
 import {
   ENTRANCE_COL_SPAN,
   ENTRANCE_ROW_SPAN,
@@ -213,7 +217,7 @@ export async function migrateNormalizedLabDeskTables(strapi: Core.Strapi): Promi
       if (em && !personIdByEmail.has(em)) personIdByEmail.set(em, p.id);
     }
 
-    if ((await knex.schema.hasTable(personJoinTable)) && personIdByEmail.size > 0) {
+    if (await knex.schema.hasTable(personJoinTable)) {
       const resRows = await knex(reservationsTable)
         .leftJoin(personJoinTable, `${personJoinTable}.${personJoinResCol}`, `${reservationsTable}.id`)
         .whereNotNull(`${reservationsTable}.user_email`)
@@ -246,8 +250,15 @@ export async function migrateNormalizedLabDeskTables(strapi: Core.Strapi): Promi
               .where({ id: r.id })
               .update({ user_email: normEm, guest_name: null });
           }
-        } else if (normEm && r.user_email !== normEm) {
-          await knex(reservationsTable).where({ id: r.id }).update({ user_email: normEm });
+        } else if (normEm) {
+          const derivedGuest = isGenericPlaceholderName(r.guest_name)
+            ? formatDisplayNameFromEmail(normEm) || null
+            : r.guest_name;
+          if (r.user_email !== normEm || derivedGuest !== r.guest_name) {
+            await knex(reservationsTable)
+              .where({ id: r.id })
+              .update({ user_email: normEm, guest_name: derivedGuest });
+          }
         }
       }
     }

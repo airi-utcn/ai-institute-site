@@ -626,6 +626,44 @@ export function findViewerWindowConflict(options = {}) {
   return all[0] || null;
 }
 
+const GENERIC_VIEWER_PLACEHOLDERS = new Set([
+  'dev user',
+  'researcher',
+  'authenticated member',
+]);
+
+export function isGenericPlaceholderName(value) {
+  if (typeof value !== 'string') return true;
+  const trimmed = value.trim();
+  if (!trimmed || trimmed.includes('@')) return true;
+  return GENERIC_VIEWER_PLACEHOLDERS.has(trimmed.toLowerCase());
+}
+
+export function formatDisplayNameFromEmail(emailRaw) {
+  if (typeof emailRaw !== 'string') return '';
+  const email = emailRaw.trim().toLowerCase();
+  if (!email) return '';
+  const atIdx = email.indexOf('@');
+  const localPart = (atIdx >= 0 ? email.slice(0, atIdx) : email).trim();
+  if (!localPart) return '';
+
+  const words = localPart
+    .split(/[._+]+/)
+    .map((rawToken) => {
+      const trimmed = rawToken.replace(/^-+|-+$/g, '');
+      if (!trimmed) return '';
+      const cleaned = trimmed.replace(/^([a-zA-Z\u00C0-\u024F]{2,})\d+$/, '$1');
+      return cleaned
+        .split('-')
+        .filter(Boolean)
+        .map((part) => part.charAt(0).toUpperCase() + part.slice(1).toLowerCase())
+        .join('-');
+    })
+    .filter(Boolean);
+
+  return words.join(' ').slice(0, 255);
+}
+
 export function normalizeViewer(rawViewer, directoryMap = null) {
   if (!rawViewer || typeof rawViewer !== 'object') {
     return null;
@@ -640,12 +678,16 @@ export function normalizeViewer(rawViewer, directoryMap = null) {
   const rawSlug = String(rawViewer.personSlug || rawViewer.slug || '').trim();
   const rawAvatar = String(rawViewer.avatarUrl || rawViewer.image || rawViewer.photoUrl || '').trim();
   const dirMatch = directoryMap?.lookup
-    ? directoryMap.lookup({ email, personSlug: rawSlug, name: rawName })
+    ? directoryMap.lookup({
+        email,
+        personSlug: rawSlug,
+        name: !isGenericPlaceholderName(rawName) ? rawName : '',
+      })
     : null;
   const name =
-    (rawName && rawName !== 'Researcher' ? rawName : '') ||
     dirMatch?.name ||
-    rawName ||
+    (!isGenericPlaceholderName(rawName) ? rawName : '') ||
+    formatDisplayNameFromEmail(email) ||
     'Researcher';
 
   const canManageDesks = Boolean(

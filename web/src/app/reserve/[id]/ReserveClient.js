@@ -44,9 +44,22 @@ export default function ReserveClient({ user, locale = "en" }) {
     ro: "Se încarcă echipamentul…",
   });
 
+  const combinedGivenFamily = [user?.givenName, user?.familyName]
+    .filter(Boolean)
+    .join(" ")
+    .trim();
   const displayName =
-    [user?.givenName, user?.familyName].filter(Boolean).join(" ") ||
-    user?.name ||
+    user?.resolvedName ||
+    (combinedGivenFamily &&
+    combinedGivenFamily.toLowerCase() !== "dev user" &&
+    !combinedGivenFamily.includes("@")
+      ? combinedGivenFamily
+      : "") ||
+    (user?.name &&
+    user.name.trim().toLowerCase() !== "dev user" &&
+    !user.name.includes("@")
+      ? user.name.trim()
+      : "") ||
     user?.email;
 
   useEffect(() => {

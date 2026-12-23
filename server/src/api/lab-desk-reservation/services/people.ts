@@ -28,6 +28,54 @@ export function normalizeEmail(value: unknown): string {
   return typeof value === 'string' ? value.trim().toLowerCase() : '';
 }
 
+const GENERIC_PLACEHOLDER_NAMES = new Set([
+  'dev user',
+  'researcher',
+  'authenticated member',
+]);
+
+export function isGenericPlaceholderName(value: unknown): boolean {
+  if (typeof value !== 'string') return true;
+  const trimmed = value.trim();
+  if (!trimmed || trimmed.includes('@')) return true;
+  return GENERIC_PLACEHOLDER_NAMES.has(trimmed.toLowerCase());
+}
+
+export function formatDisplayNameFromEmail(emailRaw: unknown): string {
+  const email = normalizeEmail(emailRaw);
+  if (!email) return '';
+  const atIdx = email.indexOf('@');
+  const localPart = (atIdx >= 0 ? email.slice(0, atIdx) : email).trim();
+  if (!localPart) return '';
+
+  const words = localPart
+    .split(/[._+]+/)
+    .map((rawToken) => {
+      const trimmed = rawToken.replace(/^-+|-+$/g, '');
+      if (!trimmed) return '';
+      const cleaned = trimmed.replace(/^([a-zA-Z\u00C0-\u024F]{2,})\d+$/, '$1');
+      return cleaned
+        .split('-')
+        .filter(Boolean)
+        .map((part) => part.charAt(0).toUpperCase() + part.slice(1).toLowerCase())
+        .join('-');
+    })
+    .filter(Boolean);
+
+  return words.join(' ').slice(0, 255);
+}
+
+export function resolveGuestDisplayName(
+  rawName: unknown,
+  emailRaw: unknown,
+  fallback = 'Researcher',
+): string {
+  if (typeof rawName === 'string' && !isGenericPlaceholderName(rawName)) {
+    return rawName.trim().slice(0, 255);
+  }
+  return formatDisplayNameFromEmail(emailRaw) || fallback;
+}
+
 export function decodeHeaderText(value: unknown, maxLen = 255): string {
   if (typeof value !== 'string') return '';
   let text = value.trim();
@@ -78,7 +126,11 @@ export function formatPersonRecord(person: any): MatchedPersonProfile {
   const firstName = typeof person.firstName === 'string' ? person.firstName.trim() : '';
   const lastName = typeof person.lastName === 'string' ? person.lastName.trim() : '';
   const fullName = typeof person.fullName === 'string' ? person.fullName.trim() : '';
-  const name = fullName || `${firstName} ${lastName}`.trim() || 'Researcher';
+  const name =
+    fullName ||
+    `${firstName} ${lastName}`.trim() ||
+    formatDisplayNameFromEmail(person.email) ||
+    'Researcher';
 
   return {
     id: Number(person.id || 0),

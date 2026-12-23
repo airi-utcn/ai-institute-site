@@ -6,6 +6,7 @@ import Link from "next/link";
 import { FaNewspaper } from "react-icons/fa";
 import SmartMediaImage from "@/components/shared/SmartMediaImage";
 import QuickLinkCard from "@/components/home/QuickLinkCard";
+import IntroFilm from "@/components/home/IntroFilm";
 import { StretchedLink } from "@/components/shared/StretchedLink";
 import { gridSizes } from "@/lib/media";
 import { hasNewsLink } from "@/lib/articles";
@@ -183,6 +184,9 @@ export default async function Home() {
           )}
         </div>
       </section>
+
+      {/* On-demand inauguration film: poster only, video mounts in a dialog on click */}
+      <IntroFilm locale={locale} />
 
       {/* About Section */}
       <section id="about" className="page-container py-12 sm:py-16">

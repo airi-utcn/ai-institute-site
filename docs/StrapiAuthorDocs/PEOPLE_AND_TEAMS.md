@@ -44,9 +44,13 @@ the ORCID and Scholar IDs, so you only need to enter each profile once.
 Google Scholar remains the default ranking on `/people`. To include someone in the Web of
 Science (WoS) rankings, copy the totals **including self-citations** and **excluding
 self-citations** from the same Web of Science citation report into the matching fields.
-Editors maintain these figures manually. The second count cannot exceed the first.
-Enter `0` for a confirmed zero and leave unknown counts blank. Each ranking places people
-without that count last in alphabetical order.
+Editors maintain these figures manually. Enter the **Web of Science report date** if known
+and update it when you refresh the figures. The profile shows this date alongside the
+available counts. A report date requires at least one count and cannot be in the future.
+
+The second count cannot exceed the first. Enter `0` for a confirmed zero and leave unknown
+counts blank. Each ranking shows how many researchers in the filtered results have that
+count. People without it appear last in alphabetical order.
 
 ### Slug
 

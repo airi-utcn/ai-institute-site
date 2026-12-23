@@ -9,6 +9,7 @@ import {
 import { getPreviewSession } from './preview-session';
 import { getProjectPhase, isProjectArchived } from './projectPhase';
 import { toPublicationSlug } from './slug';
+import { normalizeCitationCount } from './people';
 
 const isServer = typeof window === 'undefined';
 
@@ -3006,8 +3007,9 @@ export function transformStaffData(strapiStaff) {
       email: attributes.email || '',
       scholarId: attributes.scholarId || '',
       orcid: attributes.orcid || '',
-      wosCitationCount: typeKey === 'researcher' ? attributes.wosCitationCount ?? null : null,
-      wosCitationCountExcludingSelf: typeKey === 'researcher' ? attributes.wosCitationCountExcludingSelf ?? null : null,
+      wosCitationCount: typeKey === 'researcher' ? normalizeCitationCount(attributes.wosCitationCount) : null,
+      wosCitationCountExcludingSelf: typeKey === 'researcher' ? normalizeCitationCount(attributes.wosCitationCountExcludingSelf) : null,
+      wosReportDate: typeKey === 'researcher' ? attributes.wosReportDate || null : null,
       type: typeKey,
       role: typeKey || attributes.role || '',
       category: typeLabel || typeKey || '',

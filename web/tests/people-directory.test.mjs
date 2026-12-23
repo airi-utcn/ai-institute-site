@@ -17,6 +17,7 @@ import {
   getPersonTab,
   getSortValues,
   getSubtypeOptionsForTab,
+  getWosCoverage,
   isSortAvailable,
   isSortValid,
   resolveSort,
@@ -258,6 +259,22 @@ test("WoS rankings distinguish missing counts from zero and break ties by name",
   for (const wosCitationCount of [-1, 0.5, "", " ", "unknown", null, undefined]) {
     assert.equal(getCitationCount({ wosCitationCount }, "most-wos-citations"), null);
   }
+});
+
+test("WoS coverage follows the selected count and includes only matching researchers", () => {
+  const entries = [
+    { type: "researcher", name: "Ana", wosCitationCount: 0 },
+    { type: "researcher", name: "Dan", wosCitationCount: 7, wosCitationCountExcludingSelf: 0 },
+    { type: "researcher", name: "Former", isFormerResearcher: true },
+    { type: "staff", name: "Other" },
+  ];
+  assert.deepEqual(getWosCoverage(entries, "most-wos-citations"), { ranked: 2, total: 3 });
+  assert.deepEqual(getWosCoverage(entries, "least-wos-citations-without-self"), { ranked: 1, total: 3 });
+  const active = filterPeople(entries, { tab: "researcher" });
+  assert.deepEqual(getWosCoverage(active, "least-wos-citations"), { ranked: 2, total: 2 });
+  const former = filterPeople(entries, { tab: "former" });
+  assert.deepEqual(getWosCoverage(former, "most-wos-citations"), { ranked: 0, total: 1 });
+  assert.equal(getWosCoverage(entries, "most-citations"), null);
 });
 
 test("WoS sorts survive shared URLs and remain available during Scholar outages", () => {

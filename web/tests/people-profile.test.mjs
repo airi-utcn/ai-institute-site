@@ -86,6 +86,9 @@ test("profile UI strings are localized", () => {
   assert.equal(getStaffProfileUi("en").profilesAndLinks, "Profiles & links");
   assert.equal(getStaffProfileUi("ro").profilesAndLinks, "Profiluri și linkuri");
   assert.equal(getStaffProfileUi("ro").pdf, "PDF");
+  assert.equal(getStaffProfileUi("en").wosExcludingSelf, "Excluding self-citations");
+  assert.equal(getStaffProfileUi("ro").wosExcludingSelf, "Fără autocitări");
+  assert.equal(getStaffProfileUi("ro").wosReportDate, "Data raportului");
 });
 
 test("profile publication source labels are friendly and localized", () => {

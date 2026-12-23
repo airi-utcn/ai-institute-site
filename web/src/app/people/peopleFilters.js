@@ -9,6 +9,7 @@ import {
   PERSON_SUBTYPE_GROUPS,
   getPersonSubtypeLabel,
   getPersonSubtypeShortLabel,
+  normalizeCitationCount,
   resolvePersonSubtype,
 } from "../../lib/people.js";
 
@@ -273,11 +274,20 @@ export function isWosSort(sort) {
 
 export function getCitationCount(person, sort) {
   const field = citationSorts[sort]?.field ?? "scholarCitationCount";
-  const value = person?.[field];
-  const count = typeof value === "string" && value.trim() ? Number(value) : value;
-  if (Number.isSafeInteger(count) && count >= 0) return count;
   // Preserve the original Scholar ordering. An unreported WoS count is unranked.
-  return isWosSort(sort) ? null : 0;
+  return normalizeCitationCount(person?.[field]) ?? (isWosSort(sort) ? null : 0);
+}
+
+export function getWosCoverage(people, sort) {
+  if (!isWosSort(sort)) return null;
+  let total = 0;
+  let ranked = 0;
+  for (const person of people) {
+    if (person.type !== "researcher") continue;
+    total++;
+    if (getCitationCount(person, sort) !== null) ranked++;
+  }
+  return { ranked, total };
 }
 
 export function sortPeople(people = [], sort = "name-asc") {

@@ -29,6 +29,12 @@
           "label": "Web of Science citations excluding self-citations",
           "description": "Use the same report as the total. Leave empty if unknown."
         }
+      },
+      "wosReportDate": {
+        "edit": {
+          "label": "Web of Science report date",
+          "description": "Date of the citation report used for these counts. Leave empty if unknown."
+        }
       }
     }
   },
@@ -220,6 +226,14 @@
     "wosCitationCountExcludingSelf": {
       "type": "integer",
       "min": 0,
+      "conditions": {
+        "visible": {
+          "==": [{ "var": "type" }, "researcher"]
+        }
+      }
+    },
+    "wosReportDate": {
+      "type": "date",
       "conditions": {
         "visible": {
           "==": [{ "var": "type" }, "researcher"]

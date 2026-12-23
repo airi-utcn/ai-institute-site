@@ -140,6 +140,18 @@ test('researchers can save incomplete drafts but need all four profiles to publi
   assert(published.publishedAt);
   assert.equal(published.wosCitationCount, null);
   assert.equal(published.wosCitationCountExcludingSelf, null);
+  assert.equal(published.wosReportDate, null);
+});
+
+test('a WoS report date belongs to a recorded count and cannot be in the future', async () => {
+  const data = { type: 'researcher', ...researcherProfiles(), wosReportDate: '2025-03-01' };
+  const { documentId } = await createProfile('Dated', data, 'draft');
+  await assert.rejects(() => people.publish({ documentId }), profileErrors('wosReportDate'));
+  const result = await people.update({ documentId, status: 'published', data: { wosCitationCount: 0 } });
+  assert.equal(result.wosReportDate, '2025-03-01');
+  await people.update({ documentId, data: { wosReportDate: '2999-01-01' } });
+  await assert.rejects(() => people.publish({ documentId }), profileErrors('wosReportDate'));
+  assert.equal((await people.findOne({ documentId, status: 'published' })).wosReportDate, '2025-03-01');
 });
 
 test('WoS counts accept zero and partial coverage and reject invalid totals on publish', async () => {

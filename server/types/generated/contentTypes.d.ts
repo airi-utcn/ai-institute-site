@@ -4280,6 +4280,7 @@ export interface ApiPersonPerson extends Struct.CollectionTypeSchema {
         },
         number
       >;
+    wosReportDate: Schema.Attribute.Date;
   };
 }
 

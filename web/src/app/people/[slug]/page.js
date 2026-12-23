@@ -36,6 +36,7 @@ import StaffDetailClient from "./StaffDetailClient";
 import { JsonLd, personJsonLd } from "@/lib/jsonld";
 import { getLocale } from "@/lib/locale";
 import { getStaffProfileUi } from "@/lib/staffProfileUi";
+import { formatMediumDate } from "@/lib/formatDate";
 import { getPersonProfileLinks, groupProfileLinks } from "@/lib/profileLinks";
 
 export async function generateStaticParams() {
@@ -214,6 +215,10 @@ export default async function PersonDetailPage({ params }) {
   };
 
   const ui = getStaffProfileUi(locale);
+  const wosMetrics = [
+    { label: ui.wosTotal, count: person.wosCitationCount },
+    { label: ui.wosExcludingSelf, count: person.wosCitationCountExcludingSelf },
+  ].filter(({ count }) => count != null);
 
   const iconMap = {
     mail: FaEnvelope,
@@ -327,6 +332,29 @@ export default async function PersonDetailPage({ params }) {
                   className="mt-2 block text-sm text-blue-100"
                   showLabel
                 />
+
+                {wosMetrics.length > 0 && (
+                  <section className="mt-4 border-t border-white/20 pt-3" aria-label={ui.wosCitations}>
+                    <div className="flex flex-wrap items-baseline justify-center gap-x-3 gap-y-1 md:justify-start">
+                      <h2 className="text-sm font-semibold">{ui.wosCitations}</h2>
+                      {person.wosReportDate && (
+                        <time className="text-xs text-blue-100" dateTime={person.wosReportDate}>
+                          {ui.wosReportDate} · {formatMediumDate(person.wosReportDate, { locale })}
+                        </time>
+                      )}
+                    </div>
+                    <dl className="mt-2 flex flex-wrap justify-center gap-x-8 gap-y-2 md:justify-start">
+                      {wosMetrics.map(({ label, count }) => (
+                        <div key={label} className="flex flex-col-reverse">
+                          <dt className="text-xs text-blue-100">{label}</dt>
+                          <dd className="text-xl font-semibold tabular-nums">
+                            {count.toLocaleString(locale === "ro" ? "ro-RO" : "en-US")}
+                          </dd>
+                        </div>
+                      ))}
+                    </dl>
+                  </section>
+                )}
 
                 {(person.email || person.phone || extraContactLinks.length > 0) && (
                   <div className="mt-4 flex flex-wrap justify-center gap-2 md:justify-start">

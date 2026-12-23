@@ -38,6 +38,7 @@ async function validateResearcher(data: {
   scholarId?: string;
   wosCitationCount?: number;
   wosCitationCountExcludingSelf?: number;
+  wosReportDate?: string;
 }) {
   // At this point Strapi has saved the repeatable components and supplies their IDs.
   const ids = (data.socialLinks || []).map(({ id }) => id);
@@ -58,6 +59,14 @@ async function validateResearcher(data: {
   const { wosCitationCount: total, wosCitationCountExcludingSelf: excludingSelf } = data;
   if (total != null && excludingSelf != null && Number(excludingSelf) > Number(total)) {
     invalid.push(fieldError('wosCitationCountExcludingSelf', 'Citations excluding self-citations cannot exceed the WoS total.'));
+  }
+  if (data.wosReportDate) {
+    const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Bucharest' }).format();
+    if (data.wosReportDate > today) {
+      invalid.push(fieldError('wosReportDate', 'The WoS report date cannot be in the future.'));
+    } else if (total == null && excludingSelf == null) {
+      invalid.push(fieldError('wosReportDate', 'Enter a citation count or clear the WoS report date.'));
+    }
   }
   if (invalid.length) {
     throw new errors.ValidationError(invalid.map(({ message }) => message).join(' '), { errors: invalid });

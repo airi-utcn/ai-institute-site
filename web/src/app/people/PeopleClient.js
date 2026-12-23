@@ -44,6 +44,7 @@ import {
   getMatchesByTab,
   getSortValues,
   getSubtypeOptionsForTab,
+  getWosCoverage,
   isSortAvailable,
   isSortValid,
   isWosSort,
@@ -530,6 +531,11 @@ export default function PeopleClient({
         effectiveSort
       ),
     [allPeopleFlat, tab, subtype, deferredQuery, effectiveSort]
+  );
+
+  const wosCoverage = useMemo(
+    () => getWosCoverage(displayedPeople, effectiveSort),
+    [displayedPeople, effectiveSort]
   );
 
   const filterKey = `${section}|${tab}|${subtype}|${deferredQuery}|${effectiveSort}`;
@@ -1129,11 +1135,12 @@ export default function PeopleClient({
               >
                 <p className="text-sm text-muted" aria-live="polite">
                   {resultSummary}
-                  {isWosSort(effectiveSort) && (
+                  {wosCoverage && (
                     <span className="mt-1 block">
-                      {displayedPeople.some((person) => getCitationCount(person, effectiveSort) !== null)
-                        ? ui.wosRanking
+                      {wosCoverage.ranked
+                        ? formatUi(ui.wosRanking, wosCoverage)
                         : ui.wosUnavailable}
+                      {wosCoverage.ranked > 0 && wosCoverage.ranked < displayedPeople.length && ` ${ui.wosMissingLast}`}
                     </span>
                   )}
                 </p>

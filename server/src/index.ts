@@ -7,6 +7,7 @@ import { registerPeopleEmailListRoute } from "./api/person/email-list-route";
 import { registerGraphPublicationRoutes } from "./api/publication/graph-route";
 import { registerDraftAccessGuard } from "./utils/draft-access";
 import { generateSlug, registerSlugMiddleware } from "./utils/slug";
+import { registerMediaUsageLookupRoute } from "./api/media-usage/lookup-route";
 
 const SLUG_COLLECTIONS = [
   "api::publication.publication",
@@ -100,6 +101,7 @@ export default {
     registerGraphPublicationRoutes(strapi);
     registerPublicationAckRoute(strapi);
     registerPeopleEmailListRoute(strapi);
+    registerMediaUsageLookupRoute(strapi);
     // 1. Set public permissions for read-only access to all content types
     const publicRole = await strapi
       .query("plugin::users-permissions.role")

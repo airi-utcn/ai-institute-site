@@ -5,7 +5,7 @@
  * https://docs.strapi.io/cms/admin-panel-customization/homepage
  */
 
-import { Eye, Mail, PresentationChart } from '@strapi/icons';
+import { Eye, Image, Mail, PresentationChart } from '@strapi/icons';
 import { DoiAutofillPanel } from './publications/DoiAutofillPanel';
 import { AuthorProfilesPanel } from './publications/AuthorProfilesPanel';
 
@@ -39,6 +39,18 @@ export default {
         },
       ],
       Component: () => import('./email-lists/EmailListsPage'),
+    });
+
+    app.addMenuLink({
+      to: 'media-usage',
+      icon: Image,
+      intlLabel: {
+        id: 'admin.media-usage.title',
+        defaultMessage: 'Media usage',
+      },
+      // The lookup endpoint only requires an authenticated Strapi admin.
+      permissions: [],
+      Component: () => import('./media-usage/MediaUsagePage'),
     });
 
     // Widgets API requires Strapi >= 5.13. Guard so older versions do not crash.

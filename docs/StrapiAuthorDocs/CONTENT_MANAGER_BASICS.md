@@ -62,6 +62,19 @@ can pick an existing file or upload a new one. Before uploading, check whether t
 there, and give new files a clear name. Fill in **Alternative text** in the file details so the image
 is described for screen readers.
 
+## Where is a media file used?
+
+To find out which entries reference a file, either:
+
+- Open the asset in the **Media Library** and click **Check usage** in the **Used in** section of its
+  details dialog, or
+- Open **Media usage** in the left menu and paste a link to the file (for example
+  `https://airi.utcluj.ro/strapi/uploads/photo.jpg`), its file name, or its numeric ID. The results
+  list each content entry with a link to open it in the Content Manager.
+
+Usage checks include images and files inside components and dynamic zones. Draft and published
+entries are both searched.
+
 ## Equipment page banner
 
 The banner at the top of `/equipment` is controlled by the **Equipment Page**

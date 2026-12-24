@@ -45,6 +45,7 @@
     "react-dom": "^18.0.0",
     "react-router-dom": "^6.0.0",
     "strapi-health-plugin": "^1.2.2",
+    "strapi-plugin-media-usage": "^1.0.7",
     "styled-components": "^6.0.0"
   },
   "devDependencies": {

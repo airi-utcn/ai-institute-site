@@ -14,22 +14,32 @@ import {
 
 export const dynamic = "force-dynamic";
 
-function loginErrorRedirect(code) {
+const NO_STORE_HEADERS = { "Cache-Control": "private, no-store" };
+
+function loginErrorRedirect(code, returnTo) {
   const url = new URL("/login", getAuthPublicBaseUrl());
   url.searchParams.set("error", code);
-  return NextResponse.redirect(url);
+  if (returnTo && returnTo !== "/") url.searchParams.set("returnTo", returnTo);
+  const response = NextResponse.redirect(url);
+  response.headers.set("Cache-Control", NO_STORE_HEADERS["Cache-Control"]);
+  return response;
 }
 
 export async function GET(request) {
+  const returnTo = safeReturnTo(
+    new URL(request.url).searchParams.get("returnTo"),
+    "/"
+  );
+
   let config;
   try {
     config = getAuthConfig();
   } catch (error) {
     if (error instanceof AuthConfigurationError) {
-      return loginErrorRedirect("config");
+      return loginErrorRedirect("config", returnTo);
     }
     console.error("Auth login configuration failed", error);
-    return loginErrorRedirect("config");
+    return loginErrorRedirect("config", returnTo);
   }
 
   try {
@@ -37,11 +47,6 @@ export async function GET(request) {
     const state = createRandomToken();
     const nonce = createRandomToken();
     const { verifier, challenge } = createPkcePair();
-
-    const returnTo = safeReturnTo(
-      new URL(request.url).searchParams.get("returnTo"),
-      "/"
-    );
 
     const transaction = await sealOidcTransaction({
       state,
@@ -59,10 +64,11 @@ export async function GET(request) {
     });
 
     const response = NextResponse.redirect(authorizationUrl);
+    response.headers.set("Cache-Control", NO_STORE_HEADERS["Cache-Control"]);
     response.cookies.set(OIDC_COOKIE, transaction, oidcCookieOptions());
     return response;
   } catch (error) {
     console.error("Could not start institutional sign-in", error);
-    return loginErrorRedirect("config");
+    return loginErrorRedirect("config", returnTo);
   }
 }

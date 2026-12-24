@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import Link from 'next/link';
 import dynamic from 'next/dynamic';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -22,14 +22,15 @@ import {
   FaCog,
   FaPaperclip,
   FaTags,
-  FaFilePdf,
   FaBoxOpen,
   FaSitemap,
+  FaChair,
 } from 'react-icons/fa';
 import VideoShowcase from '@/components/laboratory/VideoShowcase';
 import SponsorPlaque from '@/components/laboratory/SponsorPlaque';
 import LaboratoryEquipment from '@/components/laboratory/LaboratoryEquipment';
 import LaboratorySchedule from '@/components/laboratory/LaboratorySchedule';
+import LaboratoryDeskReservations from '@/components/laboratory/LaboratoryDeskReservations';
 import SmartMediaImage from '@/components/shared/SmartMediaImage';
 import HeroHeader from '@/components/shared/HeroHeader';
 import { heroSizes } from '@/lib/media';
@@ -64,6 +65,7 @@ const DEFAULT_TEXTS = {
   'tabs.results': 'Results',
   'tabs.news': 'News',
   'tabs.schedule': 'Room schedule',
+  'tabs.deskReservations': 'Desk reservations',
   'tabs.equipment': 'Equipment',
   'overview.about': 'About',
   'overview.coordinator': 'Coordinator',
@@ -175,6 +177,35 @@ const KnowledgeGraphView = dynamic(
   },
 );
 
+function collectLabDirectoryPeople(lab, allTeams) {
+  const map = new Map();
+  const add = (person) => {
+    if (!person?.name) return;
+    const key = person.slug ? `slug:${person.slug}` : `name:${person.name.trim().toLowerCase()}`;
+    const existing = map.get(key);
+    if (!existing || (!existing.avatarUrl && person.image)) {
+      map.set(key, {
+        name: person.name.trim(),
+        personSlug: person.slug || '',
+        avatarUrl: person.image || existing?.avatarUrl || '',
+        title: person.title || existing?.title || '',
+      });
+    }
+  };
+
+  if (lab?.coordinator) add(lab.coordinator);
+  if (lab?.coCoordinator) add(lab.coCoordinator);
+  for (const r of Array.isArray(lab?.researchers) ? lab.researchers : []) {
+    add(r);
+  }
+  for (const team of Array.isArray(allTeams) ? allTeams : []) {
+    for (const member of Array.isArray(team?.members) ? team.members : []) {
+      if (member?.person) add(member.person);
+    }
+  }
+  return Array.from(map.values());
+}
+
 export default function LaboratoryDetailClient({
   lab,
   pageData,
@@ -224,6 +255,12 @@ export default function LaboratoryDetailClient({
     return val;
   };
 
+  const allTeams = useMemo(() => (Array.isArray(teams) ? teams : []), [teams]);
+  const labPeople = useMemo(
+    () => (lab ? collectLabDirectoryPeople(lab, allTeams) : []),
+    [lab, allTeams],
+  );
+
   if (!lab) return null;
 
   const galleryImages = Array.isArray(lab.gallery) ? lab.gallery : [];
@@ -235,8 +272,8 @@ export default function LaboratoryDetailClient({
   const previousProjects = projects.filter((project) => project.isArchived);
   const researchers = Array.isArray(lab.researchers) ? lab.researchers : [];
   const themes = Array.isArray(lab.researchThemes) ? lab.researchThemes : [];
-  const allTeams = Array.isArray(teams) ? teams : [];
   const hasContact = Boolean(lab.bookingUrl || lab.contactEmail || lab.virtualTour360Url);
+  const deskReservationsEnabled = lab.deskReservationsEnabled !== false;
 
   const eventTime = (event, field = 'startDate') => {
     const value = event?.[field] || event?.startDate;
@@ -298,6 +335,15 @@ export default function LaboratoryDetailClient({
       label: t('tabs.schedule'),
       icon: FaCalendarAlt,
     },
+    ...(deskReservationsEnabled
+      ? [
+          {
+            id: 'desk-reservations',
+            label: t('tabs.deskReservations'),
+            icon: FaChair,
+          },
+        ]
+      : []),
     {
       id: 'equipment',
       label: t('tabs.equipment'),
@@ -416,7 +462,7 @@ export default function LaboratoryDetailClient({
   );
 
   return (
-    <div className="page-shell">
+    <div className="page-shell overflow-x-clip">
       <HeroHeader
         image={lab.heroImage || lab.videoPoster?.url}
         srcSet={lab.heroImageSrcSet || lab.videoPoster?.srcSet}
@@ -482,7 +528,7 @@ export default function LaboratoryDetailClient({
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-3">
           <TabList
             label="Laboratory sections"
-            className="flex w-full flex-nowrap items-center justify-start gap-1 overflow-x-auto rounded-xl border border-gray-200 bg-gray-100/80 p-1 shadow-inner [scrollbar-width:none] dark:border-gray-800 dark:bg-gray-900/60 sm:flex-wrap sm:overflow-visible [&::-webkit-scrollbar]:hidden"
+            className="flex w-full flex-nowrap items-center justify-start gap-1 overflow-x-auto rounded-xl border border-gray-200 bg-gray-100/80 p-1.5 shadow-inner [scrollbar-width:none] dark:border-gray-800 dark:bg-gray-900/60 sm:flex-wrap sm:justify-center sm:gap-1.5 sm:overflow-visible lg:gap-1 [&::-webkit-scrollbar]:hidden"
           >
             {TABS.map((tab) => {
               const isActive = activeTab === tab.id;
@@ -500,6 +546,7 @@ export default function LaboratoryDetailClient({
                   icon={tab.icon}
                   label={tab.label}
                   count={tab.count}
+                  className="whitespace-nowrap sm:gap-1 sm:px-2.5 sm:py-1.5 sm:text-[13px] lg:px-2"
                 />
               );
             })}
@@ -508,7 +555,7 @@ export default function LaboratoryDetailClient({
       </div>
 
       <div
-        className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 md:py-12"
+        className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 md:py-10"
         role="tabpanel"
         id="lab-tabpanel"
         aria-labelledby={`lab-tab-${activeTab}`}
@@ -999,6 +1046,26 @@ export default function LaboratoryDetailClient({
                 {t('schedule.description')}
               </p>
               <LaboratorySchedule roomNumber={lab.roomNumber} />
+            </motion.div>
+          )}
+
+          {deskReservationsEnabled && activeTab === 'desk-reservations' && (
+            <motion.div
+              key="desk-reservations"
+              variants={containerVariants}
+              initial={false}
+              animate="show"
+              exit={{ opacity: 0 }}
+            >
+              <LaboratoryDeskReservations
+                key={lab.slug}
+                laboratory={lab.slug}
+                roomNumber={lab.roomNumber}
+                labTitle={lab.title}
+                defaultDeskCount={lab.defaultDeskCount || 12}
+                labPeople={labPeople}
+                loginReturnTo={`/research/laboratories/${encodeURIComponent(lab.slug)}?tab=desk-reservations`}
+              />
             </motion.div>
           )}
 

@@ -6,6 +6,9 @@ export default ({ env }) => {
 		enabled: env.bool('ANALYTICS_PLUGIN_ENABLED', true),
 		resolve: './src/plugins/analytics',
 	},
+	'media-usage': {
+		enabled: true,
+	},
 	i18n: {
 		enabled: true,
 	},

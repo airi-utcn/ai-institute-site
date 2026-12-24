@@ -11,11 +11,13 @@ import {
   filterGraphLinksByType,
   getGraphLinkTypeCounts,
   GRAPH_LINK_TYPES,
+  getCitationCount,
   getDefaultSort,
   getMatchesByTab,
   getPersonTab,
   getSortValues,
   getSubtypeOptionsForTab,
+  getWosCoverage,
   isSortAvailable,
   isSortValid,
   resolveSort,
@@ -240,6 +242,51 @@ test("sorting keeps citation and name ordering deterministic", () => {
   );
 });
 
+test("WoS rankings distinguish missing counts from zero and break ties by name", () => {
+  const entries = [
+    { name: "D", scholarCitationCount: 999, wosCitationCount: null },
+    { name: "B", wosCitationCount: "10", wosCitationCountExcludingSelf: 1 },
+    { name: "C", wosCitationCount: 9, wosCitationCountExcludingSelf: 8 },
+    { name: "A", wosCitationCount: 10, wosCitationCountExcludingSelf: 0 },
+    { name: "E", wosCitationCount: 0 },
+  ];
+  const order = (sort) => sortPeople(entries, sort).map(({ name }) => name).join("");
+  assert.equal(order("most-citations"), "DABCE");
+  assert.equal(order("most-wos-citations"), "ABCED");
+  assert.equal(order("least-wos-citations"), "ECABD");
+  assert.equal(order("most-wos-citations-without-self"), "CBADE");
+  assert.equal(order("least-wos-citations-without-self"), "ABCDE");
+  for (const wosCitationCount of [-1, 0.5, "", " ", "unknown", null, undefined]) {
+    assert.equal(getCitationCount({ wosCitationCount }, "most-wos-citations"), null);
+  }
+});
+
+test("WoS coverage follows the selected count and includes only matching researchers", () => {
+  const entries = [
+    { type: "researcher", name: "Ana", wosCitationCount: 0 },
+    { type: "researcher", name: "Dan", wosCitationCount: 7, wosCitationCountExcludingSelf: 0 },
+    { type: "researcher", name: "Former", isFormerResearcher: true },
+    { type: "staff", name: "Other" },
+  ];
+  assert.deepEqual(getWosCoverage(entries, "most-wos-citations"), { ranked: 2, total: 3 });
+  assert.deepEqual(getWosCoverage(entries, "least-wos-citations-without-self"), { ranked: 1, total: 3 });
+  const active = filterPeople(entries, { tab: "researcher" });
+  assert.deepEqual(getWosCoverage(active, "least-wos-citations"), { ranked: 2, total: 2 });
+  const former = filterPeople(entries, { tab: "former" });
+  assert.deepEqual(getWosCoverage(former, "most-wos-citations"), { ranked: 0, total: 1 });
+  assert.equal(getWosCoverage(entries, "most-citations"), null);
+});
+
+test("WoS sorts survive shared URLs and remain available during Scholar outages", () => {
+  for (const tab of ["all", "researcher", "former"]) {
+    for (const sort of getSortValues(tab).filter((value) => value.includes("wos"))) {
+      assert.equal(parsePeopleState(serializePeopleState({ tab, sort })).sort, sort);
+      assert.equal(resolveSort(tab, sort, { citationsAvailable: false }), sort);
+      assert.equal(isSortValid("staff", sort), false);
+    }
+  }
+});
+
 test("graph carries Scholar citation totals", () => {
   const { nodes } = buildGraph(
     [
@@ -265,6 +312,10 @@ test("sort options adapt to the active tab and rate-limit availability", () => {
     "name-desc",
     "most-citations",
     "least-citations",
+    "most-wos-citations",
+    "least-wos-citations",
+    "most-wos-citations-without-self",
+    "least-wos-citations-without-self",
   ]);
   assert.deepEqual(getSortValues("staff"), ["name-asc", "name-desc"]);
   assert.equal(getDefaultSort("all"), "most-citations");

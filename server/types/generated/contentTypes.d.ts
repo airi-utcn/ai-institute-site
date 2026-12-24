@@ -4266,6 +4266,21 @@ export interface ApiPersonPerson extends Struct.CollectionTypeSchema {
       Schema.Attribute.Private;
     visitEndDate: Schema.Attribute.Date;
     visitStartDate: Schema.Attribute.Date;
+    wosCitationCount: Schema.Attribute.Integer &
+      Schema.Attribute.SetMinMax<
+        {
+          min: 0;
+        },
+        number
+      >;
+    wosCitationCountExcludingSelf: Schema.Attribute.Integer &
+      Schema.Attribute.SetMinMax<
+        {
+          min: 0;
+        },
+        number
+      >;
+    wosReportDate: Schema.Attribute.Date;
   };
 }
 

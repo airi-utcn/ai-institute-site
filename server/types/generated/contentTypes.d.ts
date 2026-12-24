@@ -1902,6 +1902,14 @@ export interface ApiEventEvent extends Struct.CollectionTypeSchema {
           localized: true;
         };
       }>;
+    isAcademicEngagement: Schema.Attribute.Boolean &
+      Schema.Attribute.DefaultTo<false>;
+    isHighSchoolEngagement: Schema.Attribute.Boolean &
+      Schema.Attribute.DefaultTo<false>;
+    isIndustryEngagement: Schema.Attribute.Boolean &
+      Schema.Attribute.DefaultTo<false>;
+    isPublicEngagement: Schema.Attribute.Boolean &
+      Schema.Attribute.DefaultTo<false>;
     language: Schema.Attribute.Enumeration<
       ['romanian', 'english', 'romanian_english', 'other']
     > &
@@ -3151,6 +3159,14 @@ export interface ApiNewsArticleNewsArticle extends Struct.CollectionTypeSchema {
       Schema.Attribute.Required;
     gallery: Schema.Attribute.Media<'images', true>;
     heroImage: Schema.Attribute.Media<'images'> & Schema.Attribute.Required;
+    isAcademicEngagement: Schema.Attribute.Boolean &
+      Schema.Attribute.DefaultTo<false>;
+    isHighSchoolEngagement: Schema.Attribute.Boolean &
+      Schema.Attribute.DefaultTo<false>;
+    isIndustryEngagement: Schema.Attribute.Boolean &
+      Schema.Attribute.DefaultTo<false>;
+    isPublicEngagement: Schema.Attribute.Boolean &
+      Schema.Attribute.DefaultTo<false>;
     linkUrl: Schema.Attribute.String;
     locale: Schema.Attribute.String;
     localizations: Schema.Attribute.Relation<

@@ -107,6 +107,22 @@ aren't in the Partner list, type them into **Partner Institutions Text**.
 **Contact Person** links a Person, or use **Contact Name** and **Contact Email** for someone outside
 the institute.
 
+## Show news and events on Engagement
+
+On a **News Item** or **Event**, turn on any combination of the following switches.
+All four are off by default.
+
+| Switch | Where the item also appears |
+| --- | --- |
+| Show on Public Engagement | Public |
+| Show on Academic Engagement | Academic |
+| Show on Industry Engagement | Industry → Info |
+| Show on High School Engagement | High School |
+
+Publish the entry in each language you want visitors to see. The switches are shared across
+languages and work independently of **Category** and **Audience**. To remove an item from
+one tab, turn off that switch and republish. Its original listing stays in place.
+
 ## Shared and per-language fields
 
 News items and events are translated. In the edit view, fields fall into two groups:

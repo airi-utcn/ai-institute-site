@@ -81,6 +81,15 @@ In a **Card** or Card Grid card:
 
 The link scrolls to the matching separator on the same page. The ID must match exactly, including hyphens. If a link does not scroll, check that there is one separator with that Anchor ID in the same page and that the card URL starts with `#`.
 
+## News and events
+
+The **News & events** section appears below the blocks on each selected tab when there
+are published items in the visitor's language. It lists news by publication date and
+events by start date, newest first. Industry items appear under **Info**.
+
+Use the [Engagement switches on the News Item or Event](./NEWS_AND_EVENTS.md#show-news-and-events-on-engagement)
+to choose the tabs. There is no need to add a card or republish the Engagement Page.
+
 ## Industry and Partners
 
 The Industry **Info** subtab is populated from `industryContent`. The Industry **Projects** subtab remains driven by the Projects content type and is not populated through this dynamic zone.

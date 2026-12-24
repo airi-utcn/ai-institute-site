@@ -2,8 +2,12 @@ import { pageMetadata } from "@/lib/metadata";
 import FallbackDisclaimer from "@/components/FallbackDisclaimer";
 import { Suspense } from "react";
 import EngagementClient from "./EngagementClient";
+import { engagementView, engagementUpdates } from "./engagementUpdates";
 import CollaboratorsClient from "../collaborators/CollaboratorsClient";
-import { getPartners, getProjects, transformPartnerData, transformProjectData, getSingleType } from "@/lib/strapi";
+import {
+  getEvents, getNewsArticles, getPartners, getProjects, getSingleType,
+  transformEventData, transformNewsData, transformPartnerData, transformProjectData,
+} from "@/lib/strapi";
 import { getLocale } from "@/lib/locale";
 
 const DYNAMIC_ZONE_POPULATE = {
@@ -67,17 +71,20 @@ export async function generateMetadata() {
   });
 }
 
-export default async function EngagementPage() {
-  const locale = await getLocale();
+export default async function EngagementPage({ searchParams }) {
+  const [locale, query] = await Promise.all([getLocale(), searchParams]);
+  const { activeTab, subTab, filters } = engagementView(query);
 
-  const [strapiProjects, partnerRows, pageData] = await Promise.all([
-    getProjects({ locale }),
-    getPartners({ locale }),
+  const [strapiProjects, partnerRows, pageData, news, events] = await Promise.all([
+    activeTab === "industry" && subTab === "projects" ? getProjects({ locale }) : [],
+    activeTab === "partners" ? getPartners({ locale }) : [],
     getSingleType(
       "engagement-page",
       locale,
       ENGAGEMENT_PAGE_POPULATE,
     ),
+    filters ? getNewsArticles({ locale, filters }) : [],
+    filters ? getEvents({ locale, filters }) : [],
   ]);
 
   const projects = transformProjectData(strapiProjects);
@@ -87,13 +94,16 @@ export default async function EngagementPage() {
     <>
       <FallbackDisclaimer isFallback={pageData?._isFallback} />
       <Suspense fallback={null}>
-      <EngagementClient
-        projects={projects}
-        partners={partners}
-        CollaboratorsClient={CollaboratorsClient}
-        pageData={pageData}
-      />
-    </Suspense>
+        <EngagementClient
+          activeTab={activeTab}
+          subTab={subTab}
+          updates={engagementUpdates(transformNewsData(news), transformEventData(events))}
+          projects={projects}
+          partners={partners}
+          CollaboratorsClient={CollaboratorsClient}
+          pageData={pageData}
+        />
+      </Suspense>
     </>
   );
 }

@@ -14,6 +14,26 @@
       "localized": true
     }
   },
+  "config": {
+    "metadatas": {
+      "isPublicEngagement": {
+        "edit": { "label": "Show on Public Engagement" },
+        "list": { "label": "Public Engagement" }
+      },
+      "isAcademicEngagement": {
+        "edit": { "label": "Show on Academic Engagement" },
+        "list": { "label": "Academic Engagement" }
+      },
+      "isIndustryEngagement": {
+        "edit": { "label": "Show on Industry Engagement", "description": "Appears under Industry → Info." },
+        "list": { "label": "Industry Engagement" }
+      },
+      "isHighSchoolEngagement": {
+        "edit": { "label": "Show on High School Engagement" },
+        "list": { "label": "High School Engagement" }
+      }
+    }
+  },
   "attributes": {
     "title": {
       "type": "string",
@@ -68,6 +88,22 @@
     "publishedDate": {
       "type": "date",
       "required": true
+    },
+    "isPublicEngagement": {
+      "type": "boolean",
+      "default": false
+    },
+    "isAcademicEngagement": {
+      "type": "boolean",
+      "default": false
+    },
+    "isIndustryEngagement": {
+      "type": "boolean",
+      "default": false
+    },
+    "isHighSchoolEngagement": {
+      "type": "boolean",
+      "default": false
     },
     "heroImage": {
       "type": "media",

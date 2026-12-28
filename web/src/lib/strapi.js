@@ -525,8 +525,22 @@ export async function fetchAPI(endpoint, options = {}) {
     fetchInit.next = nextConfig;
   }
 
+  const canRetryNetworkFailure = String(method || 'GET').toUpperCase() === 'GET';
+  const retryDelaysMs = canRetryNetworkFailure ? [200, 600] : [];
+
   try {
-    const response = await fetch(url, fetchInit);
+    let response;
+    for (let attempt = 0; ; attempt += 1) {
+      try {
+        response = await fetch(url, fetchInit);
+        break;
+      } catch (fetchErr) {
+        if (attempt >= retryDelaysMs.length || fetchInit.signal?.aborted) {
+          throw fetchErr;
+        }
+        await new Promise((resolve) => setTimeout(resolve, retryDelaysMs[attempt]));
+      }
+    }
 
     if (!response.ok) {
       if (response.status === 404) {
@@ -543,12 +557,10 @@ export async function fetchAPI(endpoint, options = {}) {
 
     return await response.json();
   } catch (error) {
-    console.error('Strapi API Error:', {
-      message: error.message,
-      url,
-      tokenAttached: !!(token && isServer),
-      stack: error.stack,
-    });
+    const causeCode = error?.cause?.code ? ` (${error.cause.code})` : '';
+    console.warn(
+      `Strapi API warning${causeCode}: ${error?.message || 'Request failed'} [${url}]`,
+    );
 
     // Return empty data structure instead of throwing to prevent crashes.
     // Network failures have no HTTP status, so report them as a server error
@@ -1318,6 +1330,8 @@ const LABORATORY_POPULATE = {
     'contactEmail',
     'bookingUrl',
     'openHours',
+    'deskReservationsEnabled',
+    'defaultDeskCount',
   ],
   populate: {
     heroImage: { fields: ['url', 'formats', 'alternativeText', 'width', 'height', 'focalPoint'] },
@@ -4515,6 +4529,8 @@ export function transformLaboratoryData(strapiLaboratories) {
       contactEmail: attributes.contactEmail || '',
       bookingUrl: attributes.bookingUrl || '',
       openHours: attributes.openHours || '',
+      deskReservationsEnabled: attributes.deskReservationsEnabled !== false,
+      defaultDeskCount: attributes.defaultDeskCount || 12,
       _isFallback: lab._isFallback || false,
     };
   });

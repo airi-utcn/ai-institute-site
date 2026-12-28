@@ -4,11 +4,16 @@ import { useState, useRef, useEffect, useId, useMemo } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import Link from 'next/link';
 import Image from 'next/image';
-import { FaBars, FaTimes, FaSearch, FaRss } from 'react-icons/fa';
+import { FaBars, FaTimes, FaSearch, FaRss, FaSignOutAlt } from 'react-icons/fa';
 import EUT_Logo from '../../public/media/Logos/EUT_WideLogo.png';
 import LanguageSwitcher from "./LanguageSwitcher";
 import ThemeLogo from "./ThemeLogo";
 import { useGlobalData } from "@/context/LocaleContext";
+import {
+  fetchSessionStatus,
+  performClientSignOut,
+  subscribeToAuthSync,
+} from "@/lib/auth/clientSignOut";
 
 import {
   matchesAllTerms,
@@ -215,6 +220,8 @@ function DesktopDropdown({ link, open, setOpen, items, alignRight = false, activ
 
 export default function Navbar({ navbarData: customNavbarData }) {
   const [isOpen, setIsOpen] = useState(false);
+  const [authUser, setAuthUser] = useState(null);
+  const [signingOut, setSigningOut] = useState(false);
   const router = useRouter();
 
   const globalData = useGlobalData();
@@ -242,6 +249,56 @@ export default function Navbar({ navbarData: customNavbarData }) {
   const wasMenuOpenRef = useRef(false);
   const desktopSuggestionsId = useId();
   const mobileSuggestionsId = useId();
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetchSessionStatus(controller.signal).then((status) => {
+      if (controller.signal.aborted || !status) return;
+      setAuthUser(status.authenticated ? status.user : null);
+    });
+    return () => controller.abort();
+  }, [pathname]);
+
+  useEffect(() => {
+    return subscribeToAuthSync({
+      onSignedOut: () => {
+        setAuthUser(null);
+        setSigningOut(false);
+      },
+      onSignedIn: (nextUser) => {
+        if (nextUser) {
+          setAuthUser(nextUser);
+        } else {
+          fetchSessionStatus(undefined, { broadcastIfChanged: false }).then(
+            (status) => {
+              if (status) setAuthUser(status.authenticated ? status.user : null);
+            }
+          );
+        }
+      },
+      onSessionChanged: (nextUser) => {
+        if (nextUser) {
+          setAuthUser(nextUser);
+          router.refresh();
+        } else {
+          fetchSessionStatus(undefined, { broadcastIfChanged: false }).then(
+            (status) => {
+              if (status) setAuthUser(status.authenticated ? status.user : null);
+              router.refresh();
+            }
+          );
+        }
+      },
+    });
+  }, [router]);
+
+  const handleGlobalSignOut = async () => {
+    if (signingOut) return;
+    setSigningOut(true);
+    setAuthUser(null);
+    setIsOpen(false);
+    await performClientSignOut({ redirectTo: "/" });
+  };
 
   const isNavActive = (href) => {
     if (!pathname) return false;
@@ -498,25 +555,25 @@ export default function Navbar({ navbarData: customNavbarData }) {
       role="navigation"
       aria-label="Main navigation"
     >
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 flex justify-between items-center h-16">
-        <div className="flex items-center">
-          <Link href="/" aria-label="Home" className="flex items-center gap-3 lg:gap-5">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 flex justify-between items-center gap-2 h-16">
+        <div className="flex min-w-0 md:shrink-0 items-center gap-2 sm:gap-3 lg:gap-3 xl:gap-4">
+          <Link href="/" aria-label="Home" className="flex shrink min-w-0 items-center">
             <ThemeLogo
               alt="AIRI Logo"
               width={144}
               height={40}
               eager
-              className="h-auto w-36 object-cover md:h-7 md:w-24 lg:h-10 lg:w-36"
+              className="h-auto w-28 sm:w-36 object-contain md:h-7 md:w-24 lg:h-9 lg:w-32 xl:h-10 xl:w-36"
             />
           </Link>
-          <Link href="https://www.univ-tech.eu/" aria-label="EUT+" className="flex items-center gap-3 lg:gap-5">
+          <Link href="https://www.univ-tech.eu/" aria-label="EUT+" className="flex shrink min-w-0 items-center">
             <Image
               src={EUT_Logo}
               alt="EUT+ Logo"
               width={130}
               height={26}
               loading="eager"
-              className="h-auto w-auto md:h-7 lg:h-8 lg:max-h-9 object-contain"
+              className="h-6 w-auto sm:h-7 md:h-6 lg:h-7 xl:h-8 object-contain"
             />
           </Link>
         </div>
@@ -524,7 +581,7 @@ export default function Navbar({ navbarData: customNavbarData }) {
         <button
           ref={menuToggleRef}
           type="button"
-          className="md:hidden p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
+          className="md:hidden shrink-0 p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
           onClick={() => setIsOpen(!isOpen)}
           aria-label={isOpen ? "Close menu" : "Open menu"}
           aria-expanded={isOpen}
@@ -636,6 +693,43 @@ export default function Navbar({ navbarData: customNavbarData }) {
           <li className="ml-2">
             <LanguageSwitcher compact />
           </li>
+
+          {/* Site-Wide Institutional Session Indicator & Sign Out */}
+          {authUser && (
+            <li className="ml-2 flex shrink-0 items-center">
+              <div className="inline-flex shrink-0 items-center gap-2 rounded-full border border-primary-200 bg-primary-50/80 pl-1.5 pr-1.5 py-1 text-xs dark:border-slate-700 dark:bg-slate-800/90">
+                {authUser.avatarUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={authUser.avatarUrl}
+                    alt={authUser.name}
+                    className="h-6 w-6 shrink-0 rounded-full object-cover bg-white dark:bg-slate-700 ring-1 ring-primary-400/50"
+                  />
+                ) : (
+                  <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary-600 text-[10px] font-bold text-white">
+                    {(authUser.name || "R").slice(0, 1).toUpperCase()}
+                  </span>
+                )}
+                <span
+                  className="whitespace-nowrap font-bold text-gray-900 dark:text-gray-100"
+                  title={`${authUser.name}${authUser.email ? ` (${authUser.email})` : ""}`}
+                >
+                  {authUser.name}
+                </span>
+                <button
+                  type="button"
+                  disabled={signingOut}
+                  onClick={handleGlobalSignOut}
+                  title="Sign out across the entire site"
+                  aria-label="Sign out across the entire site"
+                  className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-rose-300/75 bg-rose-500 px-2.5 py-1 text-[11.5px] font-extrabold text-white shadow-sm transition-all duration-150 hover:border-rose-200 hover:bg-rose-400 focus:outline-none focus:ring-2 focus:ring-rose-300 disabled:opacity-50 dark:border-rose-300/55 dark:bg-rose-500 dark:text-white dark:hover:border-rose-200 dark:hover:bg-rose-400"
+                >
+                  <FaSignOutAlt className="h-3 w-3 shrink-0" aria-hidden="true" />
+                  <span>{signingOut ? "Signing out…" : "Sign out"}</span>
+                </button>
+              </div>
+            </li>
+          )}
         </ul>
       </div>
 
@@ -645,6 +739,47 @@ export default function Navbar({ navbarData: customNavbarData }) {
           ref={mobileMenuRef}
           className="md:hidden flex max-h-[calc(100vh-4rem)] flex-col overflow-y-auto border-t border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 py-2"
         >
+          {/* Site-Wide Signed-In Session Card on Phone */}
+          {authUser && (
+            <li className="px-4 py-2 mb-1">
+              <div className="flex items-center justify-between gap-3 rounded-xl border border-primary-200 bg-primary-50/80 p-3 dark:border-slate-700 dark:bg-slate-900">
+                <div className="flex min-w-0 items-center gap-2.5">
+                  {authUser.avatarUrl ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={authUser.avatarUrl}
+                      alt={authUser.name}
+                      className="h-9 w-9 shrink-0 rounded-full object-cover bg-white dark:bg-slate-700 ring-2 ring-primary-500/50"
+                    />
+                  ) : (
+                    <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary-600 text-xs font-bold text-white">
+                      {(authUser.name || "R").slice(0, 1).toUpperCase()}
+                    </span>
+                  )}
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-bold text-gray-900 dark:text-white">
+                      {authUser.name}
+                    </p>
+                    {authUser.email && (
+                      <p className="truncate text-xs text-gray-500 dark:text-gray-400">
+                        {authUser.email}
+                      </p>
+                    )}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  disabled={signingOut}
+                  onClick={handleGlobalSignOut}
+                  className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-rose-300/75 bg-rose-500 px-3 py-2 text-xs font-extrabold text-white shadow-sm transition-colors hover:border-rose-200 hover:bg-rose-400 focus:outline-none focus:ring-2 focus:ring-rose-300 disabled:opacity-50 dark:border-rose-300/55 dark:bg-rose-500 dark:text-white dark:hover:border-rose-200 dark:hover:bg-rose-400"
+                >
+                  <FaSignOutAlt className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <span>{signingOut ? "Signing out…" : "Sign out"}</span>
+                </button>
+              </div>
+            </li>
+          )}
+
           {/* Mobile search bar */}
           <li className="px-4 py-2 mb-2" ref={mobileSearchRef}>
             <form role="search" aria-label="Site search" onSubmit={handleSearchSubmit} className="flex items-center gap-2">

@@ -1,0 +1,85 @@
+{
+  "kind": "collectionType",
+  "collectionName": "lab_desks",
+  "info": {
+    "singularName": "lab-desk",
+    "pluralName": "lab-desks",
+    "displayName": "Laboratory Desk",
+    "description": "Normalized physical desks and 14x40 spatial grid positions per room"
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {
+    "content-manager": {
+      "visible": true
+    }
+  },
+  "indexes": [
+    {
+      "name": "lab_desks_room_number_idx",
+      "columns": ["room_key", "desk_number"]
+    }
+  ],
+  "attributes": {
+    "laboratory": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::laboratory.laboratory"
+    },
+    "roomKey": {
+      "type": "string",
+      "required": true,
+      "maxLength": 128
+    },
+    "deskNumber": {
+      "type": "integer",
+      "required": true,
+      "min": 1,
+      "max": 99
+    },
+    "label": {
+      "type": "string",
+      "required": true,
+      "maxLength": 32
+    },
+    "colStart": {
+      "type": "integer",
+      "required": true,
+      "min": 1,
+      "max": 14
+    },
+    "colSpan": {
+      "type": "integer",
+      "required": true,
+      "min": 2,
+      "max": 14
+    },
+    "rowStart": {
+      "type": "integer",
+      "required": true,
+      "min": 1,
+      "max": 40
+    },
+    "rowSpan": {
+      "type": "integer",
+      "required": true,
+      "min": 3,
+      "max": 40
+    },
+    "orientation": {
+      "type": "enumeration",
+      "enum": ["vertical", "horizontal"],
+      "default": "vertical"
+    },
+    "deskStatus": {
+      "type": "enumeration",
+      "enum": ["active", "maintenance", "disabled"],
+      "default": "active"
+    },
+    "notes": {
+      "type": "string",
+      "maxLength": 255
+    }
+  }
+}

@@ -25,6 +25,12 @@ const ERROR_MESSAGES = {
 export default async function LoginPage({ searchParams }) {
   const params = await searchParams;
   const returnTo = safeReturnTo(params.returnTo, "/");
+  const bookingPage = new URL(returnTo, "http://local.invalid");
+  const isDeskBooking =
+    bookingPage.pathname.startsWith("/research/laboratories/") &&
+    bookingPage.searchParams.get("tab") === "desk-reservations";
+  const isColleagueFinder =
+    bookingPage.pathname.startsWith("/research/desk-finder");
   const error = typeof params.error === "string" ? params.error : "";
 
   const session = await getSession();
@@ -35,10 +41,10 @@ export default async function LoginPage({ searchParams }) {
   let authConfig = null;
   try {
     authConfig = getAuthConfig();
-  } catch (error) {
+  } catch (err) {
     // The notice below explains the missing configuration; log the detail so
     // an operator can see which variable is wrong.
-    console.error("Institutional sign-in configuration is invalid", error);
+    console.error("Institutional sign-in configuration is invalid", err);
   }
 
   const configured = Boolean(authConfig);
@@ -55,7 +61,11 @@ export default async function LoginPage({ searchParams }) {
             AIRi @ UTCN
           </p>
           <h1 className="text-2xl font-semibold text-gray-900 dark:text-gray-100">
-            Sign in to reserve equipment
+            {isColleagueFinder
+              ? "Sign in to find colleague desks"
+              : isDeskBooking
+              ? "Sign in to reserve a desk"
+              : "Sign in to reserve equipment"}
           </h1>
           <p className="text-body text-sm">
             Reservations are available to authenticated members of the

@@ -1,4 +1,6 @@
 // import type { Core } from "@strapi/strapi";
+import { registerLabDeskReservationAccess } from "./api/lab-desk-reservation/document-middleware";
+import { migrateNormalizedLabDeskTables } from "./api/lab-desk-reservation/services/migration";
 import { registerReservationWorkflow } from "./api/reservation/document-middleware";
 import { registerPublicationAuthorSync } from "./api/publication/document-middleware";
 import { registerPublicationAckRoute } from "./api/publication/ack-route";
@@ -33,6 +35,7 @@ export default {
     if (!strapi.documents) return;
 
     registerDraftAccessGuard(strapi);
+    registerLabDeskReservationAccess(strapi);
     registerReservationWorkflow(strapi);
     registerPublicationAuthorSync(strapi);
 
@@ -100,6 +103,7 @@ export default {
     registerGraphPublicationRoutes(strapi);
     registerPublicationAckRoute(strapi);
     registerPeopleEmailListRoute(strapi);
+    await migrateNormalizedLabDeskTables(strapi);
     // 1. Set public permissions for read-only access to all content types
     const publicRole = await strapi
       .query("plugin::users-permissions.role")

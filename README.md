@@ -110,6 +110,10 @@ The platform includes an automated equipment reservation system. The equipment c
 - [Snipe-IT user manual](./docs/snipeit-user-manual.md) — inventory and reservation administration
 - [Institutional login](./docs/authentication.md) — OIDC configuration and reservation flow
 
+## Laboratory Desk Reservations
+
+Authenticated institute members can view live `14 × 40` spatial laboratory floor plans, reserve available desks in 30-minute increments (`08:00–22:00`), search colleague schedules in-room, and review personal sitting analytics, while Desk Admins can arrange room desks & the room's entrance door and find optimal team presence windows (with `.xlsx` export). For full architecture, normalized 3NF PostgreSQL schema, concurrency rules, and developer documentation, see [docs/lab-desk-reservations.md](./docs/lab-desk-reservations.md).
+
 ## Documentation
 
 All project documentation is indexed in [docs/README.md](./docs/README.md). Common entry points:
@@ -121,6 +125,8 @@ All project documentation is indexed in [docs/README.md](./docs/README.md). Comm
 - [Traffic Analytics](./docs/analytics.md) — privacy-friendly pageview collection
 - [Paper Graph Operations](./docs/paper-graph-operations.md) — research paper import and graph runbook
 - [Single-type Document Repair](./docs/strapi-single-type-documents.md) — fixing duplicated single-type locales
+- [Laboratory Desk Reservations](./docs/lab-desk-reservations.md) - Spatial desk booking architecture, 3NF DB schema, RBAC & analytics
+- [Institutional Authentication](./docs/authentication.md) - Microsoft Entra ID, Keycloak, and local OIDC setup
 
 ## Support
 

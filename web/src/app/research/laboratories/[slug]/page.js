@@ -95,6 +95,12 @@ export default async function LaboratoryPage({ params, searchParams }) {
     body: searchData?.graphHelpBody,
   };
 
+  const parsedTab = parseLaboratoryTab(query);
+  const initialTab =
+    parsedTab === "desk-reservations" && lab.deskReservationsEnabled === false
+      ? "overview"
+      : parsedTab;
+
   return (
     <>
       <FallbackDisclaimer isFallback={lab._isFallback || pageData?._isFallback || searchData?._isFallback} />
@@ -110,7 +116,7 @@ export default async function LaboratoryPage({ params, searchParams }) {
         news={news}
         events={events}
         graphHelp={graphHelp}
-        initialTab={parseLaboratoryTab(query)}
+        initialTab={initialTab}
       />
     </>
   );

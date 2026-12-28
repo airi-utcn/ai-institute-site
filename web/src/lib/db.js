@@ -6,7 +6,7 @@ const HEADERS = {
   "Authorization": `Bearer ${process.env.STRAPI_API_TOKEN}`,
 };
 
-async function strapiRequest(path, options = {}) {
+export async function strapiRequest(path, options = {}) {
   const res = await fetch(`${STRAPI_URL}${path}`, {
     ...options,
     headers: { ...HEADERS, ...options.headers },
@@ -44,8 +44,11 @@ export async function getReservationsForUser({ email, objectId }) {
     index += 1;
   }
 
-  if (email) {
-    params.set(`filters[$or][${index}][userEmail][$eq]`, email);
+  const normalizedEmail =
+    typeof email === "string" ? email.trim().toLowerCase() : "";
+  if (normalizedEmail) {
+    params.set(`filters[$or][${index}][userEmail][$eqi]`, normalizedEmail);
+    index += 1;
   }
 
   if (index === 0) return [];

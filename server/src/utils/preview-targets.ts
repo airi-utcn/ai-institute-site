@@ -149,8 +149,11 @@ export const previewTargets: Record<string, PreviewTarget> = {
 };
 
 export const PREVIEW_EXCLUDED_CONTENT_TYPES = new Set<string>([
-  // Editorial control records; there is nothing to preview on the public site.
+  // Editorial control and internal desk workflow records; there is nothing to preview on the public site.
   'api::graph-exclusion.graph-exclusion',
+  'api::lab-desk.lab-desk',
+  'api::lab-desk-reservation.lab-desk-reservation',
+  'api::lab-desk-role.lab-desk-role',
 ]);
 
 const localeCandidates = (locale?: string): Array<string | undefined> => {

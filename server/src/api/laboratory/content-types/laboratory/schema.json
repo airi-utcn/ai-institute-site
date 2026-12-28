@@ -45,6 +45,42 @@
     "capacity": {
       "type": "integer"
     },
+    "deskReservationsEnabled": {
+      "type": "boolean",
+      "default": true
+    },
+    "defaultDeskCount": {
+      "type": "integer",
+      "default": 12,
+      "min": 1,
+      "max": 40
+    },
+    "deskManagerEmails": {
+      "type": "text",
+      "private": true
+    },
+    "calendarInviteMode": {
+      "type": "enumeration",
+      "enum": [
+        "disabled",
+        "opt_in",
+        "default_on",
+        "mandatory"
+      ],
+      "default": "default_on"
+    },
+    "entranceColStart": {
+      "type": "integer",
+      "default": 3,
+      "min": 1,
+      "max": 11
+    },
+    "entranceRowStart": {
+      "type": "integer",
+      "default": 39,
+      "min": 1,
+      "max": 39
+    },
     "heroImage": {
       "type": "media",
       "multiple": false,

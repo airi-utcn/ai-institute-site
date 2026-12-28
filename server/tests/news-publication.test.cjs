@@ -1,3 +1,4 @@
+const researcherProfiles = require('./researcher-fixture.cjs');
 const assert = require('node:assert/strict');
 const { after, before, test } = require('node:test');
 const { randomBytes } = require('node:crypto');
@@ -50,11 +51,7 @@ before(async () => {
       lastName: 'Author',
       bio: 'Test author biography.',
       portrait: image.id,
-      socialLinks: [{
-        label: 'Email',
-        url: 'mailto:test.author@example.com',
-        icon: 'mail',
-      }],
+      ...researcherProfiles(),
     },
     status: 'published',
   });

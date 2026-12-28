@@ -1,3 +1,4 @@
+const researcherProfiles = require('./researcher-fixture.cjs');
 const assert = require('node:assert/strict');
 const { before, after, test } = require('node:test');
 const { randomBytes } = require('node:crypto');
@@ -35,14 +36,14 @@ before(async () => {
   person = await app.documents('api::person.person').create({
     data: {
       firstName: 'Internal', lastName: 'Author', bio: 'Researcher biography.', portrait: portrait.id,
-      socialLinks: [{ label: 'Email', url: 'mailto:author@example.com', icon: 'mail' }],
+      ...researcherProfiles(),
     }, status: 'published',
   });
   for (const [firstName, lastName] of [['Second', 'Researcher'], ['Legacy', 'Researcher']]) {
     const created = await app.documents('api::person.person').create({
       data: {
         firstName, lastName, bio: 'Researcher biography.', portrait: portrait.id,
-        socialLinks: [{ label: 'Email', url: 'mailto:author@example.com', icon: 'mail' }],
+        ...researcherProfiles(),
       }, status: 'published',
     });
     if (firstName === 'Second') replacement = created;

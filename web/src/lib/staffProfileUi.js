@@ -8,6 +8,10 @@
 const UI = {
   en: {
     visitPeriod: "Visit period",
+    wosCitations: "Web of Science citations",
+    wosTotal: "Including self-citations",
+    wosExcludingSelf: "Excluding self-citations",
+    wosReportDate: "Report date",
     profilesAndLinks: "Profiles & links",
     contact: "Contact",
     academicProfiles: "Academic profiles",
@@ -53,6 +57,10 @@ const UI = {
   },
   ro: {
     visitPeriod: "Perioada vizitei",
+    wosCitations: "Citări Web of Science",
+    wosTotal: "Cu autocitări",
+    wosExcludingSelf: "Fără autocitări",
+    wosReportDate: "Data raportului",
     profilesAndLinks: "Profiluri și linkuri",
     contact: "Contact",
     academicProfiles: "Profiluri academice",

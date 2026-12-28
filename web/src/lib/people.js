@@ -7,6 +7,11 @@
  * researcher/individual contributor.
  */
 
+export function normalizeCitationCount(value) {
+  const count = typeof value === 'string' && value.trim() ? Number(value) : value;
+  return Number.isSafeInteger(count) && count >= 0 ? count : null;
+}
+
 const normalizePersonKey = (person) => {
   const slug = String(person?.slug || '').trim().toLowerCase();
   const name = String(person?.name || '').trim().toLowerCase();

@@ -44,8 +44,10 @@ import {
   getMatchesByTab,
   getSortValues,
   getSubtypeOptionsForTab,
-  isCitationSort,
+  getWosCoverage,
   isSortAvailable,
+  isSortValid,
+  isWosSort,
   resolveSort,
   sortPeople,
 } from "./peopleFilters";
@@ -126,7 +128,7 @@ const getPersonKey = (person) => {
   return "";
 };
 
-function PersonCard({ person, basePath = "/people", showRoleBadge = true, locale, ui }) {
+function PersonCard({ person, sort, basePath = "/people", showRoleBadge = true, locale, ui }) {
   const roleConfig = getPersonRoleConfig(person.isFormerResearcher ? "former" : person.type);
   const scrollKey = getPersonKey(person);
 
@@ -141,15 +143,17 @@ function PersonCard({ person, basePath = "/people", showRoleBadge = true, locale
       roleFallback ||
       roleConfig.label;
 
-  const citationCount = getCitationCount(person);
-  const showCitationBadge = person.type === "researcher" && citationCount > 0;
-  const departmentName =
-    person.departmentInfo?.name ||
-    (typeof person.department === "string" ? person.department : person.department?.name);
-  const citationLabel = formatUi(
+  const citationCount = getCitationCount(person, sort);
+  const wos = isWosSort(sort);
+  const showCitationBadge = person.type === "researcher" &&
+    (wos ? citationCount !== null : citationCount > 0);
+  const citationLabel = showCitationBadge && formatUi(
     citationCount === 1 ? ui.citationOne : ui.citationMany,
     { count: citationCount.toLocaleString(locale === "ro" ? "ro-RO" : "en-US") }
   );
+  const departmentName =
+    person.departmentInfo?.name ||
+    (typeof person.department === "string" ? person.department : person.department?.name);
 
   return (
     <motion.article
@@ -200,10 +204,8 @@ function PersonCard({ person, basePath = "/people", showRoleBadge = true, locale
           {showCitationBadge && (
             <span
               className="inline-flex shrink-0 items-center rounded-full border border-amber-200/80 bg-amber-50 px-2.5 py-0.5 text-xs font-medium text-amber-800 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200"
-              title={citationLabel}
-              aria-label={citationLabel}
             >
-              {citationLabel}
+              {wos && "WoS · "}{citationLabel}
             </span>
           )}
         </div>
@@ -501,7 +503,6 @@ export default function PeopleClient({
     subtypeOptions.find((option) => option.value === subtype)?.label || "";
 
   const sortValues = getSortValues(tab);
-  const tabSupportsCitationSort = sortValues.some((value) => isCitationSort(value));
   const citationsAvailable = !scholarCitationStatus?.unavailable;
   const effectiveSort = resolveSort(tab, sort, { citationsAvailable });
   const sortLabels = {
@@ -513,6 +514,10 @@ export default function PeopleClient({
     "least-citations": isSortAvailable("least-citations", citationsAvailable)
       ? ui.citationsAsc
       : ui.citationsAscUnavailable,
+    "most-wos-citations": ui.wosDesc,
+    "least-wos-citations": ui.wosAsc,
+    "most-wos-citations-without-self": ui.wosWithoutSelfDesc,
+    "least-wos-citations-without-self": ui.wosWithoutSelfAsc,
   };
 
   const displayedPeople = useMemo(
@@ -526,6 +531,11 @@ export default function PeopleClient({
         effectiveSort
       ),
     [allPeopleFlat, tab, subtype, deferredQuery, effectiveSort]
+  );
+
+  const wosCoverage = useMemo(
+    () => getWosCoverage(displayedPeople, effectiveSort),
+    [displayedPeople, effectiveSort]
   );
 
   const filterKey = `${section}|${tab}|${subtype}|${deferredQuery}|${effectiveSort}`;
@@ -660,7 +670,11 @@ export default function PeopleClient({
   const handleTabChange = (nextTab) => {
     if (nextTab === tab) return;
     setFilters(
-      { tab: nextTab, subtype: "", sort: getDefaultSort(nextTab) },
+      {
+        tab: nextTab,
+        subtype: "",
+        sort: isWosSort(sort) && isSortValid(nextTab, sort) ? sort : getDefaultSort(nextTab),
+      },
       { push: true }
     );
   };
@@ -831,7 +845,7 @@ export default function PeopleClient({
           </div>
         </motion.header>
 
-        {section === "people" && !citationsAvailable && (
+        {section === "people" && !citationsAvailable && (isGraphMode || !isWosSort(effectiveSort)) && (
           <div
             role="status"
             className="mb-5 flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-800/70 dark:bg-amber-950/30 dark:text-amber-200"
@@ -842,7 +856,7 @@ export default function PeopleClient({
             />
             <p>
               {ui.citationsUnavailable}
-              {view === "cards" && tabSupportsCitationSort
+              {view === "cards" && !isSortAvailable(sort || getDefaultSort(tab), citationsAvailable)
                 ? ` ${ui.citationsSortFallback}`
                 : ""}
             </p>
@@ -972,7 +986,7 @@ export default function PeopleClient({
                 )}
 
                 {section === "people" && view === "cards" && sortValues.length > 1 && (
-                  <div className="relative flex-1 sm:flex-none">
+                  <div className="relative min-w-0 flex-1 sm:flex-none">
                     <label htmlFor="people-sort" className="sr-only">
                       {ui.sortBy}
                     </label>
@@ -1121,6 +1135,14 @@ export default function PeopleClient({
               >
                 <p className="text-sm text-muted" aria-live="polite">
                   {resultSummary}
+                  {wosCoverage && (
+                    <span className="mt-1 block">
+                      {wosCoverage.ranked
+                        ? formatUi(ui.wosRanking, wosCoverage)
+                        : ui.wosUnavailable}
+                      {wosCoverage.ranked > 0 && wosCoverage.ranked < displayedPeople.length && ` ${ui.wosMissingLast}`}
+                    </span>
+                  )}
                 </p>
                 {hasPeopleFilters && (
                   <button
@@ -1184,6 +1206,7 @@ export default function PeopleClient({
                       <PersonCard
                         key={getPersonKey(person)}
                         person={person}
+                        sort={effectiveSort}
                         basePath="/people"
                         showRoleBadge={true}
                         locale={locale}

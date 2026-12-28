@@ -25,6 +25,33 @@ between two pages.
 - **Social Links**, a list of label + URL (email, website, LinkedIn, Google Scholar…). Pick an
   **Icon** for each
 
+### Researcher profiles and citation rankings
+
+When **Type** is `researcher`, you can save a draft while gathering profile links. Before
+publishing or republishing, provide all four profiles. Existing published pages stay online
+while you update the draft.
+
+| Profile | Where to enter it |
+| --- | --- |
+| ORCID | **Orcid** ID or a Social Link to `https://orcid.org/…` |
+| Scopus | Social Link to the author page at `https://www.scopus.com/authid/detail.uri?authorId=…` |
+| Google Scholar | **Scholar Id** or a Social Link to `https://scholar.google.com/citations?user=…` |
+| LinkedIn | Social Link to the personal profile at `https://www.linkedin.com/in/…` |
+
+Use the full URL in each Social Link. The profile page also displays links generated from
+the ORCID and Scholar IDs, so you only need to enter each profile once.
+
+Google Scholar remains the default ranking on `/people`. To include someone in the Web of
+Science (WoS) rankings, copy the totals **including self-citations** and **excluding
+self-citations** from the same Web of Science citation report into the matching fields.
+Editors maintain these figures manually. Enter the **Web of Science report date** if known
+and update it when you refresh the figures. The profile shows this date alongside the
+available counts. A report date requires at least one count and cannot be in the future.
+
+The second count cannot exceed the first. Enter `0` for a confirmed zero and leave unknown
+counts blank. Each ranking shows how many researchers in the filtered results have that
+count. People without it appear last in alphabetical order.
+
 ### Slug
 
 The slug is generated from the last name. If two people share a last name, the second gets a suffix

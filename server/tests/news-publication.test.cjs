@@ -388,6 +388,56 @@ test('news accepts current categories and rejects retired values', async () => {
   assert.equal(draft.category, 'announcement');
 });
 
+for (const model of [uid, 'api::event.event']) {
+  test(`${model} offers all four Engagement switches in the editor`, async () => {
+    const manager = app.plugin('content-manager').service('content-types');
+    const { layouts, metadatas } = await manager.findConfiguration(app.contentType(model));
+    const fields = layouts.edit.flat().map(field => field.name);
+    for (const tab of ['Public', 'Academic', 'Industry', 'High School']) {
+      const field = `is${tab.replace(' ', '')}Engagement`;
+      assert.ok(fields.includes(field));
+      assert.equal(metadatas[field].edit.label, `Show on ${tab} Engagement`);
+      assert.equal(metadatas[field].edit.visible, true);
+    }
+  });
+
+  test(`${model} appears only on selected Engagement tabs after publication`, async () => {
+    const entries = app.documents(model);
+    const data = model === uid ? newsData() : {
+      title: 'School open day',
+      startDate: '2026-12-01T10:00:00Z',
+      endDate: '2026-12-01T12:00:00Z',
+    };
+    const { documentId } = await entries.create({ data, locale: 'en', status: 'published' });
+    const selectedTabs = async () => {
+      const selected = [];
+      for (const tab of ['Public', 'Academic', 'Industry', 'HighSchool']) {
+        const matches = await entries.findMany({
+          locale: 'en', status: 'published',
+          filters: { documentId, [`is${tab}Engagement`]: { $eq: true } },
+        });
+        if (matches.length) selected.push(tab);
+      }
+      return selected;
+    };
+
+    assert.deepEqual(await selectedTabs(), []);
+    await entries.update({
+      documentId, locale: 'en',
+      data: { isPublicEngagement: true, isHighSchoolEngagement: true },
+    });
+    assert.deepEqual(await selectedTabs(), []);
+    await entries.publish({ documentId, locale: 'en' });
+    assert.deepEqual(await selectedTabs(), ['Public', 'HighSchool']);
+
+    await entries.update({
+      documentId, locale: 'en', status: 'published',
+      data: { isPublicEngagement: false, isAcademicEngagement: true, isIndustryEngagement: true },
+    });
+    assert.deepEqual(await selectedTabs(), ['Academic', 'Industry', 'HighSchool']);
+  });
+}
+
 test('REST API permits incomplete drafts and returns 400 for blank published text', async () => {
   // The token and HTTP listener exist only in this disposable test application.
   const token = await app.admin.services['api-token'].create({

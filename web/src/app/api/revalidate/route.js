@@ -67,6 +67,7 @@ const MODEL_PATH_MAP = {
   ],
   "api::news-page.news-page": ["/news&events/news"],
   "api::events-page.events-page": ["/news&events/events"],
+  "api::podcast-page.podcast-page": ["/news&events/airi-talks"],
   "api::seminars-page.seminars-page": ["/news&events/seminars"],
   "api::awards-page.awards-page": ["/news&events/awards"],
   "api::careers-page.careers-page": ["/news&events/careers"],

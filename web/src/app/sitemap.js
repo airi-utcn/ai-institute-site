@@ -92,6 +92,7 @@ export default async function sitemap() {
     { url: `${SITE_URL}/research/themes`, changeFrequency: "monthly", priority: 0.6 },
     { url: `${SITE_URL}/news&events/news`, changeFrequency: "weekly", priority: 0.7 },
     { url: `${SITE_URL}/news&events/events`, changeFrequency: "weekly", priority: 0.7 },
+    { url: `${SITE_URL}/news&events/airi-talks`, changeFrequency: "weekly", priority: 0.6 },
     { url: `${SITE_URL}/news&events/seminars`, changeFrequency: "weekly", priority: 0.6 },
     { url: `${SITE_URL}/news&events/careers`, changeFrequency: "monthly", priority: 0.5 },
     { url: `${SITE_URL}/news&events/awards`, changeFrequency: "monthly", priority: 0.5 },

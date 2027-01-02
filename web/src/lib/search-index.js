@@ -59,6 +59,7 @@ const STATIC_ENTRIES = [
   { title: "Industrial PhD", route: "/engagement/industrial-phd", tags: ["engagement", "industrial phd", "doctoral"], snippet: "Industrial PhD opportunities and information." },
   { title: "News", route: "/news&events/news", tags: ["news", "updates"], snippet: "News and announcements from AIRI." },
   { title: "Events", route: "/news&events/events", tags: ["events", "calendar"], snippet: "Events and upcoming activities." },
+  { title: "AIRi Talks", route: "/news&events/airi-talks", tags: ["podcast", "airi talks", "video"], snippet: "The AIRi podcast: episodes and transcripts." },
   { title: "Seminars", route: "/news&events/seminars", tags: ["events", "seminars"], snippet: "Seminar offerings and sessions." },
   { title: "Careers", route: "/news&events/careers", tags: ["careers", "jobs"], snippet: "Career and job opportunities." },
   { title: "Awards", route: "/news&events/awards", tags: ["news", "awards"], snippet: "Awards and recognitions." },

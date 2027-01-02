@@ -333,6 +333,7 @@ export default function Navbar({ navbarData: customNavbarData }) {
   const newsMenu = [
     { href: '/news&events/news', label: nav.menuNews || 'News' },
     { href: '/news&events/events', label: nav.menuEvents || 'Events' },
+    { href: '/news&events/airi-talks', label: nav.menuPodcast || 'AIRi Talks' },
     { href: '/news&events/seminars', label: nav.menuSeminars || 'Seminars' },
     { href: '/news&events/open-project-calls', label: nav.menuCalls || 'Calls for Projects' },
     { href: '/news&events/awards', label: nav.menuAwards || 'Awards' },

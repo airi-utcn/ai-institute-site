@@ -114,6 +114,7 @@ export const ALLOWED_STATIC_PATHS = new Set([
   '/news&events/news/archive',
   '/news&events/open-project-calls',
   '/news&events/seminars',
+  '/news&events/airi-talks',
   '/people',
   '/research/departments',
   '/research/laboratories',

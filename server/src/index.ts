@@ -135,6 +135,7 @@ export default {
         "api::resources-page.resources-page",
         "api::equipment-page.equipment-page",
         "api::media-page.media-page",
+        "api::podcast-page.podcast-page",
         "api::search-page.search-page",
         "api::timeline-page.timeline-page",
         "api::events-page.events-page",

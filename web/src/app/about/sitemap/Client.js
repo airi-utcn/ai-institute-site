@@ -57,6 +57,7 @@ export default function Client({ aboutData, locale = "en" }) {
       links: [
         { label: "News", href: "/news&events/news" },
         { label: "Events", href: "/news&events/events" },
+        { label: "AIRi Talks", href: "/news&events/airi-talks" },
         { label: "Seminars", href: "/news&events/seminars" },
         { label: "Calls for Projects", href: "/news&events/open-project-calls" },
         { label: "Awards", href: "/news&events/awards" },

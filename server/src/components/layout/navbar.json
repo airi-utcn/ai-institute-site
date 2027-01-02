@@ -133,6 +133,15 @@
         }
       }
     },
+    "menuPodcast": {
+      "type": "string",
+      "default": "AIRi Talks",
+      "pluginOptions": {
+        "i18n": {
+          "localized": true
+        }
+      }
+    },
     "menuSeminars": {
       "type": "string",
       "default": "Seminars",

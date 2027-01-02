@@ -1,0 +1,18 @@
+{
+  "collectionName": "components_podcast_transcripts",
+  "info": {
+    "displayName": "Transcript",
+    "icon": "file",
+    "description": "Transcript of one episode, matched by its YouTube video ID"
+  },
+  "options": {},
+  "attributes": {
+    "videoId": {
+      "type": "string",
+      "required": true
+    },
+    "transcript": {
+      "type": "text"
+    }
+  }
+}
